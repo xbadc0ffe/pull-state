@@ -1,13 +1,58 @@
 import SwiftUI
 
-/// Two stacked progress tracks (pre-infusion + pull) plus a total readout and
-/// status badge. Each track scales so the bean's recipe target sits at the
-/// 75% mark of the bar; when no target is set, the track falls back to fixed
-/// scaling (10s pre / 30s pull) and the green target band is hidden. While
-/// elapsed time is inside the green window, the bar fills with `palette.good`
-/// instead of the accent gradient — see DESIGN.md §6.
+/// What the two timer tracks mean. Espresso: PRE-INFUSION then PULL, the
+/// second track counting from first drip, times in seconds. Pour over: BLOOM
+/// then BREW, the second track counting the whole brew from the start (so it
+/// reads total time), times as m:ss. Fallback track lengths and green-window
+/// sizes match the recipe-prompt tolerances (DESIGN.md §6).
+enum TimerStyle {
+    case espresso
+    case pourOver
+
+    init(_ method: BrewMethod) {
+        self = method == .pourOver ? .pourOver : .espresso
+    }
+
+    var firstLabel: String { self == .espresso ? "PRE-INFUSION" : "BLOOM" }
+    var secondLabel: String { self == .espresso ? "PULL" : "BREW" }
+    var firstStatus: String { self == .espresso ? "PRE-INFUSION" : "BLOOMING" }
+    var secondStatus: String { self == .espresso ? "PULLING" : "BREWING" }
+    /// The middle button, pressed when the first phase ends.
+    var splitButton: String { self == .espresso ? "FIRST DRIP" : "BLOOM DONE" }
+
+    var firstFallbackMax: Double { self == .espresso ? 10 : 45 }
+    var secondFallbackMax: Double { self == .espresso ? 30 : 210 }
+    var firstTolerance: Double {
+        self == .espresso ? RecipePromptEvaluator.preInfusionTolerance : PourOverPromptEvaluator.bloomTolerance
+    }
+    var secondTolerance: Double {
+        self == .espresso ? RecipePromptEvaluator.pullTolerance : PourOverPromptEvaluator.brewTolerance
+    }
+
+    func display(_ seconds: Double) -> String {
+        self == .espresso ? String(format: "%.1fs", seconds) : PSFmt.clock(seconds)
+    }
+
+    /// Prefilled text when a track's value is tapped for manual entry.
+    func draft(_ seconds: Double) -> String {
+        guard seconds > 0 else { return "" }
+        return self == .espresso ? String(format: "%.1f", seconds) : PSFmt.clock(seconds)
+    }
+}
+
+/// Two stacked progress tracks plus a total readout and status badge; the
+/// `style` decides whether they are pre-infusion + pull or bloom + brew. Each
+/// track scales so the bean's recipe target sits at the 75% mark of the bar;
+/// when no target is set, the track falls back to fixed scaling (10 s / 30 s
+/// espresso, 45 s / 3:30 pour over) and the green target band is hidden.
+/// While elapsed time is inside the green window, the bar fills with
+/// `palette.good` instead of the accent gradient — see DESIGN.md §6.
 struct DualTrackTimer: View {
+    var style: TimerStyle = .espresso
+    /// Pre-infusion (espresso) or bloom (pour over) seconds.
     let preInfusion: Double
+    /// Pull seconds after first drip (espresso) or total brew seconds from
+    /// the start (pour over).
     let pullTime: Double
     let running: Bool
     let phase: TimerPhase
@@ -21,31 +66,31 @@ struct DualTrackTimer: View {
     @Environment(\.psPalette) private var palette
     @State private var pulse = false
 
-    private var totalSec: Double { preInfusion + pullTime }
+    private var totalSec: Double { style == .espresso ? preInfusion + pullTime : pullTime }
     private var status: String {
         if done { return "DONE" }
-        if running { return phase == .pre ? "PRE-INFUSION" : "PULLING" }
+        if running { return phase == .pre ? style.firstStatus : style.secondStatus }
         return "READY"
     }
 
     private var preTrackMax: Double {
         if let t = preInfTarget, t > 0 { return t / 0.75 }
-        return 10
+        return style.firstFallbackMax
     }
     private var pullTrackMax: Double {
         if let t = pullTarget, t > 0 { return t / 0.75 }
-        return 30
+        return style.secondFallbackMax
     }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(alignment: .firstTextBaseline) {
                 HStack(alignment: .firstTextBaseline, spacing: 8) {
-                    Text(String(format: "%.1f", totalSec))
+                    Text(style == .espresso ? String(format: "%.1f", totalSec) : PSFmt.clock(totalSec))
                         .font(PSFont.display(44, weight: .bold))
                         .foregroundStyle(palette.ink)
                         .monospacedDigit()
-                    Text("SEC")
+                    Text(style == .espresso ? "SEC" : "TOTAL")
                         .font(PSFont.mono(12))
                         .foregroundStyle(palette.inkMuted)
                 }
@@ -72,25 +117,27 @@ struct DualTrackTimer: View {
             }
 
             TimerTrack(
-                label: "PRE-INFUSION",
+                label: style.firstLabel,
                 value: preInfusion,
                 fraction: min(preInfusion / preTrackMax, 1),
                 active: running && phase == .pre,
                 editable: editable,
                 target: preInfTarget,
-                targetTolerance: 1,
+                targetTolerance: style.firstTolerance,
                 trackMax: preTrackMax,
+                style: style,
                 onCommit: onManualPre
             )
             TimerTrack(
-                label: "PULL",
+                label: style.secondLabel,
                 value: pullTime,
                 fraction: min(pullTime / pullTrackMax, 1),
                 active: running && phase == .pull,
                 editable: editable,
                 target: pullTarget,
-                targetTolerance: 3,
+                targetTolerance: style.secondTolerance,
                 trackMax: pullTrackMax,
+                style: style,
                 onCommit: onManualPull
             )
         }
@@ -109,6 +156,7 @@ struct TimerTrack: View {
     var target: Double? = nil
     var targetTolerance: Double = 0
     var trackMax: Double = 1
+    var style: TimerStyle = .espresso
     let onCommit: (Double) -> Void
 
     @Environment(\.psPalette) private var palette
@@ -132,12 +180,13 @@ struct TimerTrack: View {
                 if editing {
                     HStack(spacing: 2) {
                         TextField("", text: $draft)
-                            .keyboardType(.decimalPad)
+                            // Pour over accepts "3:20", which needs a colon.
+                            .keyboardType(style == .espresso ? .decimalPad : .numbersAndPunctuation)
                             .font(PSFont.mono(13, weight: .semibold))
                             .foregroundStyle(palette.ink)
                             .multilineTextAlignment(.trailing)
                             .focused($focused)
-                            .frame(width: 56)
+                            .frame(width: style == .espresso ? 56 : 64)
                             .padding(.horizontal, 6)
                             .padding(.vertical, 2)
                             .background(palette.card)
@@ -146,12 +195,14 @@ struct TimerTrack: View {
                             )
                             .clipShape(RoundedRectangle(cornerRadius: 6))
                             .onSubmit { commit() }
-                        Text("s")
-                            .font(PSFont.mono(13, weight: .semibold))
-                            .foregroundStyle(palette.inkSoft)
+                        if style == .espresso {
+                            Text("s")
+                                .font(PSFont.mono(13, weight: .semibold))
+                                .foregroundStyle(palette.inkSoft)
+                        }
                     }
                     .onAppear {
-                        draft = value > 0 ? String(format: "%.1f", value) : ""
+                        draft = style.draft(value)
                         focused = true
                     }
                     .onChange(of: focused) { _, newValue in
@@ -161,7 +212,7 @@ struct TimerTrack: View {
                     Button {
                         if editable { editing = true }
                     } label: {
-                        Text(String(format: "%.1fs", value))
+                        Text(style.display(value))
                             .font(PSFont.mono(13, weight: .semibold))
                             .foregroundStyle(palette.ink)
                             .padding(.horizontal, 4)
@@ -211,12 +262,12 @@ struct TimerTrack: View {
     private func commit() {
         defer { editing = false }
         let trimmed = draft.trimmingCharacters(in: .whitespaces)
-        guard !trimmed.isEmpty, let n = Double(trimmed) else { return }
+        guard !trimmed.isEmpty, let n = PSFmt.parseDuration(trimmed) else { return }
         onCommit(n)
     }
 }
 
-/// Square button used for START / FIRST DRIP / DONE in the timer card. The
+/// Square button used for START / FIRST DRIP (BLOOM DONE) / DONE in the timer card. The
 /// `inGreenWindow` flag makes the active button render green when the elapsed
 /// time is within the bean's recipe target window.
 struct TimerBtn: View {

@@ -1,13 +1,14 @@
 import SwiftUI
 import SwiftData
 
-/// Full-screen Add Hardware sheet, kind-aware (machine or grinder). Name uses
+/// Full-screen Add Hardware sheet, kind-aware (machine, grinder or brewer). Name uses
 /// `OnbCombobox` driven by `HardwareCatalog`; selecting a suggestion auto-fills
 /// the Brand field, but the user can also type a fully custom model. The
 /// photo header at the top goes through the standard `PSPhotoSourceMenu` →
 /// crop flow and is persisted as `Equipment.photoData` on save.
 ///
-/// After saving, if any logged shots have no machine (or grinder) yet, the
+/// After saving, if any logged shots have no item of this kind yet (only
+/// espresso shots count for a machine, only pour over brews for a brewer), the
 /// form offers to attach the new item to all of them before closing — that is
 /// how shots logged before any hardware existed get filled in. History's bulk
 /// edit passes `offerBackfill: false`, since the user is already choosing
@@ -29,7 +30,16 @@ struct HardwareAddForm: View {
     @State private var backfillCount = 0
     @State private var showBackfill = false
 
-    private var isMachine: Bool { kind == .machine }
+    /// "shot" / "brew" for the backfill alert.
+    private var noun: String { kind == .brewer ? BrewMethod.pourOver.entryNoun : BrewMethod.espresso.entryNoun }
+
+    private var footnote: String {
+        switch kind {
+        case .machine: return "New machines start at 0 shots. Pulling shots on the Log tab will increment this automatically."
+        case .grinder: return "Grinder counts track how many shots and brews have run through this burr set."
+        case .brewer:  return "New brewers start at 0 brews. Logging pour overs on the Log tab will increment this automatically."
+        }
+    }
 
     var body: some View {
         ZStack {
@@ -46,7 +56,7 @@ struct HardwareAddForm: View {
                     VStack(alignment: .leading, spacing: 14) {
                         PSEditablePhotoHeader(data: $photoData, label: kind.singular.uppercased())
 
-                        PSSection(kind == .machine ? "Espresso Machine" : "Grinder") {
+                        PSSection(kind == .machine ? "Espresso Machine" : kind.singular) {
                             VStack(alignment: .leading, spacing: 12) {
                                 OnbCombobox(
                                     label: "Name",
@@ -63,9 +73,7 @@ struct HardwareAddForm: View {
                             }
                         }
 
-                        Text(isMachine
-                             ? "New machines start at 0 shots. Pulling shots on the Log tab will increment this automatically."
-                             : "Grinder shot counts track how many shots have run through this burr set.")
+                        Text(footnote)
                         .font(PSFont.body(12))
                         .foregroundStyle(palette.inkSoft)
                         .frame(maxWidth: .infinity, alignment: .leading)
@@ -79,8 +87,8 @@ struct HardwareAddForm: View {
                 .scrollIndicators(.hidden)
             }
         }
-        .alert("Use \(savedItem?.name ?? kind.singular) for past shots?", isPresented: $showBackfill) {
-            Button("Assign to \(backfillCount) shot\(backfillCount == 1 ? "" : "s")") {
+        .alert("Use \(savedItem?.name ?? kind.singular) for past \(noun)s?", isPresented: $showBackfill) {
+            Button("Assign to \(backfillCount) \(noun)\(backfillCount == 1 ? "" : "s")") {
                 if let savedItem {
                     ShotReassignment.backfill(savedItem, in: context)
                 }
@@ -88,7 +96,7 @@ struct HardwareAddForm: View {
             }
             Button("Not now", role: .cancel) { finish() }
         } message: {
-            Text("\(backfillCount) logged shot\(backfillCount == 1 ? " has" : "s have") no \(kind.singular.lowercased()) yet. You can still change any shot later.")
+            Text("\(backfillCount) logged \(noun)\(backfillCount == 1 ? " has" : "s have") no \(kind.singular.lowercased()) yet. You can still change any \(noun) later.")
         }
     }
 

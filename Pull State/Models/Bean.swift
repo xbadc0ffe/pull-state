@@ -1,8 +1,8 @@
 import Foundation
 import SwiftData
 
-/// One bag of coffee, its shot history and a per-bag recipe stored as JSON
-/// `Data` (see `Recipe`). Deleting a bean keeps its shots: the Bean page
+/// One bag of coffee, its shot history and two per-bag recipes stored as JSON
+/// `Data`: espresso (`Recipe`) and pour over (`PourOverRecipe`). Deleting a bean keeps its shots: the Bean page
 /// deletes through `ShotReassignment.deleteBean`, which files them under the
 /// "Unknown" placeholder first, and the relationship is `.nullify` so no other
 /// path can take shots with it. `bagNumber`
@@ -38,6 +38,8 @@ final class Bean {
     var isPlaceholder: Bool = false
 
     private var recipeData: Data?
+    /// JSON `PourOverRecipe`; nil (no pour over recipe yet) for older beans.
+    private var pourOverRecipeData: Data? = nil
 
     @Relationship(deleteRule: .nullify, inverse: \Shot.bean)
     var shots: [Shot] = []
@@ -54,6 +56,7 @@ final class Bean {
         purchaseDate: Date = .now,
         notes: String = "",
         recipe: Recipe = Recipe(),
+        pourOverRecipe: PourOverRecipe = PourOverRecipe(),
         photoData: Data? = nil,
         tastingTags: [TastingTag] = [],
         createdAt: Date = .now
@@ -72,6 +75,7 @@ final class Bean {
         self.tastingTagsRaw = tastingTags.map(\.rawValue)
         self.createdAt = createdAt
         self.recipe = recipe
+        if !pourOverRecipe.isEmpty { self.pourOverRecipe = pourOverRecipe }
     }
 
     var process: BeanProcess {
@@ -116,6 +120,25 @@ final class Bean {
         }
     }
 
+    /// The pour over recipe; an empty one when none is stored or it fails to
+    /// decode, like `recipe`.
+    var pourOverRecipe: PourOverRecipe {
+        get {
+            guard let pourOverRecipeData,
+                  let decoded = try? JSONDecoder().decode(PourOverRecipe.self, from: pourOverRecipeData)
+            else { return PourOverRecipe() }
+            return decoded
+        }
+        set {
+            pourOverRecipeData = try? JSONEncoder().encode(newValue)
+        }
+    }
+
+    /// Rated entries of one brew method, for the per-method rating charts.
+    func ratedShots(_ method: BrewMethod) -> [Shot] {
+        ratedShots.filter { $0.method == method }
+    }
+
     /// Shots the user actually rated (1–5). Unrated shots (rating 0) are
     /// excluded from the trend chart and the average so they don't read as
     /// "zero stars".
@@ -125,6 +148,20 @@ final class Bean {
         ratedShots
             .sorted { $0.date < $1.date }
             .map { BeanRatingPoint(date: $0.date, rating: $0.rating) }
+    }
+
+    /// `ratingTrend` for one brew method (Bean detail splits the chart once a
+    /// bean has both shots and brews).
+    func ratingTrend(_ method: BrewMethod) -> [BeanRatingPoint] {
+        ratedShots(method)
+            .sorted { $0.date < $1.date }
+            .map { BeanRatingPoint(date: $0.date, rating: $0.rating) }
+    }
+
+    /// Methods this bag has entries for, espresso first.
+    var methodsUsed: [BrewMethod] {
+        let used = Set(shots.map(\.method))
+        return BrewMethod.allCases.filter(used.contains)
     }
 
     var averageRating: Double? {

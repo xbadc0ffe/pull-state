@@ -1,14 +1,16 @@
 import SwiftUI
 import SwiftData
 
-/// "View Recipe" sheet presented from the Log screen's Source card. Read mode
-/// shows the bean's eight recipe rows (nil values render as "—"); edit mode
-/// binds rows to a draft `Recipe` and commits on Save. Closing while edits
+/// "View Recipe" sheet presented from the Log screen's Source card, for the
+/// Log screen's current brew method. Read mode shows the bean's eight recipe
+/// rows for that method (nil values render as "—"); edit mode binds rows to a
+/// draft and commits on Save. Closing while edits
 /// are dirty triggers a discard-confirmation alert. Temperature rows convert
 /// to/from Celsius at the UI boundary so storage stays canonical. Rows are
 /// the shared `RecipeRows.swift` views, also used by `RecipeBlock`.
 struct RecipeSheet: View {
     @Bindable var bean: Bean
+    var method: BrewMethod = .espresso
     let onClose: () -> Void
 
     @Environment(\.modelContext) private var context
@@ -17,9 +19,21 @@ struct RecipeSheet: View {
 
     @State private var editing = false
     @State private var draft: Recipe = Recipe()
+    @State private var pourOverDraft = PourOverRecipe()
     @State private var showDiscardAlert = false
 
-    private var dirty: Bool { draft != bean.recipe }
+    private var dirty: Bool {
+        method == .espresso ? draft != bean.recipe : pourOverDraft != bean.pourOverRecipe
+    }
+
+    private func save() {
+        switch method {
+        case .espresso: bean.recipe = draft
+        case .pourOver: bean.pourOverRecipe = pourOverDraft
+        }
+        try? context.save()
+        editing = false
+    }
 
     var body: some View {
         VStack(spacing: 0) {
@@ -35,16 +49,13 @@ struct RecipeSheet: View {
                 } else {
                     PSNavTextButton(title: "Edit", weight: .semibold) {
                         draft = bean.recipe
+                        pourOverDraft = bean.pourOverRecipe
                         editing = true
                     }
                 }
                 Spacer()
                 if editing {
-                    PSNavSaveButton(enabled: dirty) {
-                        bean.recipe = draft
-                        try? context.save()
-                        editing = false
-                    }
+                    PSNavSaveButton(enabled: dirty, action: save)
                 }
                 PSNavCloseButton {
                     if editing && dirty {
@@ -59,7 +70,7 @@ struct RecipeSheet: View {
 
             VStack(spacing: 4) {
                 PSDisplay(bean.name, size: 24)
-                Text("BAG #\(bean.bagNumber) · RECIPE")
+                Text("BAG #\(bean.bagNumber) · \(method == .espresso ? "ESPRESSO" : "POUR OVER") RECIPE")
                     .font(PSFont.mono(11, weight: .bold))
                     .tracking(1)
                     .foregroundStyle(palette.inkMuted)
@@ -69,15 +80,11 @@ struct RecipeSheet: View {
 
             ScrollView {
                 PSCard {
-                    VStack(spacing: 0) {
-                        RecipeStringRow(label: "Grind", placeholder: "e.g. 22", value: editing ? $draft.grind : .constant(bean.recipe.grind), editing: editing)
-                        RecipeNumberRow(label: "Dose", unit: "g", value: editing ? $draft.dose : .constant(bean.recipe.dose), editing: editing)
-                        RecipeNumberRow(label: "Yield", unit: "g", value: editing ? $draft.yield : .constant(bean.recipe.yield), editing: editing)
-                        RecipeTempRow(label: "Water Temp", value: editing ? $draft.temp : .constant(bean.recipe.temp), editing: editing)
-                        RecipeNumberRow(label: "Pre-Infusion Time", unit: "s", value: editing ? $draft.preInfTime : .constant(bean.recipe.preInfTime), editing: editing)
-                        RecipeNumberRow(label: "Pre-Infusion Pressure", unit: "bar", value: editing ? $draft.preInfPressure : .constant(bean.recipe.preInfPressure), editing: editing)
-                        RecipeNumberRow(label: "Pull Time", unit: "s", value: editing ? $draft.pullTime : .constant(bean.recipe.pullTime), editing: editing)
-                        RecipeNumberRow(label: "Pull Pressure", unit: "bar", value: editing ? $draft.pullPressure : .constant(bean.recipe.pullPressure), editing: editing, last: true)
+                    switch method {
+                    case .espresso:
+                        EspressoRecipeRows(recipe: editing ? $draft : .constant(bean.recipe), editing: editing)
+                    case .pourOver:
+                        PourOverRecipeRows(recipe: editing ? $pourOverDraft : .constant(bean.pourOverRecipe), editing: editing)
                     }
                 }
                 .padding(.horizontal, 18)
@@ -91,6 +98,7 @@ struct RecipeSheet: View {
             Button("Discard", role: .destructive) {
                 editing = false
                 draft = bean.recipe
+                pourOverDraft = bean.pourOverRecipe
                 onClose()
             }
         } message: {

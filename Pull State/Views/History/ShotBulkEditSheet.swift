@@ -1,8 +1,10 @@
 import SwiftUI
 import SwiftData
 
-/// History's bulk edit (Select → Edit N shots): sets the bean, machine and/or
-/// grinder of every selected shot in one go. Each row starts on "Keep
+/// History's bulk edit (Select → Edit N shots): sets the bean, machine,
+/// brewer and/or grinder of every selected entry in one go. The Machine row
+/// shows only when the selection has espresso shots and only changes those;
+/// the Brewer row likewise for pour over brews (`ShotReassignment.apply`). Each row starts on "Keep
 /// current" (its subtitle says what the shots have now); the hardware rows
 /// also offer "None"; every list ends in "+ New …", which opens the usual add
 /// form and picks the result. Apply writes through `ShotReassignment.apply`,
@@ -24,18 +26,28 @@ struct ShotBulkEditSheet: View {
     @State private var beanChoice: Bean? = nil
     @State private var machineChoice: SourceChoice<Equipment> = .keep
     @State private var grinderChoice: SourceChoice<Equipment> = .keep
+    @State private var brewerChoice: SourceChoice<Equipment> = .keep
     @State private var showAddBean = false
     @State private var addHardwareKind: EquipmentKind? = nil
 
     private var machines: [Equipment] { equipment.filter { $0.kind == .machine } }
     private var grinders: [Equipment] { equipment.filter { $0.kind == .grinder } }
+    private var brewers: [Equipment] { equipment.filter { $0.kind == .brewer } }
+    private var espressoShots: [Shot] { shots.filter { $0.method == .espresso } }
+    private var pourOverBrews: [Shot] { shots.filter { $0.method == .pourOver } }
 
     private var hasChanges: Bool {
-        beanChoice != nil || machineChoice != .keep || grinderChoice != .keep
+        beanChoice != nil || machineChoice != .keep || grinderChoice != .keep || brewerChoice != .keep
     }
 
+    /// "3 shots", "2 brews" or "5 entries" when the selection mixes methods.
     private var shotsLabel: String {
-        "\(shots.count) shot\(shots.count == 1 ? "" : "s")"
+        let n = shots.count
+        let noun: String
+        if espressoShots.isEmpty { noun = n == 1 ? "brew" : "brews" }
+        else if pourOverBrews.isEmpty { noun = n == 1 ? "shot" : "shots" }
+        else { noun = n == 1 ? "entry" : "entries" }
+        return "\(n) \(noun)"
     }
 
     var body: some View {
@@ -52,7 +64,9 @@ struct ShotBulkEditSheet: View {
 
             ScrollView {
                 VStack(alignment: .leading, spacing: 14) {
-                    Text("Choose what to change. Rows left on \u{201C}Keep current\u{201D} stay as they are on each shot.")
+                    Text(espressoShots.isEmpty || pourOverBrews.isEmpty
+                         ? "Choose what to change. Rows left on \u{201C}Keep current\u{201D} stay as they are on each one."
+                         : "Choose what to change. Rows left on \u{201C}Keep current\u{201D} stay as they are. Machine changes only the shots, Brewer only the brews.")
                         .font(PSFont.body(12))
                         .foregroundStyle(palette.inkSoft)
                         .padding(.horizontal, 4)
@@ -60,7 +74,12 @@ struct ShotBulkEditSheet: View {
                     PSCard {
                         VStack(spacing: 0) {
                             beanRow
-                            hardwareRow(.machine, items: machines, choice: $machineChoice)
+                            if !espressoShots.isEmpty {
+                                hardwareRow(.machine, items: machines, choice: $machineChoice)
+                            }
+                            if !pourOverBrews.isEmpty {
+                                hardwareRow(.brewer, items: brewers, choice: $brewerChoice)
+                            }
                             hardwareRow(.grinder, items: grinders, choice: $grinderChoice, last: true)
                         }
                     }
@@ -107,10 +126,10 @@ struct ShotBulkEditSheet: View {
                 onCancel: { addHardwareKind = nil },
                 onSaved: { item in
                     addHardwareKind = nil
-                    if item.kind == .machine {
-                        machineChoice = .set(item)
-                    } else {
-                        grinderChoice = .set(item)
+                    switch item.kind {
+                    case .machine: machineChoice = .set(item)
+                    case .brewer: brewerChoice = .set(item)
+                    case .grinder: grinderChoice = .set(item)
                     }
                 }
             )
@@ -142,7 +161,12 @@ struct ShotBulkEditSheet: View {
         choice: Binding<SourceChoice<Equipment>>,
         last: Bool = false
     ) -> some View {
-        let current = shots.map { kind == .machine ? $0.machine : $0.grinder }
+        let current: [Equipment?]
+        switch kind {
+        case .machine: current = espressoShots.map(\.machine)
+        case .brewer: current = pourOverBrews.map(\.brewer)
+        case .grinder: current = shots.map(\.grinder)
+        }
         let value: String
         let sub: String?
         var selectedID: PersistentIdentifier? = nil
@@ -152,7 +176,7 @@ struct ShotBulkEditSheet: View {
             sub = currentSummary(current) { $0.name }
         case .clear:
             value = "None"
-            sub = "Removes the \(kind.singular.lowercased()) from these shots"
+            sub = "Removes the \(kind.singular.lowercased()) from these \(kind == .brewer ? "brews" : kind == .machine ? "shots" : "entries")"
         case .set(let item):
             value = item.name
             sub = item.brand
@@ -193,6 +217,7 @@ struct ShotBulkEditSheet: View {
             bean: beanChoice,
             machine: machineChoice,
             grinder: grinderChoice,
+            brewer: brewerChoice,
             to: shots,
             in: context
         )

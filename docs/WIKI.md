@@ -8,13 +8,13 @@ The working reference for anyone (human or agent) touching this repo. DESIGN.md 
 
 | | |
 |---|---|
-| App | Pull State — local-only espresso shot logbook |
+| App | Pull State — local-only espresso shot logbook (pour over brews too, since 26.2) |
 | Platforms | iPhone + iPad (iOS / iPadOS 26.0+), single SwiftUI target + unit-test target |
 | Stack | SwiftUI, SwiftData, StoreKit 2, PhotosUI, Swift 6 language mode. No third-party dependencies |
 | Bundle ID | `com.badc0ffe.pullstate` |
 | Team | ZWS3TP3W3Z |
 | Repo | github.com/xbadc0ffe/pull-state (MIT) |
-| Current release | 1.4 (App Store) → 26.1.5 on TestFlight (version scheme: §5) |
+| Current release | 1.4 (App Store) → 26.1.5 on TestFlight; 26.2.0 (pour over) next (version scheme: §5) |
 | Tip-jar IAP | `com.badc0ffe.pullstate.tip`, non-consumable, nothing gated |
 
 ---
@@ -32,7 +32,7 @@ pull-state/
 │   ├── DESIGN.md             full design + behaviour spec (screens, data model, timer, IAP)
 │   ├── WIKI.md               this file
 │   ├── AUDIT-YYYY-MM-DD.md   dated audit reports; newest is the open backlog
-│   ├── PLAN-*.md             proposed features not built yet (open questions inside)
+│   ├── PLAN-*.md             feature plans (status at the top; PLAN-pour-over.md is built)
 │   └── privacy.html          privacy policy published via GitHub Pages
 ├── branding/                 app icon sources (light/dark) and the badc0ffe logo
 └── design/                   the original Claude Design prototype (one handoff zip: HTML + JSX)
@@ -45,13 +45,13 @@ Notes about a particular machine (build server, ship script, local paths) go in 
 | Folder | Contents |
 |---|---|
 | `Pull_StateApp.swift` | `@main`; builds the `ModelContainer`, installs `SelectAllOnFocus` |
-| `Models/` | SwiftData `@Model`s: `Shot`, `Bean`, `Equipment`, `AppSettings`; value types `Recipe`, `BeanRatingPoint`; enums; `PersistentModel.isDetached` (behind the display-safe `photo`) |
+| `Models/` | SwiftData `@Model`s: `Shot` (espresso shot or pour over brew, by `method`), `Bean`, `Equipment`, `AppSettings`; value types `Recipe`, `PourOverRecipe`, `BeanRatingPoint`; enums (incl. `BrewMethod`); `PersistentModel.isDetached` (behind the display-safe `photo`) |
 | `Resources/` | `Theme.swift` (palette, fonts, formatters, env keys), `PullState.storekit` |
 | `Utilities/` | `StoreManager` (StoreKit 2), `RecipePromptEvaluator` (pure prompt rules), `ShotReassignment` (re-filing shots, "Unknown" clean-up, hardware backfill), `ShotCSV` (CSV export + file), `ShareSheet` (share sheet for that file), `DataWiper` (Wipe Data scopes), `PSThumbnailCache`, `SeedData`, `HardwareCatalog`, `SwipeBackFix`, `SelectAllOnFocus` |
 | `Views/RootView.swift` | onboarding ↔ main switch, applies colour scheme |
 | `Views/MainTabView.swift` | the single `NavigationStack`, `NavRoute`, tab switch, About/Add sheets |
 | `Views/Components/` | `PS*` design-system views (card, field, pill, stars, nav bar, tab bar, photo picker/crop/thumb, toggle, attention glow, layout) |
-| `Views/Log/` | Log tab: `LogScreen`, `DualTrackTimer`, `SliderField`, `PickerRow`, `GrindSettingField` |
+| `Views/Log/` | Log tab: `LogScreen` (espresso and pour over modes), `DualTrackTimer` + `TimerStyle`, `SliderField`, `PickerRow`, `GrindSettingField`, `BrewMethodSwitch`, `OptionalStepperRow` |
 | `Views/History/` | History tab (with Select mode), `ShotCard`, `ShotDetailView`, `ShotBulkEditSheet`, filter + sort sheets |
 | `Views/Beans/` | Beans tab, `BeanDetailView`, `BeanAddForm`, `RecipeRows` (shared), `RecipeBlock`, `RecipeSheet`, `RatingChart` |
 | `Views/Hardware/` | Hardware tab, detail, add form |
@@ -65,7 +65,7 @@ Notes about a particular machine (build server, ship script, local paths) go in 
 1. **One `NavigationStack`** in `MainTabView`; all four tab screens stay mounted (opacity-switched) so Log state survives tab changes; detail screens push via `NavRoute(PersistentIdentifier)` and render their own `PSNavBar`.
 2. **Design system via environment.** `\.psPalette` (resolved from `colorScheme`) and `\.psTempUnit` are injected once in `MainTabView`. Sheets do not inherit environment: every `.sheet { }` re-applies both.
 3. **SwiftData, local only.** Four models; bean→shots and equipment→shots are both nullify, and deleting a bean files its shots under "Unknown" (`ShotReassignment.deleteBean`). Photos use `@Attribute(.externalStorage)`. `AppSettings` is a singleton row created by `SeedData`.
-4. **`Recipe` is a Codable value** stored as JSON on `Bean`; every field optional, nil means "not specified". Temperatures are stored in Celsius everywhere and converted only at the UI edge.
+4. **`Recipe` and `PourOverRecipe` are Codable values** stored as JSON on `Bean` (one each per bag); every field optional, nil means "not specified". Temperatures are stored in Celsius everywhere and converted only at the UI edge.
 5. **Four deliberate UIKit exceptions** live in `Utilities/` (swipe-back, select-all-on-focus, share sheet) and `SliderField` (pan recognizer). Everything else is SwiftUI.
 
 Read DESIGN.md §2–§6 before changing navigation, the data model, the recipe-prompt rules or the timer.
@@ -120,6 +120,7 @@ The shared scheme already selects `PullState.storekit` (Run → Options → Stor
 | 1.2 | Full-width scroll, editable photo headers, paper-filter filter, light/dark icons |
 | 1.3 | Data protection entitlement, pre-infusion pressure, recipe-prompt toggle, slider scroll passthrough |
 | 1.4 | Pre-infusion pressure slider range, pull pressure label, Restore Purchases, version read from bundle |
+| 26.2.0 | **Pour over** (major bump, approved): Espresso / Pour Over switch on Log, brewers as hardware (Fellow Stagg [XF] and other drippers in the catalog), a pour over recipe per bag with its own Save / Adjust prompts, optional bloom water / pours / timer (bloom and total time), brews in History (POUR OVER tag, Method and Brewer filters, Brewer row in bulk edit, brew detail and edit), split rating charts per method on the bean page, "What do you brew?" in onboarding, Method and pour over columns appended to the CSV. DESIGN.md §3.8 |
 | 26.1.5 | First release on the `<YY>.<major>.<minor>` scheme; its first TestFlight builds (202610302343, 202611012216) were labelled 1.5. Documentation pass (audit, wiki, CLAUDE.md), then the audit cleanup: Log state survives tab switches, °F recipe fix, notes no longer select-all, downscaled + cached photos, StoreKit transaction listener, Dynamic Type, accessibility, iOS-only build config, Swift 6, unit tests. Then (30 Oct) logging without setup: Source rows always shown and pulsing until set up, "+ New …" in every picker, hardware optional, bean named at save time (blank = "Unknown"); re-filing shots later (Shot edit with None / + New / grind, History Select → bulk edit, backfill offer when hardware is added, empty "Unknown" bean tidied away); About → Export shots (CSV) and Wipe Data (three scopes, double confirmation). Then (1 Nov, TestFlight feedback on build 202610302343): Export Shots became a row under Recipe Suggestions that asks first and shares a real `.csv` file, Wipe Data moved right under it; the Wipe Data crash (deleted hardware's photo read during a redraw) fixed via the display-safe `photo`; sub-page top bars 1.5× larger, with Cancel replacing Back while editing. Then (4 Nov): renamed 1.5 → 26.1.5; About gained a **Website** row (badc0ffe.net) between Built by and Contact. Then (4 Nov, the audit's open decisions): deleting a bean keeps its shots under "Unknown" (bean→shots is now `.nullify`); dates follow the phone's region and 12/24-hour setting; the tab screens' "…", "+", Select and "+ Add" buttons are 1.5× larger; the App Store screenshots and duplicate design files left the repo |
 
 ---
@@ -129,7 +130,8 @@ The shared scheme already selects `PullState.storekit` (Run → Options → Stor
 | Task | Start at |
 |---|---|
 | Change what happens after Save Shot | `Utilities/RecipePromptEvaluator.swift` (rules in DESIGN.md §3.1, tests in `Pull StateTests`) |
-| Add a field to a shot | `Models/Shot.swift` (inline default!), `LogScreen` state + `save()`, `ShotDetailView` draft/commit, DESIGN.md §4.2 |
+| Pour over (anything) | DESIGN.md §3.8; `Shot.method`, `PourOverRecipe`, `PourOverPromptEvaluator` (tests in `PourOverPromptEvaluatorTests`), `LogScreen.commitPourOver` / `pourOverSettings`, `TimerStyle` in `DualTrackTimer.swift` |
+| Add a field to a shot | `Models/Shot.swift` (inline default!), `LogScreen` state + `commitEspresso` / `commitPourOver`, `ShotDetailView` draft/commit, `ShotCSV`, DESIGN.md §4.2 |
 | Add a recipe field | `Models/Recipe.swift` (CodingKeys + decodeIfPresent), `RecipeBlock` + `RecipeSheet` (rows from `RecipeRows.swift`), preload in `LogScreen.preloadFromBean` |
 | Tweak colours or type | `Resources/Theme.swift` |
 | Timer behaviour | `LogScreen` state machine + `DualTrackTimer` (DESIGN.md §6) |

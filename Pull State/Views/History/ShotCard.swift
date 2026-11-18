@@ -1,8 +1,9 @@
 import SwiftUI
 
 /// One History row: photo (falling back to the bag's photo), bean and bag
-/// number, rating and extraction, the time / ratio / dose → yield line, and
-/// the date. In History's Select mode `selected` is non-nil: a checkbox leads
+/// number (plus a POUR OVER tag on brews), rating and extraction, the
+/// time / ratio / dose → yield line (pour over: total brew time m:ss, 1:16.7,
+/// dose → water), and the date. In History's Select mode `selected` is non-nil: a checkbox leads
 /// the row, the chevron is hidden, and a ticked card gets an accent outline.
 struct ShotCard: View {
     let shot: Shot
@@ -25,7 +26,7 @@ struct ShotCard: View {
 
                 PSPhotoThumb(
                     data: shot.photo,
-                    label: "SHOT",
+                    label: shot.method == .pourOver ? "BREW" : "SHOT",
                     radius: 10,
                     fallback: shot.bean?.photo
                 )
@@ -42,6 +43,9 @@ struct ShotCard: View {
                                 .font(PSFont.mono(10))
                                 .foregroundStyle(palette.inkMuted)
                         }
+                        if shot.method == .pourOver {
+                            MethodTag()
+                        }
                     }
 
                     HStack(spacing: 8) {
@@ -57,11 +61,19 @@ struct ShotCard: View {
                     }
 
                     HStack(spacing: 10) {
-                        Text(String(format: "%.1fs", shot.pull))
-                        Text("-")
-                        Text(String(format: "1:%.2f", shot.ratio))
-                        Text("-")
-                        Text("\(PSFmt.number(shot.dose))g → \(PSFmt.number(shot.yield))g")
+                        if shot.method == .pourOver {
+                            Text(shot.brewTime.map(PSFmt.clock) ?? "—")
+                            Text("-")
+                            Text(String(format: "1:%.1f", shot.ratio))
+                            Text("-")
+                            Text("\(PSFmt.number(shot.dose))g → \(PSFmt.number(shot.water))g")
+                        } else {
+                            Text(String(format: "%.1fs", shot.pull))
+                            Text("-")
+                            Text(String(format: "1:%.2f", shot.ratio))
+                            Text("-")
+                            Text("\(PSFmt.number(shot.dose))g → \(PSFmt.number(shot.yield))g")
+                        }
                     }
                     .font(PSFont.mono(10))
                     .foregroundStyle(palette.inkSoft)
@@ -90,5 +102,23 @@ struct ShotCard: View {
                     .strokeBorder(palette.accent, lineWidth: 1.5)
             }
         }
+    }
+}
+
+/// Small "POUR OVER" tag next to a brew's bean name (History card, Shot
+/// detail). Espresso entries carry no tag, so existing History looks unchanged.
+struct MethodTag: View {
+    var size: CGFloat = 8.5
+    @Environment(\.psPalette) private var palette
+
+    var body: some View {
+        Text("POUR OVER")
+            .font(PSFont.mono(size, weight: .semibold))
+            .tracking(0.6)
+            .foregroundStyle(palette.accentDeep)
+            .padding(.horizontal, 5)
+            .padding(.vertical, 2)
+            .background(palette.accentSoft, in: Capsule())
+            .fixedSize()
     }
 }

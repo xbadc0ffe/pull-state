@@ -1,6 +1,21 @@
 # Plan — Pour over support
 
-Status: **proposed, not started** (written 2026-11-06). Nothing here is built yet. When work starts, settle the open questions in §6 with the user first, then move the decisions into DESIGN.md as each part ships.
+Status: **built** (written 2026-11-06, built 2026-11-18, ships as 26.2.0). The §6 questions were settled on 2026-11-18; see §0. The behaviour as built is specified in DESIGN.md §3.8, which wins over this plan where they differ.
+
+## 0. Decisions (2026-11-18)
+
+These override anything below that disagrees.
+
+1. **Switch, not a tab.** Log gets an **Espresso | Pour Over** switch at the top, remembered in `AppSettings.logMethodRaw`.
+2. **Version 26.2.0** (major bump approved) for the first upload that contains pour over.
+3. **Brand and App Store copy unchanged** for now; the App Store text is updated only when the user says so.
+4. **The user's brewer is a manual dripper** (Fellow Stagg [XF] pour-over set: rinse, bloom, pour, drain by eye), not an automatic machine. So there is **no "automatic brewer" flag and no program settings**. Tracking must stay light: nobody can watch a timer per pour.
+   - Always shown: grind, dose, water, temp, plus the live ratio.
+   - Optional: bloom water, pour count (a rough +/- stepper), and a two-tap timer (**Bloom done** once, **Done** at the end of drawdown) giving bloom time and total time. No per-pour timing, no pulse interval.
+   - Total water gets its own `Shot.water` field rather than reusing `yield`.
+   - The brewer is a new `Shot.brewer` relationship (equipment kind `.brewer`), not the espresso `machine`, so hardware counts and backfill stay per method.
+5. **Pour over only** in the first pass; a separate pour over recipe per bean.
+6. The UI calls pour over entries **brews**.
 
 ---
 

@@ -150,6 +150,32 @@ enum PSFmt {
         return String(format: "%d:%04.1f", m, rem)
     }
 
+    /// "3:05" — whole seconds as minutes:seconds, for pour over times.
+    static func clock(_ s: Double) -> String {
+        guard s.isFinite, s > 0 else { return "0:00" }
+        let total = Int(s.rounded())
+        return String(format: "%d:%02d", total / 60, total % 60)
+    }
+
+    /// Reads a typed duration: "3:20" (minutes:seconds) or plain seconds
+    /// ("200", "42.5"). Nil when it isn't one, or the seconds part is ≥ 60.
+    static func parseDuration(_ text: String) -> Double? {
+        let t = text.trimmingCharacters(in: .whitespaces).replacingOccurrences(of: ",", with: ".")
+        let parts = t.split(separator: ":", omittingEmptySubsequences: false)
+        switch parts.count {
+        case 1:
+            guard let s = Double(parts[0]), s >= 0 else { return nil }
+            return s
+        case 2:
+            guard let m = Int(parts[0]), m >= 0,
+                  let s = Double(parts[1].isEmpty ? "0" : parts[1]), s >= 0, s < 60
+            else { return nil }
+            return Double(m) * 60 + s
+        default:
+            return nil
+        }
+    }
+
     /// Whole numbers print without a decimal point ("18"), everything else
     /// with one decimal ("18.5"). Used for dose/yield/pressure/recipe values.
     static func number(_ d: Double) -> String {

@@ -116,3 +116,93 @@ nonisolated enum RecipePromptEvaluator {
         return abs(a - b) > abs(b) * percent
     }
 }
+
+// MARK: - Pour over
+
+/// What a saved pour over brew supplies to the recipe prompts. The optional
+/// fields are nil when the user didn't record them (no bloom water entered,
+/// pour count left blank, timer not used), so they never count as a
+/// difference and are never written over a recipe value.
+nonisolated struct PourOverPromptValues: Equatable, Sendable {
+    let dose: Double
+    let water: Double
+    let temp: Double
+    let grind: String
+    let bloomWater: Double?
+    let bloomTime: Double?
+    let pours: Int?
+    let brewTime: Double?
+
+    var grindUsed: Bool { !grind.isEmpty }
+}
+
+/// The pour over version of `RecipePromptEvaluator`: same two prompts and the
+/// same shape of rules (DESIGN.md §3.1), with pour over fields. Required
+/// fields are dose, water and temp; the rest only matter once set.
+nonisolated enum PourOverPromptEvaluator {
+    /// Dose, water and bloom water differ outside ±10 %.
+    static let percentTolerance = RecipePromptEvaluator.percentTolerance
+    static let tempTolerance = RecipePromptEvaluator.tempTolerance
+    /// Timer green windows: ±5 s bloom, ±15 s total brew.
+    static let bloomTolerance = 5.0
+    static let brewTolerance = 15.0
+
+    /// `bestRating` is the highest rating across the bean's pour over brews
+    /// *including* the one just saved.
+    static func evaluate(
+        recipe r: PourOverRecipe,
+        values v: PourOverPromptValues,
+        shotRating: Int,
+        bestRating: Int
+    ) -> RecipePromptKind? {
+        if r.dose == nil || r.water == nil || r.temp == nil { return .save }
+
+        guard shotRating >= bestRating else { return nil }
+
+        let differs = RecipePromptEvaluator.differsByPercent(v.dose, r.dose, percent: percentTolerance)
+            || RecipePromptEvaluator.differsByPercent(v.water, r.water, percent: percentTolerance)
+            || RecipePromptEvaluator.differs(v.temp, r.temp, tolerance: tempTolerance)
+            || optionalDiffers(v.bloomWater, r.bloomWater) { abs($0 - $1) > abs($1) * percentTolerance }
+            || optionalDiffers(v.bloomTime, r.bloomTime) { abs($0 - $1) > bloomTolerance }
+            || optionalDiffers(v.brewTime, r.brewTime) { abs($0 - $1) > brewTolerance }
+            || optionalDiffers(v.pours, r.pours) { $0 != $1 }
+
+        return differs ? .adjust : nil
+    }
+
+    /// "Save recipe?" — fills only nil fields; never overwrites a set one.
+    static func fillingNil(_ recipe: PourOverRecipe, with v: PourOverPromptValues) -> PourOverRecipe {
+        var r = recipe
+        if r.dose == nil { r.dose = v.dose }
+        if r.water == nil { r.water = v.water }
+        if r.temp == nil { r.temp = v.temp }
+        if r.grind == nil, v.grindUsed { r.grind = v.grind }
+        if r.bloomWater == nil { r.bloomWater = v.bloomWater }
+        if r.bloomTime == nil { r.bloomTime = v.bloomTime }
+        if r.pours == nil { r.pours = v.pours }
+        if r.brewTime == nil { r.brewTime = v.brewTime }
+        return r
+    }
+
+    /// "Adjust recipe?" — overwrites dose / water / temp, and the optional
+    /// fields only when the brew recorded them.
+    static func overwriting(_ recipe: PourOverRecipe, with v: PourOverPromptValues) -> PourOverRecipe {
+        var r = recipe
+        r.dose = v.dose
+        r.water = v.water
+        r.temp = v.temp
+        if v.grindUsed { r.grind = v.grind }
+        if let x = v.bloomWater { r.bloomWater = x }
+        if let x = v.bloomTime { r.bloomTime = x }
+        if let x = v.pours { r.pours = x }
+        if let x = v.brewTime { r.brewTime = x }
+        return r
+    }
+
+    /// True only when both the brew and the recipe have the value and they
+    /// differ: an unrecorded value or an unset recipe field never prompts.
+    private static func optionalDiffers<T>(_ value: T?, _ target: T?, _ differs: (T, T) -> Bool) -> Bool {
+        guard let value, let target else { return false }
+        return differs(value, target)
+    }
+}

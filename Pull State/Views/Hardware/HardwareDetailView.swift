@@ -72,7 +72,7 @@ struct HardwareDetailView: View {
                 }
             }
         } message: {
-            Text("Past shots logged on this \(item?.kind.singular.lowercased() ?? "item") will stay in your history but will no longer reference it.")
+            Text("Past \(item?.countNoun ?? "shot")s logged with this \(item?.kind.singular.lowercased() ?? "item") will stay in your history but will no longer reference it.")
         }
     }
 
@@ -119,7 +119,7 @@ struct HardwareDetailView: View {
         PSSection("Stats") {
             PSCard {
                 VStack(spacing: 0) {
-                    PSField(label: "Shots pulled") {
+                    PSField(label: item.kind == .machine ? "Shots pulled" : "\(item.countNoun.capitalized)s logged") {
                         PSValueText(text: "\(item.shotCount)", fontSize: 13.5)
                     }
                     PSField(label: "Date added", last: true) {

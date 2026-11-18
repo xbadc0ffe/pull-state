@@ -3,8 +3,13 @@ import SwiftData
 
 /// Bean detail screen. Top-level Edit toggles every metadata field
 /// (name, roaster, origin/process/roast, dates, photo, notes) into edit mode;
-/// the recipe card has its own separate Edit flow so users can adjust a
-/// recipe inline without entering the full edit. Delete keeps the bean's
+/// each recipe card has its own separate Edit flow so users can adjust a
+/// recipe inline without entering the full edit.
+///
+/// A bag has an espresso and a pour over recipe. A recipe card shows when it
+/// has values, the bag has entries of that method, or it's the method Log is
+/// on; otherwise a "+ … recipe" button adds it. Once the bag has both shots
+/// and brews, the rating trend splits into one chart per method. Delete keeps the bean's
 /// shots and files them under "Unknown" (`ShotReassignment.deleteBean`);
 /// only deleting the "Unknown" placeholder itself takes its shots with it.
 /// The confirmation says which, with the count.
@@ -25,8 +30,10 @@ struct BeanDetailView: View {
 
     @State private var editing = false
     @State private var draft: Recipe = Recipe()
+    @State private var poDraft: PourOverRecipe = PourOverRecipe()
     @State private var showDeleteConfirm = false
-    @State private var recipeEditingFlag: Bool = false
+    /// The recipe card in inline edit, if any.
+    @State private var editingRecipe: BrewMethod? = nil
 
     @State private var dName = ""
     @State private var dRoaster = ""
@@ -169,19 +176,16 @@ struct BeanDetailView: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.top, 10)
 
-        PSSection("Rating trend", topPad: 20) {
-            PSCard {
-                if bean.ratingTrend.isEmpty {
-                    Text("No shots yet")
-                        .font(PSFont.body(12))
-                        .foregroundStyle(palette.inkMuted)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .padding(14)
-                } else {
-                    RatingChart(points: bean.ratingTrend)
-                        .padding(14)
-                }
+        let methods = bean.methodsUsed
+        if methods.count > 1 {
+            ForEach(methods) { m in
+                ratingSection(m == .espresso ? "Espresso rating trend" : "Pour over rating trend",
+                              points: bean.ratingTrend(m), empty: "No rated \(m.entryNoun)s yet",
+                              topPad: m == methods.first ? 20 : 14)
             }
+        } else {
+            ratingSection("Rating trend", points: bean.ratingTrend,
+                          empty: methods == [.pourOver] ? "No rated brews yet" : "No shots yet", topPad: 20)
         }
 
         if !bean.notes.isEmpty {
@@ -196,23 +200,47 @@ struct BeanDetailView: View {
             }
         }
 
-        HStack {
-            PSSectionLabel("Recipe")
-            Spacer()
-            recipeEditButton(for: bean)
+        let shown = shownRecipes(for: bean)
+        ForEach(shown) { m in
+            HStack {
+                PSSectionLabel(shown.count > 1 || m == .pourOver ? "\(m.label) recipe" : "Recipe")
+                Spacer()
+                recipeEditButton(for: bean, method: m)
+            }
+            .padding(.top, 18)
+            .padding(.bottom, 8)
+
+            switch m {
+            case .espresso:
+                RecipeBlock(
+                    recipe: editingRecipe == .espresso ? $draft : .constant(bean.recipe),
+                    editing: editingRecipe == .espresso
+                )
+            case .pourOver:
+                PourOverRecipeBlock(
+                    recipe: editingRecipe == .pourOver ? $poDraft : .constant(bean.pourOverRecipe),
+                    editing: editingRecipe == .pourOver
+                )
+            }
         }
-        .padding(.top, 18)
-        .padding(.bottom, 8)
+        ForEach(BrewMethod.allCases.filter { !shown.contains($0) }) { m in
+            Button {
+                startRecipeEdit(m, bean: bean)
+            } label: {
+                Label("\(m.label) recipe", systemImage: "plus")
+                    .font(PSFont.body(12, weight: .semibold))
+                    .foregroundStyle(palette.accent)
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 7)
+                    .background(palette.surface, in: Capsule())
+                    .overlay(Capsule().strokeBorder(palette.lineStrong, lineWidth: 0.5))
+            }
+            .buttonStyle(.plain)
+            .padding(.top, 12)
+        }
 
-        let editingRecipe = recipeEditingFlag
-        RecipeBlock(
-            recipe: editingRecipe ? $draft : .constant(bean.recipe),
-            editing: editingRecipe
-        )
-
-        let shotCount = bean.shots.count
         let avg = bean.averageRating
-        Text("\(shotCount) SHOTS · AVG \(avg.map { String(format: "%.1f", $0) } ?? "—")★")
+        Text("\(entryCounts(for: bean)) · AVG \(avg.map { String(format: "%.1f", $0) } ?? "—")★")
             .font(PSFont.mono(10))
             .tracking(1)
             .foregroundStyle(palette.inkMuted)
@@ -221,20 +249,66 @@ struct BeanDetailView: View {
     }
 
     @ViewBuilder
-    private func recipeEditButton(for bean: Bean) -> some View {
-        if recipeEditingFlag {
+    private func ratingSection(_ title: String, points: [BeanRatingPoint], empty: String, topPad: CGFloat) -> some View {
+        PSSection(title, topPad: topPad) {
+            PSCard {
+                if points.isEmpty {
+                    Text(empty)
+                        .font(PSFont.body(12))
+                        .foregroundStyle(palette.inkMuted)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(14)
+                } else {
+                    RatingChart(points: points)
+                        .padding(14)
+                }
+            }
+        }
+    }
+
+    /// Recipe cards to show: one with values, one the bag has entries for,
+    /// one being edited, or the method Log is on. Espresso-only users see
+    /// exactly the one card they always had.
+    private func shownRecipes(for bean: Bean) -> [BrewMethod] {
+        let used = bean.methodsUsed
+        let logMethod = settingsQuery.first?.logMethod ?? .espresso
+        return BrewMethod.allCases.filter { m in
+            let hasValues = m == .espresso ? !bean.recipe.isEmpty : !bean.pourOverRecipe.isEmpty
+            return hasValues || used.contains(m) || editingRecipe == m || logMethod == m
+        }
+    }
+
+    /// "12 SHOTS", or "12 SHOTS · 3 BREWS" once the bag has brews.
+    private func entryCounts(for bean: Bean) -> String {
+        let brews = bean.shots.filter { $0.method == .pourOver }.count
+        let shots = bean.shots.count - brews
+        let shotText = "\(shots) SHOT\(shots == 1 ? "" : "S")"
+        return brews == 0 ? shotText : "\(shotText) · \(brews) BREW\(brews == 1 ? "" : "S")"
+    }
+
+    private func startRecipeEdit(_ method: BrewMethod, bean: Bean) {
+        draft = bean.recipe
+        poDraft = bean.pourOverRecipe
+        editingRecipe = method
+    }
+
+    @ViewBuilder
+    private func recipeEditButton(for bean: Bean, method: BrewMethod) -> some View {
+        if editingRecipe == method {
             HStack(spacing: 6) {
                 Button("Cancel") {
-                    draft = bean.recipe
-                    recipeEditingFlag = false
+                    editingRecipe = nil
                 }
                 .font(PSFont.body(11, weight: .semibold))
                 .foregroundStyle(palette.inkSoft)
                 .buttonStyle(.plain)
                 Button("Save") {
-                    bean.recipe = draft
+                    switch method {
+                    case .espresso: bean.recipe = draft
+                    case .pourOver: bean.pourOverRecipe = poDraft
+                    }
                     try? context.save()
-                    recipeEditingFlag = false
+                    editingRecipe = nil
                 }
                 .font(PSFont.body(11, weight: .bold))
                 .foregroundStyle(.white)
@@ -245,8 +319,7 @@ struct BeanDetailView: View {
             }
         } else {
             Button {
-                draft = bean.recipe
-                recipeEditingFlag = true
+                startRecipeEdit(method, bean: bean)
             } label: {
                 Text("Edit")
                     .font(PSFont.body(11, weight: .semibold))
@@ -406,9 +479,13 @@ struct BeanDetailView: View {
     /// Delete confirmation text. A bean's shots move to "Unknown"; the
     /// "Unknown" placeholder's own shots are deleted with it.
     private var deleteMessage: String {
-        let count = bean?.shots.count ?? 0
+        let entries = bean?.shots ?? []
+        let count = entries.count
         guard count > 0 else { return "This bean will be removed." }
-        let shots = count == 1 ? "Its shot" : "Its \(count) shots"
+        let methods = Set(entries.map(\.method))
+        let (one, many) = methods == [.pourOver] ? ("brew", "brews")
+            : methods.count > 1 ? ("entry", "entries") : ("shot", "shots")
+        let shots = count == 1 ? "Its \(one)" : "Its \(count) \(many)"
         let them = count == 1 ? "it" : "them"
         if bean?.isPlaceholder == true {
             return "\(shots) will be deleted too. To keep \(them), move \(them) to another bean first (History → Select)."

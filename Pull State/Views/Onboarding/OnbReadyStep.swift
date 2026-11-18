@@ -1,7 +1,9 @@
 import SwiftUI
 
 struct OnbReadyStep: View {
+    let methods: Set<BrewMethod>
     let machine: OnbHardwareEntry
+    let brewer: OnbHardwareEntry
     let grinder: OnbHardwareEntry
     let bean: OnbBeanEntry
 
@@ -23,7 +25,9 @@ struct OnbReadyStep: View {
             PSDisplay("You're dialed.", size: 32)
                 .padding(.top, 18)
 
-            Text("Your setup is saved. Time to pull your first shot.")
+            Text(methods.contains(.espresso)
+                 ? "Your setup is saved. Time to pull your first shot."
+                 : "Your setup is saved. Time to brew your first pour over.")
                 .font(PSFont.body(13))
                 .foregroundStyle(palette.inkSoft)
                 .multilineTextAlignment(.center)
@@ -31,7 +35,12 @@ struct OnbReadyStep: View {
                 .frame(maxWidth: 260)
 
             VStack(alignment: .leading, spacing: 10) {
-                summaryRow(label: "MACHINE", value: machine.name.isEmpty ? "—" : machine.name, sub: machine.brand)
+                if methods.contains(.espresso) {
+                    summaryRow(label: "MACHINE", value: machine.name.isEmpty ? "—" : machine.name, sub: machine.brand)
+                }
+                if methods.contains(.pourOver) {
+                    summaryRow(label: "BREWER", value: brewer.name.isEmpty ? "—" : brewer.name, sub: brewer.brand)
+                }
                 summaryRow(label: "GRINDER", value: grinder.name.isEmpty ? "—" : grinder.name, sub: grinder.brand)
                 summaryRow(label: "BEAN", value: bean.name.isEmpty ? "—" : bean.name,
                            sub: "\(bean.roaster.isEmpty ? "—" : bean.roaster) · \(bean.roast.rawValue)")

@@ -307,7 +307,7 @@ struct AboutSheet: View {
         .accessibilityLabel("Export Shots")
         .accessibilityHint(shots.isEmpty
                            ? "No shots to export yet."
-                           : "Shares \(countLabel(shots.count, "shot")) as a CSV table.")
+                           : "Shares \(entriesLabel) as a CSV table.")
         .alert(exportTitle, isPresented: $showExportConfirm) {
             if shots.isEmpty {
                 Button("OK", role: .cancel) {}
@@ -323,7 +323,7 @@ struct AboutSheet: View {
     private var exportTitle: String {
         shots.isEmpty
             ? "No shots to export yet"
-            : "Export \(countLabel(shots.count, "shot")) as a CSV table?"
+            : "Export \(entriesLabel) as a CSV table?"
     }
 
     private var exportMessage: String {
@@ -414,7 +414,7 @@ struct AboutSheet: View {
     }
 
     private var wipeConfirmMessage: String {
-        let shotCount = countLabel(shots.count, "shot")
+        let shotCount = entriesLabel
         let beanCount = countLabel((try? context.fetchCount(FetchDescriptor<Bean>())) ?? 0, "bean")
         let hardwareCount = countLabel((try? context.fetchCount(FetchDescriptor<Equipment>())) ?? 0, "hardware item")
         let body: String
@@ -463,6 +463,13 @@ struct AboutSheet: View {
             try? await Task.sleep(for: .milliseconds(450))
             show()
         }
+    }
+
+    /// "12 shots", or "12 shots and 3 brews" once pour overs are logged.
+    private var entriesLabel: String {
+        let brews = shots.filter { $0.method == .pourOver }.count
+        guard brews > 0 else { return countLabel(shots.count, "shot") }
+        return "\(countLabel(shots.count - brews, "shot")) and \(countLabel(brews, "brew"))"
     }
 
     private func countLabel(_ n: Int, _ noun: String) -> String {

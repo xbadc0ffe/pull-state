@@ -31,19 +31,75 @@ enum BeanProcess: String, CaseIterable, Codable, Identifiable {
     var id: String { rawValue }
 }
 
-/// Discriminator for `Equipment` (one model serves both machines and grinders).
-/// Carries kind-specific copy used by the add/edit forms and the Hardware tab.
+/// How a `Shot` was brewed. Every entry logged before pour over existed is
+/// espresso (`Shot.methodRaw` defaults to "espresso"). The UI calls espresso
+/// entries "shots" and pour over entries "brews". See DESIGN.md §4.2.
+nonisolated enum BrewMethod: String, Codable, CaseIterable, Identifiable, Sendable {
+    case espresso
+    case pourOver
+
+    var id: String { rawValue }
+
+    var label: String {
+        switch self {
+        case .espresso: return "Espresso"
+        case .pourOver: return "Pour Over"
+        }
+    }
+
+    /// "shot" / "brew", for copy such as "Save shot" or "3 brews".
+    var entryNoun: String {
+        switch self {
+        case .espresso: return "shot"
+        case .pourOver: return "brew"
+        }
+    }
+}
+
+/// Discriminator for `Equipment` (one model serves espresso machines,
+/// grinders and pour over brewers). Carries kind-specific copy used by the
+/// add/edit forms and the Hardware tab. Grinders serve both brew methods.
 enum EquipmentKind: String, Codable, CaseIterable, Identifiable {
     case machine
     case grinder
+    case brewer
 
     var id: String { rawValue }
-    var addLabel: String { self == .machine ? "Add Machine" : "Add Grinder" }
-    var sectionTitle: String { self == .machine ? "Espresso Machines" : "Grinders" }
-    var singular: String { self == .machine ? "Machine" : "Grinder" }
-    var defaultName: String { self == .machine ? "New Machine" : "New Grinder" }
-    var examplePlaceholder: String { self == .machine ? "Flair Pro 3 Updated" : "J-Ultra" }
-    var exampleBrandPlaceholder: String { self == .machine ? "Flair Espresso" : "1Zpresso" }
+
+    var singular: String {
+        switch self {
+        case .machine: return "Machine"
+        case .grinder: return "Grinder"
+        case .brewer:  return "Brewer"
+        }
+    }
+
+    var addLabel: String { "Add \(singular)" }
+    var defaultName: String { "New \(singular)" }
+
+    var sectionTitle: String {
+        switch self {
+        case .machine: return "Espresso Machines"
+        case .grinder: return "Grinders"
+        case .brewer:  return "Pour Over Brewers"
+        }
+    }
+
+    var examplePlaceholder: String {
+        switch self {
+        case .machine: return "Flair Pro 3 Updated"
+        case .grinder: return "J-Ultra"
+        case .brewer:  return "Stagg [XF] Dripper"
+        }
+    }
+
+    var exampleBrandPlaceholder: String {
+        switch self {
+        case .machine: return "Flair Espresso"
+        case .grinder: return "1Zpresso"
+        case .brewer:  return "Fellow"
+        }
+    }
 }
 
 /// Closed set of tasting-note tags, multi-select. Persisted as lowercase raw

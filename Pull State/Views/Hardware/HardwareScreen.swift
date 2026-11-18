@@ -1,7 +1,8 @@
 import SwiftUI
 import SwiftData
 
-/// Hardware tab — two stacked sections (Espresso Machines, Grinders) with a
+/// Hardware tab — three stacked sections (Pour Over Brewers, Espresso
+/// Machines, Grinders) with a
 /// per-section "+ Add" button. Cards show the live shot count via the inverse
 /// SwiftData relationship, so the count updates without a denormalized field.
 struct HardwareScreen: View {
@@ -13,6 +14,7 @@ struct HardwareScreen: View {
 
     private var machines: [Equipment] { equipment.filter { $0.kind == .machine } }
     private var grinders: [Equipment] { equipment.filter { $0.kind == .grinder } }
+    private var brewers: [Equipment] { equipment.filter { $0.kind == .brewer } }
 
     var body: some View {
         VStack(spacing: 0) {
@@ -25,8 +27,9 @@ struct HardwareScreen: View {
 
             ScrollView {
                 VStack(alignment: .leading, spacing: 22) {
-                    section("Espresso Machines", kind: .machine, items: machines)
-                    section("Grinders", kind: .grinder, items: grinders)
+                    section(kind: .machine, items: machines)
+                    section(kind: .brewer, items: brewers)
+                    section(kind: .grinder, items: grinders)
                 }
                 .padding(.horizontal, 16)
                 .padding(.bottom, 30)
@@ -38,10 +41,10 @@ struct HardwareScreen: View {
     }
 
     @ViewBuilder
-    private func section(_ title: String, kind: EquipmentKind, items: [Equipment]) -> some View {
+    private func section(kind: EquipmentKind, items: [Equipment]) -> some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack {
-                PSDisplay(title, size: 20)
+                PSDisplay(kind.sectionTitle, size: 20)
                 Spacer()
                 Button { onAdd(kind) } label: {
                     HStack(spacing: 6) {
@@ -103,7 +106,7 @@ struct HardwareCard: View {
                         Text("\(item.shotCount)")
                             .font(PSFont.mono(11, weight: .bold))
                             .foregroundStyle(palette.accent)
-                        Text("SHOTS")
+                        Text("\(item.countNoun.uppercased())S")
                             .font(PSFont.mono(9))
                             .tracking(1)
                             .foregroundStyle(palette.inkMuted)

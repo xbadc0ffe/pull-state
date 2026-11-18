@@ -1,7 +1,8 @@
 import SwiftUI
 
-/// The three row types that make up every recipe card in the app. `RecipeBlock`
-/// (Bean detail + Add Bean) and `RecipeSheet` (Log screen) both compose these,
+/// The three row types that make up every recipe card in the app.
+/// `EspressoRecipeRows` / `PourOverRecipeRows` (in `RecipeBlock.swift`) compose
+/// them for the Bean detail, Add Bean and `RecipeSheet` (Log screen),
 /// so the two surfaces can never drift apart — in particular the temperature
 /// row always converts through `\.psTempUnit`, so a Fahrenheit user types °F
 /// everywhere while `Recipe.temp` stays Celsius on disk.
@@ -44,10 +45,22 @@ struct RecipeNumberRow: View {
     @Binding var value: Double?
     let editing: Bool
     var last: Bool = false
+    /// Read mode shows seconds as m:ss (pour over times), with no unit.
+    var clock: Bool = false
     @Environment(\.psPalette) private var palette
 
+    private var readSuffix: String? {
+        guard value != nil, !clock, !unit.isEmpty else { return nil }
+        return unit
+    }
+
+    private var readText: String {
+        guard let value else { return "—" }
+        return clock ? PSFmt.clock(value) : PSFmt.number(value)
+    }
+
     var body: some View {
-        PSField(label: label, suffix: editing ? nil : (value == nil ? nil : unit), last: last) {
+        PSField(label: label, suffix: editing ? nil : readSuffix, last: last) {
             if editing {
                 HStack(spacing: 4) {
                     RecipeDecimalField(value: $value)
@@ -56,7 +69,7 @@ struct RecipeNumberRow: View {
                         .foregroundStyle(palette.inkMuted)
                 }
             } else {
-                PSValueText(text: value.map { PSFmt.number($0) } ?? "—", fontSize: 13.5)
+                PSValueText(text: readText, fontSize: 13.5)
             }
         }
     }

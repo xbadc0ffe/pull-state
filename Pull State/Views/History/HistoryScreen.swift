@@ -1,15 +1,17 @@
 import SwiftUI
 import SwiftData
 
-/// History tab — scrollable list of shots with three header stat cards, a
-/// filter sheet (extraction, tasting tags AND-matched, min rating, bean,
-/// machine, grinder), and a sort sheet. Empty state renders when no shots
-/// exist; "no shots match" renders when filters exclude everything.
+/// History tab — scrollable list of shots and pour over brews (one list,
+/// newest first) with three header stat cards, a filter sheet (method,
+/// extraction, tasting tags AND-matched, paper filter (espresso only), min
+/// rating, bean, machine, brewer, grinder), and a sort sheet. Empty state
+/// renders when nothing is logged; "nothing matches" renders when filters
+/// exclude everything.
 ///
 /// "Select" in the nav bar switches to Select mode: tapping a card ticks it
 /// instead of opening it, and "Edit N shots" opens `ShotBulkEditSheet` to
-/// change the bean / machine / grinder of every ticked shot that is still
-/// visible under the current filters.
+/// change the bean / machine / brewer / grinder of every ticked entry that
+/// is still visible under the current filters.
 struct HistoryScreen: View {
     let onShowAbout: () -> Void
 
@@ -22,11 +24,13 @@ struct HistoryScreen: View {
     @Query(sort: \Equipment.createdAt) private var equipment: [Equipment]
 
     @State private var sortBy: SortOrder = .newest
+    @State private var filterMethod: BrewMethod? = nil
     @State private var filterEx: Extraction? = nil
     @State private var filterRating: Int = 0
     @State private var filterBeanID: PersistentIdentifier? = nil
     @State private var filterMachineID: PersistentIdentifier? = nil
     @State private var filterGrinderID: PersistentIdentifier? = nil
+    @State private var filterBrewerID: PersistentIdentifier? = nil
     @State private var filterTags: Set<TastingTag> = []
     @State private var filterPaper: Bool? = nil
     @State private var showFilter = false
@@ -36,6 +40,23 @@ struct HistoryScreen: View {
     @State private var showBulkEdit = false
 
     private var totalShots: Int { shots.count }
+    private var brewCount: Int { shots.filter { $0.method == .pourOver }.count }
+
+    /// "SHOTS" until a pour over is logged, then shots and brews separately.
+    private var loggedSubtitle: String {
+        let brews = brewCount
+        guard brews > 0 else { return "\(totalShots) SHOTS LOGGED" }
+        let espresso = totalShots - brews
+        return "\(espresso) SHOT\(espresso == 1 ? "" : "S") · \(brews) BREW\(brews == 1 ? "" : "S")"
+    }
+
+    /// "shots", "brews" or "entries" for the ticked selection.
+    private func noun(for xs: [Shot], count: Int) -> String {
+        let methods = Set(xs.map(\.method))
+        if methods == [.pourOver] { return count == 1 ? "brew" : "brews" }
+        if methods.count > 1 { return count == 1 ? "entry" : "entries" }
+        return count == 1 ? "shot" : "shots"
+    }
 
     /// Ticked shots still visible under the current filters — what the bulk
     /// edit applies to.
@@ -46,7 +67,10 @@ struct HistoryScreen: View {
     private var allVisibleSelected: Bool {
         !filtered.isEmpty && selectedShots.count == filtered.count
     }
-    private var totalGrams: Double { shots.reduce(0) { $0 + $1.yield } }
+    /// Grams of coffee made: espresso yield plus pour over water.
+    private var totalGrams: Double {
+        shots.reduce(0) { $0 + ($1.method == .pourOver ? $1.water : $1.yield) }
+    }
     /// Average over rated shots only; unrated (0) shots are not "zero stars".
     private var avgRating: String {
         let rated = shots.filter { $0.rating > 0 }
@@ -56,10 +80,12 @@ struct HistoryScreen: View {
 
     private var filtered: [Shot] {
         var xs = shots
+        if let m = filterMethod { xs = xs.filter { $0.method == m } }
         if let ex = filterEx { xs = xs.filter { $0.extraction == ex } }
         if filterRating > 0 { xs = xs.filter { $0.rating >= filterRating } }
         if let bid = filterBeanID { xs = xs.filter { $0.bean?.persistentModelID == bid } }
         if let mid = filterMachineID { xs = xs.filter { $0.machine?.persistentModelID == mid } }
+        if let wid = filterBrewerID { xs = xs.filter { $0.brewer?.persistentModelID == wid } }
         if let gid = filterGrinderID { xs = xs.filter { $0.grinder?.persistentModelID == gid } }
         if !filterTags.isEmpty {
             xs = xs.filter { shot in
@@ -67,7 +93,8 @@ struct HistoryScreen: View {
                 return filterTags.isSubset(of: shotTags)
             }
         }
-        if let want = filterPaper { xs = xs.filter { $0.usedPaperFilter == want } }
+        // Paper filter is an espresso setting; it never matches a brew.
+        if let want = filterPaper { xs = xs.filter { $0.method == .espresso && $0.usedPaperFilter == want } }
         switch sortBy {
         case .newest:  xs.sort { $0.date > $1.date }
         case .oldest:  xs.sort { $0.date < $1.date }
@@ -79,6 +106,8 @@ struct HistoryScreen: View {
 
     private var filterCount: Int {
         var n = 0
+        if filterMethod != nil { n += 1 }
+        if filterBrewerID != nil { n += 1 }
         if filterEx != nil { n += 1 }
         if filterRating > 0 { n += 1 }
         if filterBeanID != nil { n += 1 }
@@ -91,12 +120,13 @@ struct HistoryScreen: View {
 
     private var machines: [Equipment] { equipment.filter { $0.kind == .machine } }
     private var grinders: [Equipment] { equipment.filter { $0.kind == .grinder } }
+    private var brewers: [Equipment] { equipment.filter { $0.kind == .brewer } }
 
     var body: some View {
         VStack(spacing: 0) {
             PSNavBar(
                 title: "History",
-                subtitle: shots.isEmpty ? nil : "\(totalShots) SHOTS LOGGED",
+                subtitle: shots.isEmpty ? nil : loggedSubtitle,
                 large: true
             ) {
                 EmptyView()
@@ -118,7 +148,7 @@ struct HistoryScreen: View {
                 ScrollView {
                     VStack(alignment: .leading, spacing: 0) {
                         HStack(spacing: 8) {
-                            StatCard(label: "SHOTS", value: "\(totalShots)")
+                            StatCard(label: brewCount > 0 ? "LOGGED" : "SHOTS", value: "\(totalShots)")
                             StatCard(label: "GRAMS", value: String(format: "%.0f", totalGrams), suffix: "g")
                             StatCard(label: "AVG ★", value: avgRating, accent: true)
                         }
@@ -148,7 +178,7 @@ struct HistoryScreen: View {
                         .padding(.bottom, 14)
 
                         if filtered.isEmpty {
-                            Text("No shots match your filters.")
+                            Text("Nothing matches your filters.")
                                 .font(PSFont.body(13))
                                 .foregroundStyle(palette.inkSoft)
                                 .frame(maxWidth: .infinity)
@@ -197,6 +227,7 @@ struct HistoryScreen: View {
         .onChange(of: equipment.map(\.persistentModelID)) { _, ids in
             if let id = filterMachineID, !ids.contains(id) { filterMachineID = nil }
             if let id = filterGrinderID, !ids.contains(id) { filterGrinderID = nil }
+            if let id = filterBrewerID, !ids.contains(id) { filterBrewerID = nil }
         }
         .sheet(isPresented: $showBulkEdit) {
             ShotBulkEditSheet(
@@ -215,15 +246,18 @@ struct HistoryScreen: View {
         }
         .sheet(isPresented: $showFilter) {
             FilterSheet(
+                filterMethod: $filterMethod,
                 filterEx: $filterEx,
                 filterRating: $filterRating,
                 filterBeanID: $filterBeanID,
                 filterMachineID: $filterMachineID,
                 filterGrinderID: $filterGrinderID,
+                filterBrewerID: $filterBrewerID,
                 filterTags: $filterTags,
                 filterPaper: $filterPaper,
                 beans: beans,
                 machines: machines,
+                brewers: brewers,
                 grinders: grinders,
                 onClose: { showFilter = false }
             )
@@ -246,9 +280,10 @@ struct HistoryScreen: View {
     /// Bottom bar in Select mode; disabled until at least one visible shot
     /// is ticked.
     private var bulkEditBar: some View {
-        let count = selectedShots.count
+        let selected = selectedShots
+        let count = selected.count
         return Button { showBulkEdit = true } label: {
-            Text(count == 0 ? "Tap shots to select them" : "Edit \(count) shot\(count == 1 ? "" : "s")")
+            Text(count == 0 ? "Tap entries to select them" : "Edit \(count) \(noun(for: selected, count: count))")
                 .font(PSFont.body(15, weight: .bold))
                 .tracking(0.4)
                 .foregroundStyle(.white)
@@ -297,8 +332,8 @@ struct HistoryScreen: View {
                         .font(.system(size: 28))
                         .foregroundStyle(palette.inkMuted)
                 )
-            PSDisplay("No shots logged yet", size: 22)
-            Text("Pull your first shot from the Log tab. It'll show up here with a star next to it.")
+            PSDisplay("Nothing logged yet", size: 22)
+            Text("Pull your first shot or brew your first pour over from the Log tab. It'll show up here with a star next to it.")
                 .font(PSFont.body(13))
                 .foregroundStyle(palette.inkSoft)
                 .multilineTextAlignment(.center)

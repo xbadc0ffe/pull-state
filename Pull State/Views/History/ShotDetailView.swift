@@ -1,10 +1,14 @@
 import SwiftUI
 import SwiftData
 
-/// One shot, read-only or in edit mode. Edit mode is how a shot logged
-/// without full setup gets fixed up later: the Source pickers set or change
-/// the machine, grinder and bean (machine/grinder also offer "None", and each
-/// list ends in "+ New …" which opens the add form and selects the result).
+/// One shot or pour over brew, read-only or in edit mode. Edit mode is how an
+/// entry logged without full setup gets fixed up later: the Source pickers set
+/// or change the machine (espresso) or brewer (pour over), grinder and bean
+/// (hardware rows also offer "None", and each list ends in "+ New …" which
+/// opens the add form and selects the result). The method itself is fixed.
+/// A brew shows and edits dose, water, ratio, temp and the optional bloom
+/// water / bloom time / pours / total time ("Not recorded" when nil); it has
+/// no pressures or paper filter.
 /// Moving a shot off an auto-created "Unknown" bean deletes that bean once it
 /// has no shots left (`ShotReassignment.removeEmptyPlaceholders`).
 struct ShotDetailView: View {
@@ -44,6 +48,12 @@ struct ShotDetailView: View {
     @State private var dPhotoData: Data? = nil
     @State private var dPaperFilter: Bool = false
     @State private var dGrind: String = ""
+    @State private var dBrewerID: PersistentIdentifier? = nil
+    @State private var dWater: Double = 250
+    @State private var dBloomWater: Double? = nil
+    @State private var dBloomTime: Double? = nil
+    @State private var dPourCount: Int? = nil
+    @State private var dBrewTime: Double? = nil
 
     init(shotID: PersistentIdentifier) {
         self.shotID = shotID
@@ -53,12 +63,15 @@ struct ShotDetailView: View {
 
     private var machines: [Equipment] { equipment.filter { $0.kind == .machine } }
     private var grinders: [Equipment] { equipment.filter { $0.kind == .grinder } }
+    private var brewers: [Equipment] { equipment.filter { $0.kind == .brewer } }
+    private var isPourOver: Bool { shot?.method == .pourOver }
+    private var noun: String { isPourOver ? "brew" : "shot" }
 
     var body: some View {
         ZStack {
             PSPageBackground()
             VStack(spacing: 0) {
-                PSNavBar(title: editing ? "Edit shot" : "Shot detail") {
+                PSNavBar(title: editing ? "Edit \(noun)" : "\(noun.capitalized) detail") {
                     if editing {
                         PSNavTextButton(title: "Cancel", muted: true) { editing = false }
                     } else {
@@ -84,13 +97,13 @@ struct ShotDetailView: View {
                 if let shot {
                     contentBody(for: shot)
                 } else {
-                    Text("Shot not found")
+                    Text("Entry not found")
                         .foregroundStyle(palette.inkSoft)
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
                 }
             }
         }
-        .alert("Delete this shot?", isPresented: $showDeleteConfirm) {
+        .alert("Delete this \(noun)?", isPresented: $showDeleteConfirm) {
             Button("Cancel", role: .cancel) {}
             Button("Delete", role: .destructive) {
                 if let shot {
@@ -100,7 +113,7 @@ struct ShotDetailView: View {
                 }
             }
         } message: {
-            Text("This shot will be permanently removed.")
+            Text("This \(noun) will be permanently removed.")
         }
         .sheet(isPresented: $showAddBean) {
             if let settings = settingsQuery.first {
@@ -123,10 +136,10 @@ struct ShotDetailView: View {
                 onCancel: { addHardwareKind = nil },
                 onSaved: { item in
                     addHardwareKind = nil
-                    if item.kind == .machine {
-                        dMachineID = item.persistentModelID
-                    } else {
-                        dGrinderID = item.persistentModelID
+                    switch item.kind {
+                    case .machine: dMachineID = item.persistentModelID
+                    case .brewer: dBrewerID = item.persistentModelID
+                    case .grinder: dGrinderID = item.persistentModelID
                     }
                 }
             )
@@ -153,6 +166,9 @@ struct ShotDetailView: View {
                             .foregroundStyle(palette.inkMuted)
                     }
                 }
+                if shot.method == .pourOver {
+                    MethodTag(size: 10)
+                }
                 HStack(spacing: 10) {
                     if editing {
                         PSStars(value: $dRating, size: 18)
@@ -168,11 +184,18 @@ struct ShotDetailView: View {
                     sourcePickers
                     extractionPicker
                     tagsPicker
-                    numbersEditableCard
+                    if shot.method == .pourOver {
+                        pourOverEditableCard
+                    } else {
+                        numbersEditableCard
+                    }
                     dateEditCard(for: shot)
                     notesEditor
                     deleteButton
                 } else {
+                    if shot.method == .pourOver {
+                        pourOverNumbers(for: shot)
+                    } else {
                     PSSection("Numbers") {
                         PSCard {
                             VStack(spacing: 0) {
@@ -192,11 +215,16 @@ struct ShotDetailView: View {
                             }
                         }
                     }
+                    }
 
                     PSSection("Hardware") {
                         PSCard {
                             VStack(spacing: 0) {
-                                PSField(label: "Machine") { PSValueText(text: shot.machine?.name ?? "—", fontSize: 13.5) }
+                                if shot.method == .pourOver {
+                                    PSField(label: "Brewer") { PSValueText(text: shot.brewer?.name ?? "—", fontSize: 13.5) }
+                                } else {
+                                    PSField(label: "Machine") { PSValueText(text: shot.machine?.name ?? "—", fontSize: 13.5) }
+                                }
                                 PSField(label: "Grinder", last: true) { PSValueText(text: shot.grinder?.name ?? "—", fontSize: 13.5) }
                             }
                         }
@@ -244,9 +272,9 @@ struct ShotDetailView: View {
     @ViewBuilder
     private func photoView(for shot: Shot) -> some View {
         if editing {
-            PSEditablePhotoHeader(data: $dPhotoData, label: "SHOT PHOTO")
+            PSEditablePhotoHeader(data: $dPhotoData, label: "\(noun.uppercased()) PHOTO")
         } else {
-            PSPhotoThumb(data: shot.photo, label: "SHOT PHOTO", radius: 14, hero: true)
+            PSPhotoThumb(data: shot.photo, label: "\(noun.uppercased()) PHOTO", radius: 14, hero: true)
                 .frame(maxWidth: .infinity)
                 .aspectRatio(1, contentMode: .fit)
         }
@@ -255,6 +283,7 @@ struct ShotDetailView: View {
     // MARK: - Edit-mode subviews
 
     private var draftMachine: Equipment? { machines.first(where: { $0.persistentModelID == dMachineID }) }
+    private var draftBrewer: Equipment? { brewers.first(where: { $0.persistentModelID == dBrewerID }) }
     private var draftGrinder: Equipment? { grinders.first(where: { $0.persistentModelID == dGrinderID }) }
     private var draftBean: Bean? { beans.first(where: { $0.persistentModelID == dBeanID }) }
 
@@ -263,6 +292,20 @@ struct ShotDetailView: View {
         PSSection("Source") {
             PSCard {
                 VStack(spacing: 0) {
+                    if isPourOver {
+                    PickerRow(
+                        label: "Brewer",
+                        value: draftBrewer?.name ?? "Not set",
+                        sub: draftBrewer?.brand,
+                        options: brewers.map { PickerOption(id: $0.persistentModelID, label: $0.name, sub: $0.brand) },
+                        selectedID: draftBrewer?.persistentModelID,
+                        onPick: { dBrewerID = $0 },
+                        extraChoices: [PickerExtraChoice(label: "None", selected: draftBrewer == nil, action: { dBrewerID = nil })],
+                        addLabel: "New brewer",
+                        onAdd: { addHardwareKind = .brewer },
+                        unset: draftBrewer == nil
+                    )
+                    } else {
                     PickerRow(
                         label: "Machine",
                         value: draftMachine?.name ?? "Not set",
@@ -275,6 +318,7 @@ struct ShotDetailView: View {
                         onAdd: { addHardwareKind = .machine },
                         unset: draftMachine == nil
                     )
+                    }
                     PickerRow(
                         label: "Grinder",
                         value: draftGrinder?.name ?? "Not set",
@@ -376,6 +420,56 @@ struct ShotDetailView: View {
         }
     }
 
+    /// Read-only numbers for a pour over brew; optional fields read "—".
+    @ViewBuilder
+    private func pourOverNumbers(for shot: Shot) -> some View {
+        PSSection("Numbers") {
+            PSCard {
+                VStack(spacing: 0) {
+                    PSField(label: "Dose") { PSValueText(text: String(format: "%.1fg", shot.dose), fontSize: 13.5) }
+                    PSField(label: "Water", suffix: "\(PSFmt.number(shot.water))g") { PSValueText(text: String(format: "1:%.1f", shot.ratio), fontSize: 13.5) }
+                    PSField(label: "Grind") { PSValueText(text: shot.grindSetting.isEmpty ? "—" : shot.grindSetting, fontSize: 13.5) }
+                    PSField(label: "Water Temp") { PSValueText(text: formattedTemp(shot.waterTemp), fontSize: 13.5) }
+                    PSField(label: "Bloom Water") { PSValueText(text: shot.bloomWater.map { "\(PSFmt.number($0))g" } ?? "—", fontSize: 13.5) }
+                    PSField(label: "Bloom Time") { PSValueText(text: shot.bloomTime.map(PSFmt.clock) ?? "—", fontSize: 13.5) }
+                    PSField(label: "Pours") { PSValueText(text: shot.pourCount.map(String.init) ?? "—", fontSize: 13.5) }
+                    PSField(label: "Total Brew Time", last: true) { PSValueText(text: shot.brewTime.map(PSFmt.clock) ?? "—", fontSize: 13.5) }
+                }
+            }
+        }
+    }
+
+    @ViewBuilder
+    private var pourOverEditableCard: some View {
+        PSSection("Settings") {
+            PSCard {
+                VStack(spacing: 0) {
+                    GrindSettingField(text: $dGrind)
+                    SliderField(label: "Dose / Coffee", value: $dDose, range: 10...40, step: 0.1, unit: "g", decimals: 1)
+                    SliderField(label: "Water", value: $dWater, range: 150...700, step: 1, unit: "g", decimals: 0)
+                    SliderField(
+                        label: "Water Temp",
+                        value: tempBinding(celsius: $dWaterTemp),
+                        range: tempUnit == .celsius ? 70...105 : 158...221,
+                        step: tempUnit == .celsius ? 0.5 : 1,
+                        unit: tempUnit.label,
+                        decimals: tempUnit == .celsius ? 1 : 0
+                    )
+                    OptionalStepperRow(label: "Bloom Water", value: $dBloomWater, step: 5, range: 5...200, unit: "g",
+                                       seed: { max(5, (dDose * 2 / 5).rounded() * 5) })
+                    OptionalStepperRow(label: "Bloom Time", value: $dBloomTime, step: 5, range: 5...300, clock: true,
+                                       seed: { 45 })
+                    OptionalStepperRow(label: "Pours", value: Binding(int: $dPourCount), step: 1, range: 1...12,
+                                       seed: { 3 })
+                    OptionalStepperRow(label: "Total Brew Time", value: $dBrewTime, step: 5, range: 30...1200, clock: true,
+                                       last: true, seed: { 210 })
+                }
+                .padding(.horizontal, 14)
+                .padding(.vertical, 4)
+            }
+        }
+    }
+
     @ViewBuilder
     private func dateEditCard(for shot: Shot) -> some View {
         PSSection("Date / Time") {
@@ -424,7 +518,7 @@ struct ShotDetailView: View {
         } label: {
             HStack(spacing: 8) {
                 Image(systemName: "trash")
-                Text("Delete shot")
+                Text("Delete \(noun)")
                     .font(PSFont.body(14, weight: .bold))
                     .tracking(0.4)
             }
@@ -472,6 +566,12 @@ struct ShotDetailView: View {
         dPhotoData = shot.photoData
         dPaperFilter = shot.usedPaperFilter
         dGrind = shot.grindSetting
+        dBrewerID = shot.brewer?.persistentModelID
+        dWater = shot.water
+        dBloomWater = shot.bloomWater
+        dBloomTime = shot.bloomTime
+        dPourCount = shot.pourCount
+        dBrewTime = shot.brewTime
     }
 
     private func commitEdit(into shot: Shot) {
@@ -479,22 +579,31 @@ struct ShotDetailView: View {
         shot.date = dDate
         shot.grindSetting = dGrind.trimmingCharacters(in: .whitespacesAndNewlines)
         shot.dose = dDose
-        shot.yield = dYield
         shot.waterTemp = dWaterTemp
-        shot.pressure = dPressure
-        shot.preInfPressure = dPreInfPressure
-        shot.preInfusion = dPre
-        shot.pull = dPull
+        if shot.method == .pourOver {
+            shot.water = dWater
+            shot.bloomWater = dBloomWater
+            shot.bloomTime = dBloomTime
+            shot.pourCount = dPourCount
+            shot.brewTime = dBrewTime
+            shot.brewer = draftBrewer
+        } else {
+            shot.yield = dYield
+            shot.pressure = dPressure
+            shot.preInfPressure = dPreInfPressure
+            shot.preInfusion = dPre
+            shot.pull = dPull
+            shot.machine = draftMachine
+            shot.usedPaperFilter = dPaperFilter
+        }
         shot.rating = dRating
         shot.notes = dNotes
         shot.extraction = dExtraction
         shot.tags = Array(dTags)
         // A shot always keeps a bean; only an explicit pick replaces it.
         if let bean = draftBean { shot.bean = bean }
-        shot.machine = draftMachine
         shot.grinder = draftGrinder
         shot.photoData = dPhotoData
-        shot.usedPaperFilter = dPaperFilter
         try? context.save()
         if let previousBean, previousBean.persistentModelID != shot.bean?.persistentModelID {
             ShotReassignment.removeEmptyPlaceholders([previousBean], in: context)

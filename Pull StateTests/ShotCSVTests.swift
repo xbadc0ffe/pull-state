@@ -51,8 +51,31 @@ struct ShotCSVTests {
         #expect(fields == [
             "2026-10-30 07:45", "Black Gold", "3", "Onyx", "Flair 58", "J-Ultra", "22",
             "18.0", "36.0", "2.00", "93.5", "1.0", "8.0", "9.0", "27.5",
-            "Perfect", "Chocolate; Caramel", "4", "Yes", "Sweet, round"
+            "Perfect", "Chocolate; Caramel", "4", "Yes", "Sweet, round",
+            "Espresso", "", "", "", "", "", ""
         ])
+    }
+
+    /// A brew fills the pour over columns, leaves the espresso-only cells
+    /// empty, and its ratio is water / dose; unrecorded values stay empty.
+    @Test func formatsAPourOverBrew() throws {
+        var row = sample(on: try date(2026, 11, 18))
+        row.machine = ""
+        row.method = .pourOver
+        row.brewer = "Stagg [XF] Dripper"
+        row.dose = 15
+        row.water = 250
+        row.bloomWater = 30
+        row.bloomTime = 45
+        row.pourCount = nil
+        row.brewTime = 200
+        let f = ShotCSV.fields(for: row, unit: .celsius)
+        #expect(f.count == ShotCSV.header(unit: .celsius).count)
+        #expect(f[8].isEmpty)           // yield
+        #expect(f[9] == "16.67")        // 250 / 15
+        #expect(f[11].isEmpty && f[12].isEmpty && f[13].isEmpty && f[14].isEmpty)
+        #expect(f[18].isEmpty)          // paper filter is espresso-only
+        #expect(Array(f[20...]) == ["Pour Over", "Stagg [XF] Dripper", "250", "30", "45", "", "200"])
     }
 
     @Test func missingValuesExportAsEmptyCells() throws {
@@ -93,7 +116,7 @@ struct ShotCSVTests {
         #expect(lines.count == 4) // header, two shots, empty after the final CRLF
         #expect(lines[1].hasPrefix("2026-10-01 07:45,"))
         #expect(lines[2].hasPrefix("2026-10-02 07:45,"))
-        #expect(lines[1].hasSuffix(",\"Sweet, round\""))
+        #expect(lines[1].hasSuffix(",\"Sweet, round\",Espresso,,,,,,"))
         #expect(lines[3].isEmpty)
     }
 

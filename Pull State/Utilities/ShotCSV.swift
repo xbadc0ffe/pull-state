@@ -7,7 +7,14 @@
 //
 // The file is RFC 4180 CSV with CRLF line endings and a UTF-8 byte-order
 // mark, so Excel on Windows shows accented bean names and the degree sign
-// correctly. One row per shot, oldest first. Photos are not exported.
+// correctly. One row per shot or pour over brew, oldest first. Photos are not
+// exported.
+//
+// Pour over (26.2) added Method, Brewer and the pour over columns at the end,
+// so the espresso columns keep their positions from earlier exports. A brew
+// leaves the espresso-only cells (yield, pressures, pre-infusion, pull, paper
+// filter) empty, and its ratio is water / dose; a shot leaves the pour over
+// cells empty. Unrecorded optional values are empty too.
 import Foundation
 import SwiftData
 
@@ -33,6 +40,13 @@ struct ShotCSVRow: Equatable {
     var rating: Int
     var paperFilter: Bool
     var notes: String
+    var method: BrewMethod = .espresso
+    var brewer: String = ""
+    var water: Double = 0
+    var bloomWater: Double? = nil
+    var bloomTime: Double? = nil
+    var pourCount: Int? = nil
+    var brewTime: Double? = nil
 }
 
 extension ShotCSVRow {
@@ -56,7 +70,14 @@ extension ShotCSVRow {
             tastingNotes: shot.tags.map(\.label),
             rating: shot.rating,
             paperFilter: shot.usedPaperFilter,
-            notes: shot.notes
+            notes: shot.notes,
+            method: shot.method,
+            brewer: shot.brewer?.name ?? "",
+            water: shot.water,
+            bloomWater: shot.bloomWater,
+            bloomTime: shot.bloomTime,
+            pourCount: shot.pourCount,
+            brewTime: shot.brewTime
         )
     }
 }
@@ -68,14 +89,19 @@ enum ShotCSV {
             "Dose (g)", "Yield (g)", "Ratio (1:x)", "Water Temp (\(unit.label))",
             "Pre-Infusion Pressure (bar)", "Pre-Infusion Time (s)",
             "Pull Pressure (bar)", "Pull Time (s)",
-            "Extraction", "Tasting Notes", "Rating", "Paper Filter", "Notes"
+            "Extraction", "Tasting Notes", "Rating", "Paper Filter", "Notes",
+            "Method", "Brewer", "Water (g)", "Bloom Water (g)", "Bloom Time (s)",
+            "Pours", "Total Brew Time (s)"
         ]
     }
 
     /// One shot's cells, in `header` order. Unrated shots (rating 0) and
     /// missing values export as empty cells rather than zeros.
     static func fields(for row: ShotCSVRow, unit: TemperatureUnit) -> [String] {
-        [
+        let po = row.method == .pourOver
+        let es: (String) -> String = { po ? "" : $0 }
+        let out = po ? row.water : row.yield
+        return [
             dateFormatter.string(from: row.date),
             text(row.bean),
             row.bagNumber.map(String.init) ?? "",
@@ -84,18 +110,25 @@ enum ShotCSV {
             text(row.grinder),
             text(row.grind),
             decimal(row.dose, places: 1),
-            decimal(row.yield, places: 1),
-            row.dose > 0 ? decimal(row.yield / row.dose, places: 2) : "",
+            es(decimal(row.yield, places: 1)),
+            row.dose > 0 ? decimal(out / row.dose, places: 2) : "",
             decimal(unit.display(celsius: row.waterTempC), places: 1),
-            decimal(row.preInfPressure, places: 1),
-            decimal(row.preInfusion, places: 1),
-            decimal(row.pullPressure, places: 1),
-            decimal(row.pull, places: 1),
+            es(decimal(row.preInfPressure, places: 1)),
+            es(decimal(row.preInfusion, places: 1)),
+            es(decimal(row.pullPressure, places: 1)),
+            es(decimal(row.pull, places: 1)),
             row.extraction,
             text(row.tastingNotes.joined(separator: "; ")),
             row.rating > 0 ? String(row.rating) : "",
-            row.paperFilter ? "Yes" : "No",
-            text(row.notes)
+            es(row.paperFilter ? "Yes" : "No"),
+            text(row.notes),
+            row.method.label,
+            text(row.brewer),
+            po ? decimal(row.water, places: 0) : "",
+            po ? row.bloomWater.map { decimal($0, places: 0) } ?? "" : "",
+            po ? row.bloomTime.map { decimal($0, places: 0) } ?? "" : "",
+            po ? row.pourCount.map(String.init) ?? "" : "",
+            po ? row.brewTime.map { decimal($0, places: 0) } ?? "" : ""
         ]
     }
 

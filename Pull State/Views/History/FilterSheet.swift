@@ -1,17 +1,23 @@
 import SwiftUI
 import SwiftData
 
+/// History's filter sheet. Method narrows to shots or brews; the paper filter
+/// section is espresso-only (hidden while filtering to pour over), and the
+/// Brewer section appears once a brewer exists.
 struct FilterSheet: View {
+    @Binding var filterMethod: BrewMethod?
     @Binding var filterEx: Extraction?
     @Binding var filterRating: Int
     @Binding var filterBeanID: PersistentIdentifier?
     @Binding var filterMachineID: PersistentIdentifier?
     @Binding var filterGrinderID: PersistentIdentifier?
+    @Binding var filterBrewerID: PersistentIdentifier?
     @Binding var filterTags: Set<TastingTag>
     @Binding var filterPaper: Bool?
 
     let beans: [Bean]
     let machines: [Equipment]
+    let brewers: [Equipment]
     let grinders: [Equipment]
 
     let onClose: () -> Void
@@ -21,7 +27,7 @@ struct FilterSheet: View {
     var body: some View {
         VStack(spacing: 0) {
             HStack {
-                PSDisplay("Filter shots", size: 20)
+                PSDisplay("Filter", size: 20)
                 Spacer()
                 PSNavTextButton(title: "Close", muted: true, action: onClose)
             }
@@ -32,7 +38,26 @@ struct FilterSheet: View {
 
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
-                    PSSectionLabel("Extraction").padding(.leading, 4).padding(.top, 4).padding(.bottom, 8)
+                    PSSectionLabel("Method").padding(.leading, 4).padding(.top, 4).padding(.bottom, 8)
+                    HStack(spacing: 6) {
+                        ForEach(BrewMethod.allCases) { m in
+                            PSPill(
+                                label: m.label,
+                                active: filterMethod == m,
+                                horizontalPadding: 8,
+                                verticalPadding: 9,
+                                fontSize: 12,
+                                action: {
+                                    filterMethod = (filterMethod == m) ? nil : m
+                                    if filterMethod == .pourOver { filterPaper = nil }
+                                }
+                            )
+                            .frame(maxWidth: .infinity)
+                        }
+                    }
+                    .padding(.bottom, 14)
+
+                    PSSectionLabel("Extraction").padding(.leading, 4).padding(.bottom, 8)
                     HStack(spacing: 6) {
                         ForEach(Extraction.allCases) { ex in
                             PSPill(
@@ -66,6 +91,7 @@ struct FilterSheet: View {
                     }
                     .padding(.bottom, 14)
 
+                    if filterMethod != .pourOver {
                     PSSectionLabel("Paper filter").padding(.leading, 4).padding(.bottom, 8)
                     HStack(spacing: 6) {
                         PSPill(
@@ -88,6 +114,7 @@ struct FilterSheet: View {
                         .frame(maxWidth: .infinity)
                     }
                     .padding(.bottom, 14)
+                    }
 
                     PSSectionLabel("Min rating").padding(.leading, 4).padding(.bottom, 8)
                     HStack(spacing: 6) {
@@ -129,6 +156,20 @@ struct FilterSheet: View {
                     }
                     .padding(.bottom, 14)
 
+                    if !brewers.isEmpty {
+                        PSSectionLabel("Brewer").padding(.leading, 4).padding(.bottom, 8)
+                        PSCard {
+                            SelectRow(
+                                options: [SelectOption(id: nil, label: "Any brewer")] +
+                                    brewers.map { SelectOption(id: $0.persistentModelID, label: $0.name, sub: $0.brand) },
+                                selectedID: filterBrewerID,
+                                onPick: { filterBrewerID = $0 },
+                                last: true
+                            )
+                        }
+                        .padding(.bottom, 14)
+                    }
+
                     PSSectionLabel("Grinder").padding(.leading, 4).padding(.bottom, 8)
                     PSCard {
                         SelectRow(
@@ -143,11 +184,13 @@ struct FilterSheet: View {
 
                     HStack(spacing: 8) {
                         Button {
+                            filterMethod = nil
                             filterEx = nil
                             filterRating = 0
                             filterBeanID = nil
                             filterMachineID = nil
                             filterGrinderID = nil
+                            filterBrewerID = nil
                             filterTags = []
                             filterPaper = nil
                         } label: {

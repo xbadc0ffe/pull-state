@@ -50,8 +50,8 @@ enum TemperatureUnit: String, Codable, CaseIterable, Identifiable {
 }
 
 /// Singleton row holding app-wide preferences: appearance, temperature unit,
-/// onboarding completion, monotonic bag counter, recipe-prompt toggle and
-/// tip-jar state. Created
+/// onboarding completion, monotonic bag counter, recipe-prompt toggle, the
+/// Log tab's brew method and tip-jar state. Created
 /// on first launch by `SeedData.installIfNeeded(context:)`.
 @Model
 final class AppSettings {
@@ -61,6 +61,8 @@ final class AppSettings {
     var hasTipped: Bool
     var nextBagNumber: Int
     var autoRecipePromptEnabled: Bool = true
+    /// The Log tab's Espresso | Pour Over switch; Log reopens on the last one.
+    var logMethodRaw: String = "espresso"
 
     init(
         appearance: AppearanceMode = .system,
@@ -86,5 +88,10 @@ final class AppSettings {
     var temperatureUnit: TemperatureUnit {
         get { TemperatureUnit(rawValue: temperatureUnitRaw) ?? .celsius }
         set { temperatureUnitRaw = newValue.rawValue }
+    }
+
+    var logMethod: BrewMethod {
+        get { BrewMethod(rawValue: logMethodRaw) ?? .espresso }
+        set { logMethodRaw = newValue.rawValue }
     }
 }

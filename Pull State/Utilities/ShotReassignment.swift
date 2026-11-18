@@ -21,12 +21,15 @@ enum SourceChoice<Model: PersistentModel>: Equatable {
 
 enum ShotReassignment {
     /// Applies a bulk edit. `bean` nil keeps every shot's bean (a shot always
-    /// has one, so there is no "clear"). Saves, then deletes any placeholder
-    /// bean the move left without shots.
+    /// has one, so there is no "clear"). `machine` only touches espresso
+    /// shots and `brewer` only pour over brews, so a mixed selection never
+    /// gets a dripper as its espresso machine. Saves, then deletes any
+    /// placeholder bean the move left without shots.
     static func apply(
         bean: Bean?,
         machine: SourceChoice<Equipment>,
         grinder: SourceChoice<Equipment>,
+        brewer: SourceChoice<Equipment> = .keep,
         to shots: [Shot],
         in context: ModelContext
     ) {
@@ -36,10 +39,18 @@ enum ShotReassignment {
                 if let old = shot.bean { previousBeans.append(old) }
                 shot.bean = bean
             }
-            switch machine {
-            case .keep: break
-            case .clear: shot.machine = nil
-            case .set(let item): shot.machine = item
+            if shot.method == .espresso {
+                switch machine {
+                case .keep: break
+                case .clear: shot.machine = nil
+                case .set(let item): shot.machine = item
+                }
+            } else {
+                switch brewer {
+                case .keep: break
+                case .clear: shot.brewer = nil
+                case .set(let item): shot.brewer = item
+                }
             }
             switch grinder {
             case .keep: break
@@ -97,18 +108,30 @@ enum ShotReassignment {
         return unknown
     }
 
-    /// Shots with no item of `kind` attached: logged before any machine or
-    /// grinder existed, or whose hardware was deleted.
+    /// Shots with no item of `kind` attached: logged before any machine,
+    /// grinder or brewer existed, or whose hardware was deleted. Machines only
+    /// count espresso shots and brewers only pour over brews; a grinder can
+    /// serve either.
     static func shotsMissing(_ kind: EquipmentKind, in context: ModelContext) -> [Shot] {
         let all = (try? context.fetch(FetchDescriptor<Shot>())) ?? []
-        return all.filter { kind == .machine ? $0.machine == nil : $0.grinder == nil }
+        return all.filter { shot in
+            switch kind {
+            case .machine: return shot.method == .espresso && shot.machine == nil
+            case .grinder: return shot.grinder == nil
+            case .brewer:  return shot.method == .pourOver && shot.brewer == nil
+            }
+        }
     }
 
-    /// Attaches `item` to every shot that has no machine (or grinder) yet.
+    /// Attaches `item` to every shot that has no item of its kind yet.
     /// Shots that already have one are left alone.
     static func backfill(_ item: Equipment, in context: ModelContext) {
         for shot in shotsMissing(item.kind, in: context) {
-            if item.kind == .machine { shot.machine = item } else { shot.grinder = item }
+            switch item.kind {
+            case .machine: shot.machine = item
+            case .grinder: shot.grinder = item
+            case .brewer:  shot.brewer = item
+            }
         }
         try? context.save()
     }

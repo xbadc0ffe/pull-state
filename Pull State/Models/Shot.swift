@@ -1,10 +1,16 @@
 import Foundation
 import SwiftData
 
-/// One logged espresso pull. Holds the dialed-in numbers, the timer results,
-/// the user's tasting notes, and optional bean / machine / grinder references.
-/// The references are optional so deleting the underlying hardware (which is
-/// `.nullify`) leaves the shot data intact in History.
+/// One logged entry: an espresso pull ("shot") or a pour over ("brew"),
+/// told apart by `method`. Holds the dialed-in numbers, the timer results,
+/// the user's tasting notes, and optional bean / machine / grinder / brewer
+/// references. The references are optional so deleting the underlying
+/// hardware (which is `.nullify`) leaves the shot data intact in History.
+///
+/// Espresso uses `yield`, the pressures, `preInfusion` and `pull`; pour over
+/// uses `water` and the optional bloom / pour / brew-time fields, where nil
+/// means "not recorded" (see DESIGN.md §4.2). `dose`, `grindSetting`,
+/// `waterTemp` (Celsius) and the tasting fields are shared.
 @Model
 final class Shot {
     var date: Date
@@ -21,6 +27,17 @@ final class Shot {
     var rating: Int
     var notes: String
     var usedPaperFilter: Bool = false
+    var methodRaw: String = "espresso"
+    /// Pour over: total water poured, grams (bloom included). 0 for espresso.
+    var water: Double = 0.0
+    /// Pour over, optional: water used for the bloom, grams.
+    var bloomWater: Double? = nil
+    /// Pour over, optional: seconds from start to "Bloom done".
+    var bloomTime: Double? = nil
+    /// Pour over, optional: how many pours after the bloom (rough count).
+    var pourCount: Int? = nil
+    /// Pour over, optional: seconds from start to the end of drawdown.
+    var brewTime: Double? = nil
     @Attribute(.externalStorage) var photoData: Data?
     /// `photoData` for display; nil once the shot is deleted (see `isDetached`).
     var photo: Data? { isDetached ? nil : photoData }
@@ -28,12 +45,16 @@ final class Shot {
     var bean: Bean?
     var machine: Equipment?
     var grinder: Equipment?
+    /// Pour over only: the dripper. Espresso uses `machine`.
+    var brewer: Equipment?
 
     init(
         date: Date = .now,
         bean: Bean? = nil,
         machine: Equipment? = nil,
         grinder: Equipment? = nil,
+        brewer: Equipment? = nil,
+        method: BrewMethod = .espresso,
         grindSetting: String = "",
         dose: Double = 18,
         yield: Double = 38,
@@ -47,12 +68,19 @@ final class Shot {
         rating: Int = 0,
         notes: String = "",
         usedPaperFilter: Bool = false,
+        water: Double = 0,
+        bloomWater: Double? = nil,
+        bloomTime: Double? = nil,
+        pourCount: Int? = nil,
+        brewTime: Double? = nil,
         photoData: Data? = nil
     ) {
         self.date = date
         self.bean = bean
         self.machine = machine
         self.grinder = grinder
+        self.brewer = brewer
+        self.methodRaw = method.rawValue
         self.grindSetting = grindSetting
         self.dose = dose
         self.yield = yield
@@ -66,6 +94,11 @@ final class Shot {
         self.rating = rating
         self.notes = notes
         self.usedPaperFilter = usedPaperFilter
+        self.water = water
+        self.bloomWater = bloomWater
+        self.bloomTime = bloomTime
+        self.pourCount = pourCount
+        self.brewTime = brewTime
         self.photoData = photoData
     }
 
@@ -79,7 +112,15 @@ final class Shot {
         set { tagsRaw = newValue.map(\.rawValue) }
     }
 
+    var method: BrewMethod {
+        get { BrewMethod(rawValue: methodRaw) ?? .espresso }
+        set { methodRaw = newValue.rawValue }
+    }
+
+    /// Output over dose for espresso (1:2), water over dose for pour over
+    /// (1:16); 0 when there is no dose.
     var ratio: Double {
-        dose > 0 ? yield / dose : 0
+        guard dose > 0 else { return 0 }
+        return (method == .pourOver ? water : yield) / dose
     }
 }

@@ -1,9 +1,9 @@
 // HardwareCatalog.swift
 //
-// Curated suggestion list for the espresso-machine and grinder pickers.
-// Coverage is intentionally narrow — manual / lever espresso machines and
-// the popular hand-grinder + electric-grinder ranges that the app's audience
-// actually uses. The combobox accepts any custom name not in this list, so
+// Curated suggestion list for the espresso-machine, grinder and pour over
+// brewer pickers. Coverage is intentionally narrow — manual / lever espresso
+// machines, the popular hand-grinder + electric-grinder ranges, and the
+// common pour over drippers that the app's audience actually uses. The combobox accepts any custom name not in this list, so
 // the catalog is suggestions only, never a closed set.
 //
 // When a suggestion is tapped, `brand(forName:kind:)` looks up the matching
@@ -119,8 +119,28 @@ enum HardwareCatalog {
         HardwareEntry(name: "Fiorenzato F64E", brand: "Fiorenzato"),
     ]
 
+    static let brewers: [HardwareEntry] = [
+        HardwareEntry(name: "Stagg [XF] Dripper", brand: "Fellow"),
+        HardwareEntry(name: "Stagg [X] Dripper", brand: "Fellow"),
+        HardwareEntry(name: "V60 02", brand: "Hario"),
+        HardwareEntry(name: "V60 01", brand: "Hario"),
+        HardwareEntry(name: "Switch", brand: "Hario"),
+        HardwareEntry(name: "Wave 185", brand: "Kalita"),
+        HardwareEntry(name: "Wave 155", brand: "Kalita"),
+        HardwareEntry(name: "Classic 6-Cup", brand: "Chemex"),
+        HardwareEntry(name: "Classic 3-Cup", brand: "Chemex"),
+        HardwareEntry(name: "Origami Dripper M", brand: "Origami"),
+        HardwareEntry(name: "Origami Dripper S", brand: "Origami"),
+        HardwareEntry(name: "April Brewer", brand: "April"),
+        HardwareEntry(name: "Orea V4", brand: "Orea"),
+    ]
+
     static func entries(for kind: EquipmentKind) -> [HardwareEntry] {
-        kind == .machine ? machines : grinders
+        switch kind {
+        case .machine: return machines
+        case .grinder: return grinders
+        case .brewer:  return brewers
+        }
     }
 
     static func brand(forName name: String, kind: EquipmentKind) -> String? {

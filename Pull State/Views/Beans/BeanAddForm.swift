@@ -3,10 +3,11 @@ import SwiftData
 
 /// Full-screen Add Bean sheet. Auto-stamps the next bag number, and as the
 /// user types Name + Roaster looks for an existing bean with the same
-/// (case-insensitive, trimmed) Name+Roaster — when one matches, its recipe is
-/// copied into the draft so a fresh bag of the same coffee inherits the
+/// (case-insensitive, trimmed) Name+Roaster — when one matches, its espresso
+/// and pour over recipes are copied into the drafts so a fresh bag of the same coffee inherits the
 /// dialed-in numbers. Match is tracked by `persistentModelID`, so re-typing
-/// the same combination doesn't clobber in-progress recipe edits.
+/// the same combination doesn't clobber in-progress recipe edits. Both
+/// recipe cards are offered, the method Log is on first.
 ///
 /// `onSaved` receives the new bean (already saved, so its id is permanent),
 /// letting the Log screen and the shot editors select it straight away.
@@ -30,6 +31,7 @@ struct BeanAddForm: View {
     @State private var purchaseDate: Date = .now
     @State private var notes = ""
     @State private var recipe: Recipe = Recipe()
+    @State private var pourOverRecipe: PourOverRecipe = PourOverRecipe()
     @State private var photoData: Data? = nil
     @State private var tastingTags: Set<TastingTag> = []
     @State private var preloadedFromBeanID: PersistentIdentifier? = nil
@@ -52,6 +54,7 @@ struct BeanAddForm: View {
         guard let match = matchingBean,
               match.persistentModelID != preloadedFromBeanID else { return }
         recipe = match.recipe
+        pourOverRecipe = match.pourOverRecipe
         preloadedFromBeanID = match.persistentModelID
     }
 
@@ -224,8 +227,15 @@ struct BeanAddForm: View {
                             }
                         }
 
-                        PSSection("Recipe") {
-                            RecipeBlock(recipe: $recipe, editing: true)
+                        let order: [BrewMethod] = settings.logMethod == .pourOver
+                            ? [.pourOver, .espresso] : [.espresso, .pourOver]
+                        ForEach(order) { m in
+                            PSSection("\(m.label) recipe · optional") {
+                                switch m {
+                                case .espresso: RecipeBlock(recipe: $recipe, editing: true)
+                                case .pourOver: PourOverRecipeBlock(recipe: $pourOverRecipe, editing: true)
+                                }
+                            }
                         }
                     }
                     .padding(.horizontal, 16)
@@ -253,6 +263,7 @@ struct BeanAddForm: View {
             purchaseDate: purchaseDate,
             notes: notes,
             recipe: recipe,
+            pourOverRecipe: pourOverRecipe,
             photoData: photoData,
             tastingTags: Array(tastingTags)
         )

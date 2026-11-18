@@ -1,10 +1,13 @@
 import SwiftUI
 import SwiftData
 
-/// Four-step onboarding: Welcome → Hardware → Bean → Ready. On finish (and on
+/// Four-step onboarding: Welcome → Hardware → Bean → Ready. The Hardware step
+/// asks what the user brews (espresso, pour over or both) and offers a
+/// machine and/or brewer to match, plus a grinder. On finish (and on
 /// "Skip setup" — same path), any non-empty entries are persisted, the bag
-/// counter increments if a bean was added, and `hasCompletedOnboarding`
-/// flips. The user lands on the Log tab.
+/// counter increments if a bean was added, Log opens on espresso unless only
+/// pour over was picked, and `hasCompletedOnboarding` flips. The user lands
+/// on the Log tab.
 struct OnboardingFlow: View {
     @Bindable var settings: AppSettings
     @Environment(\.modelContext) private var context
@@ -15,6 +18,8 @@ struct OnboardingFlow: View {
 
     @State private var machine = OnbHardwareEntry(name: "", brand: "")
     @State private var grinder = OnbHardwareEntry(name: "", brand: "")
+    @State private var brewer = OnbHardwareEntry(name: "", brand: "")
+    @State private var methods: Set<BrewMethod> = [.espresso]
     @State private var bean = OnbBeanEntry(name: "", roaster: "", roast: .medium)
 
     private let steps = ["welcome", "hardware", "bean", "ready"]
@@ -52,11 +57,11 @@ struct OnboardingFlow: View {
                                 )
                             )
                         case "hardware":
-                            OnbHardwareStep(machine: $machine, grinder: $grinder)
+                            OnbHardwareStep(methods: $methods, machine: $machine, brewer: $brewer, grinder: $grinder)
                         case "bean":
                             OnbBeanStep(bean: $bean, bagNumber: settings.nextBagNumber)
                         default:
-                            OnbReadyStep(machine: machine, grinder: grinder, bean: bean)
+                            OnbReadyStep(methods: methods, machine: machine, brewer: brewer, grinder: grinder, bean: bean)
                         }
                     }
                     .padding(.horizontal, 22)
@@ -120,13 +125,14 @@ struct OnboardingFlow: View {
         case "welcome": return "BEGIN SETUP"
         case "hardware": return "CONTINUE"
         case "bean": return "CONTINUE"
-        default: return "PULL YOUR FIRST SHOT"
+        default: return methods.contains(.espresso) ? "PULL YOUR FIRST SHOT" : "LOG YOUR FIRST BREW"
         }
     }
 
     private func finish() {
-        // Persist anything entered, then mark onboarding complete
-        if !machine.name.trimmingCharacters(in: .whitespaces).isEmpty {
+        // Persist anything entered for the chosen methods, then mark
+        // onboarding complete.
+        if methods.contains(.espresso), !machine.name.trimmingCharacters(in: .whitespaces).isEmpty {
             let m = Equipment(name: machine.name, brand: machine.brand, kind: .machine)
             context.insert(m)
         }
@@ -134,6 +140,10 @@ struct OnboardingFlow: View {
             let g = Equipment(name: grinder.name, brand: grinder.brand, kind: .grinder)
             context.insert(g)
         }
+        if methods.contains(.pourOver), !brewer.name.trimmingCharacters(in: .whitespaces).isEmpty {
+            context.insert(Equipment(name: brewer.name, brand: brewer.brand, kind: .brewer))
+        }
+        settings.logMethod = methods.contains(.espresso) ? .espresso : .pourOver
         if !bean.name.trimmingCharacters(in: .whitespaces).isEmpty {
             let b = Bean(
                 name: bean.name,

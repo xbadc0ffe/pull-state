@@ -58,6 +58,7 @@ struct HardwareCatalogTests {
         #expect(HardwareCatalog.brand(forName: "J-Ultra", kind: .grinder) == "1Zpresso")
         #expect(HardwareCatalog.brand(forName: "J-Ultra", kind: .machine) == nil)
         #expect(HardwareCatalog.brand(forName: "Not A Grinder", kind: .grinder) == nil)
+        #expect(HardwareCatalog.brand(forName: "Stagg [XF] Dripper", kind: .brewer) == "Fellow")
     }
 
     @Test func catalogHasNoDuplicateIDs() {
@@ -69,6 +70,25 @@ struct HardwareCatalogTests {
 }
 
 struct FormatterTests {
+    @Test func clockFormatting() {
+        #expect(PSFmt.clock(0) == "0:00")
+        #expect(PSFmt.clock(45) == "0:45")
+        #expect(PSFmt.clock(209.6) == "3:30")
+        #expect(PSFmt.clock(.nan) == "0:00")
+    }
+
+    @Test func durationParsing() {
+        #expect(PSFmt.parseDuration("3:20") == 200)
+        #expect(PSFmt.parseDuration("0:45") == 45)
+        #expect(PSFmt.parseDuration("3:") == 180)
+        #expect(PSFmt.parseDuration("42,5") == 42.5)
+        #expect(PSFmt.parseDuration(" 200 ") == 200)
+        #expect(PSFmt.parseDuration("3:75") == nil)
+        #expect(PSFmt.parseDuration("abc") == nil)
+        #expect(PSFmt.parseDuration("1:2:3") == nil)
+        #expect(PSFmt.parseDuration("-5") == nil)
+    }
+
     @Test func secondsFormatting() {
         #expect(PSFmt.seconds(0) == "0.0s")
         #expect(PSFmt.seconds(27.04) == "27.0s")

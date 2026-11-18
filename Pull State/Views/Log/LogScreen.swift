@@ -2,7 +2,11 @@ import SwiftUI
 import SwiftData
 import UIKit
 
-/// The Log tab — primary surface for timing and saving a shot. Owns the timer
+/// The Log tab — primary surface for timing and saving a shot or a pour over
+/// brew. An Espresso | Pour Over switch at the top (remembered in
+/// `AppSettings.logMethod`) picks which fields, timer style, recipe and
+/// prompt rules apply; each method keeps its own slider values, so switching
+/// back and forth loses nothing. Owns the timer
 /// state machine (idle/running/done × pre/pull), the source pickers
 /// (pre-selected from the most recently logged shot), the slider settings
 /// (preloaded from the selected bean's recipe, only filling fields whose
@@ -11,7 +15,7 @@ import UIKit
 /// while other tabs are shown (see `MainTabView`), so a running timer and a
 /// half-written shot survive tab switches.
 ///
-/// No setup is required: a shot saves without a machine or grinder, and if
+/// No setup is required: a shot saves without a machine, brewer or grinder, and if
 /// no bean exists yet Save asks for a name (blank = "Unknown") and creates
 /// the bean on the spot. Gear that isn't set up pulses in the Source card;
 /// tapping it opens the matching add form.
@@ -28,6 +32,7 @@ struct LogScreen: View {
     private var settings: AppSettings? { settingsQuery.first }
 
     @State private var machineID: PersistentIdentifier?
+    @State private var brewerID: PersistentIdentifier?
     @State private var grinderID: PersistentIdentifier?
     @State private var beanID: PersistentIdentifier?
     @State private var lastLoadedBeanID: PersistentIdentifier? = nil
@@ -39,6 +44,13 @@ struct LogScreen: View {
     @State private var preInfPressure: Double = 1.0
     @State private var grind: String = ""
     @State private var usedPaperFilter: Bool = false
+    // Pour over values, kept apart from espresso's so the switch loses nothing.
+    @State private var poDose: Double = 15
+    @State private var poWater: Double = 250
+    @State private var poTemp: Double = 94
+    @State private var poGrind: String = ""
+    @State private var bloomWater: Double? = nil
+    @State private var pourCount: Int? = nil
     @State private var extraction: Extraction? = nil
     @State private var tags: Set<TastingTag> = []
     @State private var rating: Int = 0
@@ -64,9 +76,17 @@ struct LogScreen: View {
     @State private var addHardwareKind: EquipmentKind? = nil
 
     private var machines: [Equipment] { allEquipment.filter { $0.kind == .machine } }
+    private var brewers: [Equipment] { allEquipment.filter { $0.kind == .brewer } }
     private var grinders: [Equipment] { allEquipment.filter { $0.kind == .grinder } }
 
+    private var method: BrewMethod { settings?.logMethod ?? .espresso }
+    private var timerStyle: TimerStyle { TimerStyle(method) }
+    private var methodBinding: Binding<BrewMethod> {
+        Binding(get: { method }, set: { switchMethod(to: $0) })
+    }
+
     private var selectedMachine: Equipment? { machines.first(where: { $0.persistentModelID == machineID }) ?? machines.first }
+    private var selectedBrewer: Equipment? { brewers.first(where: { $0.persistentModelID == brewerID }) ?? brewers.first }
     private var selectedGrinder: Equipment? { grinders.first(where: { $0.persistentModelID == grinderID }) ?? grinders.first }
     private var selectedBean: Bean? { beans.first(where: { $0.persistentModelID == beanID }) ?? beans.first }
 
@@ -80,20 +100,38 @@ struct LogScreen: View {
         if tState == .running, phase == .pull { return elapsed - (preEnd ?? 0) }
         return 0
     }
-    private var ratio: Double { dose > 0 ? yieldG / dose : 0 }
+    /// Pour over: seconds from the start to the end of drawdown.
+    private var brewTotal: Double {
+        if let pullEnd { return pullEnd }
+        if tState == .running { return elapsed }
+        return 0
+    }
+    /// The timer's second track: pull time (espresso) or total brew (pour over).
+    private var secondValue: Double { method == .espresso ? pullTime : brewTotal }
+    private var poRatio: Double { poDose > 0 ? poWater / poDose : 0 }
 
+    private var firstTarget: Double? {
+        method == .espresso ? selectedBean?.recipe.preInfTime : selectedBean?.pourOverRecipe.bloomTime
+    }
+    private var secondTarget: Double? {
+        method == .espresso ? selectedBean?.recipe.pullTime : selectedBean?.pourOverRecipe.brewTime
+    }
     private var preInGreenWindow: Bool {
-        guard let target = selectedBean?.recipe.preInfTime, target > 0 else { return false }
-        return preInfusion >= target - 1 && preInfusion <= target + 1
+        guard let target = firstTarget, target > 0 else { return false }
+        return abs(preInfusion - target) <= timerStyle.firstTolerance
     }
     private var pullInGreenWindow: Bool {
-        guard let target = selectedBean?.recipe.pullTime, target > 0 else { return false }
-        return pullTime >= target - 3 && pullTime <= target + 3
+        guard let target = secondTarget, target > 0 else { return false }
+        return abs(secondValue - target) <= timerStyle.secondTolerance
+    }
+    private var methodRecipeIsEmpty: Bool {
+        guard let bean = selectedBean else { return true }
+        return method == .espresso ? bean.recipe.isEmpty : bean.pourOverRecipe.isEmpty
     }
 
     var body: some View {
         VStack(spacing: 0) {
-            PSNavBar(title: "Log a shot", large: true) {
+            PSNavBar(title: "Log a \(method.entryNoun)", large: true) {
                 EmptyView()
             } trailing: {
                 PSIconBtn(systemName: "ellipsis", label: "More", action: onShowAbout)
@@ -102,6 +140,9 @@ struct LogScreen: View {
 
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
+                    BrewMethodSwitch(method: methodBinding)
+                        .disabled(tState == .running)
+                        .opacity(tState == .running ? 0.55 : 1)
                     sourceSection
                     timerSection
                     settingsSection
@@ -136,10 +177,15 @@ struct LogScreen: View {
             lastShotDescriptor.fetchLimit = 1
             let lastShot = (try? context.fetch(lastShotDescriptor))?.first
             if machineID == nil {
-                machineID = lastShot?.machine?.persistentModelID ?? machines.first?.persistentModelID
+                machineID = latestEntry(.espresso)?.machine?.persistentModelID ?? machines.first?.persistentModelID
+            }
+            if brewerID == nil {
+                brewerID = latestEntry(.pourOver)?.brewer?.persistentModelID ?? brewers.first?.persistentModelID
             }
             if grinderID == nil {
-                grinderID = lastShot?.grinder?.persistentModelID ?? grinders.first?.persistentModelID
+                // Espresso and pour over often use different grinders.
+                let source = latestEntry(method) ?? lastShot
+                grinderID = source?.grinder?.persistentModelID ?? grinders.first?.persistentModelID
             }
             if beanID == nil {
                 beanID = lastShot?.bean?.persistentModelID ?? beans.first?.persistentModelID
@@ -154,7 +200,7 @@ struct LogScreen: View {
         }
         .sheet(isPresented: $showRecipeSheet) {
             if let bean = selectedBean {
-                RecipeSheet(bean: bean, onClose: { showRecipeSheet = false })
+                RecipeSheet(bean: bean, method: method, onClose: { showRecipeSheet = false })
                     .environment(\.psPalette, palette)
                     .environment(\.psTempUnit, tempUnit)
                     .presentationDetents([.large])
@@ -183,10 +229,10 @@ struct LogScreen: View {
                 onCancel: { addHardwareKind = nil },
                 onSaved: { item in
                     addHardwareKind = nil
-                    if item.kind == .machine {
-                        machineID = item.persistentModelID
-                    } else {
-                        grinderID = item.persistentModelID
+                    switch item.kind {
+                    case .machine: machineID = item.persistentModelID
+                    case .grinder: grinderID = item.persistentModelID
+                    case .brewer:  brewerID = item.persistentModelID
                     }
                 }
             )
@@ -227,8 +273,12 @@ struct LogScreen: View {
     private var recipePromptMessage: String {
         let beanName = recipePrompt?.bean.name ?? "this bean"
         switch recipePrompt?.kind {
-        case .save: return "Save these settings as the recipe for \(beanName)?"
-        case .adjust: return "This pull matches or beats your best for \(beanName). Update the recipe with these settings?"
+        case .save:
+            let which = recipePrompt?.method == .pourOver ? "pour over recipe" : "recipe"
+            return "Save these settings as the \(which) for \(beanName)?"
+        case .adjust:
+            let entry = recipePrompt?.method == .pourOver ? "brew matches or beats your best pour over" : "pull matches or beats your best"
+            return "This \(entry) for \(beanName). Update the recipe with these settings?"
         case .none: return ""
         }
     }
@@ -251,20 +301,38 @@ struct LogScreen: View {
             PSSectionLabel("Source").padding(.leading, 4)
             PSCard {
                 VStack(spacing: 0) {
-                    PickerRow(
-                        label: "Machine",
-                        value: selectedMachine?.name ?? "Not set",
-                        sub: selectedMachine?.brand ?? "Tap to add your machine",
-                        options: machines.map { PickerOption(id: $0.persistentModelID, label: $0.name, sub: $0.brand, photoData: $0.photo) },
-                        selectedID: selectedMachine?.persistentModelID,
-                        onPick: { machineID = $0 },
-                        photoData: selectedMachine?.photo,
-                        showThumbnails: true,
-                        addLabel: "New machine",
-                        onAdd: { addHardwareKind = .machine },
-                        unset: selectedMachine == nil,
-                        pulse: selectedMachine == nil
-                    )
+                    switch method {
+                    case .espresso:
+                        PickerRow(
+                            label: "Machine",
+                            value: selectedMachine?.name ?? "Not set",
+                            sub: selectedMachine?.brand ?? "Tap to add your machine",
+                            options: machines.map { PickerOption(id: $0.persistentModelID, label: $0.name, sub: $0.brand, photoData: $0.photo) },
+                            selectedID: selectedMachine?.persistentModelID,
+                            onPick: { machineID = $0 },
+                            photoData: selectedMachine?.photo,
+                            showThumbnails: true,
+                            addLabel: "New machine",
+                            onAdd: { addHardwareKind = .machine },
+                            unset: selectedMachine == nil,
+                            pulse: selectedMachine == nil
+                        )
+                    case .pourOver:
+                        PickerRow(
+                            label: "Brewer",
+                            value: selectedBrewer?.name ?? "Not set",
+                            sub: selectedBrewer?.brand ?? "Tap to add your dripper",
+                            options: brewers.map { PickerOption(id: $0.persistentModelID, label: $0.name, sub: $0.brand, photoData: $0.photo) },
+                            selectedID: selectedBrewer?.persistentModelID,
+                            onPick: { brewerID = $0 },
+                            photoData: selectedBrewer?.photo,
+                            showThumbnails: true,
+                            addLabel: "New brewer",
+                            onAdd: { addHardwareKind = .brewer },
+                            unset: selectedBrewer == nil,
+                            pulse: selectedBrewer == nil
+                        )
+                    }
                     PickerRow(
                         label: "Grinder",
                         value: selectedGrinder?.name ?? "Not set",
@@ -319,18 +387,19 @@ struct LogScreen: View {
     @ViewBuilder
     private var timerSection: some View {
         VStack(alignment: .leading, spacing: 8) {
-            PSSectionLabel("Timer").padding(.leading, 4)
+            PSSectionLabel(method == .espresso ? "Timer" : "Timer · optional").padding(.leading, 4)
             PSCard {
                 VStack(spacing: 14) {
                     DualTrackTimer(
+                        style: timerStyle,
                         preInfusion: preInfusion,
-                        pullTime: pullTime,
+                        pullTime: secondValue,
                         running: tState == .running,
                         phase: phase,
                         done: tState == .done,
                         editable: tState != .running,
-                        preInfTarget: selectedBean?.recipe.preInfTime,
-                        pullTarget: selectedBean?.recipe.pullTime,
+                        preInfTarget: firstTarget,
+                        pullTarget: secondTarget,
                         onManualPre: { setManualPre($0) },
                         onManualPull: { setManualPull($0) }
                     )
@@ -339,7 +408,7 @@ struct LogScreen: View {
                             TimerBtn(label: "START", primary: tState == .idle, disabled: tState != .idle, action: startTimer)
                                 .aspectRatio(1, contentMode: .fit)
                                 .frame(minWidth: 64, minHeight: 64)
-                            TimerBtn(label: "FIRST DRIP", primary: tState == .running && phase == .pre, disabled: !(tState == .running && phase == .pre), inGreenWindow: preInGreenWindow, action: firstDrip)
+                            TimerBtn(label: timerStyle.splitButton, primary: tState == .running && phase == .pre, disabled: !(tState == .running && phase == .pre), inGreenWindow: preInGreenWindow, action: firstDrip)
                                 .aspectRatio(1, contentMode: .fit)
                                 .frame(minWidth: 64, minHeight: 64)
                             TimerBtn(label: "DONE", primary: tState == .running && phase == .pull, disabled: tState != .running, inGreenWindow: pullInGreenWindow, action: doneTimer)
@@ -368,6 +437,12 @@ struct LogScreen: View {
                 }
                 .padding(16)
             }
+            if method == .pourOver && tState == .idle {
+                Text("Tap BLOOM DONE once when you start pouring, and DONE when it has drained. Or skip the timer.")
+                    .font(PSFont.body(11))
+                    .foregroundStyle(palette.inkMuted)
+                    .padding(.horizontal, 4)
+            }
         }
     }
 
@@ -376,6 +451,75 @@ struct LogScreen: View {
         VStack(alignment: .leading, spacing: 8) {
             PSSectionLabel("Settings").padding(.leading, 4)
             PSCard {
+                switch method {
+                case .espresso: espressoSettings
+                case .pourOver: pourOverSettings
+                }
+            }
+            // Only when there is something to load — a new or quick-added
+            // bean's empty recipe hasn't set any slider.
+            if let bean = selectedBean, !methodRecipeIsEmpty {
+                Text("Loaded from \(bean.name) \(method == .pourOver ? "pour over " : "")recipe")
+                    .font(PSFont.mono(10))
+                    .tracking(0.6)
+                    .foregroundStyle(palette.inkMuted)
+                    .padding(.leading, 4)
+            }
+        }
+    }
+
+    /// Grind, dose, water, temp with the live ratio, then the optional bloom
+    /// water and pour count ("Not recorded" until set; see `OptionalStepperRow`).
+    @ViewBuilder
+    private var pourOverSettings: some View {
+        VStack(spacing: 0) {
+            GrindSettingField(text: $poGrind)
+            SliderField(label: "Dose / Coffee", value: $poDose, range: 10...40, step: 0.1, unit: "g", decimals: 1)
+            SliderField(label: "Water", value: $poWater, range: 150...700, step: 1, unit: "g", decimals: 0)
+            HStack {
+                Text("Ratio")
+                    .font(PSFont.body(13, weight: .medium))
+                    .foregroundStyle(palette.inkSoft)
+                Spacer()
+                Text(poRatio > 0 ? String(format: "1:%.1f", poRatio) : "—")
+                    .font(PSFont.mono(15, weight: .semibold))
+                    .foregroundStyle(palette.accentDeep)
+                    .monospacedDigit()
+            }
+            .padding(.vertical, 12)
+            .overlay(Rectangle().fill(palette.line).frame(height: 0.5), alignment: .bottom)
+            .accessibilityElement(children: .combine)
+            SliderField(
+                label: "Water Temp",
+                value: tempBinding(celsius: $poTemp),
+                range: tempRange,
+                step: tempStep,
+                unit: tempUnit.label,
+                decimals: tempUnit == .celsius ? 1 : 0
+            )
+            OptionalStepperRow(
+                label: "Bloom Water",
+                value: $bloomWater,
+                step: 5,
+                range: 5...200,
+                unit: "g",
+                seed: { max(5, (poDose * 2 / 5).rounded() * 5) }
+            )
+            OptionalStepperRow(
+                label: "Pours",
+                value: Binding(int: $pourCount),
+                step: 1,
+                range: 1...12,
+                last: true,
+                seed: { 3 }
+            )
+        }
+        .padding(.horizontal, 14)
+        .padding(.vertical, 4)
+    }
+
+    @ViewBuilder
+    private var espressoSettings: some View {
                 VStack(spacing: 0) {
                     GrindSettingField(text: $grind)
                     SliderField(label: "Dose / Weight In", value: $dose, range: 7...25, step: 0.1, unit: "g", decimals: 1)
@@ -394,17 +538,6 @@ struct LogScreen: View {
                 }
                 .padding(.horizontal, 14)
                 .padding(.vertical, 4)
-            }
-            // Only when there is something to load — a new or quick-added
-            // bean's empty recipe hasn't set any slider.
-            if let bean = selectedBean, !bean.recipe.isEmpty {
-                Text("Loaded from \(bean.name) recipe")
-                    .font(PSFont.mono(10))
-                    .tracking(0.6)
-                    .foregroundStyle(palette.inkMuted)
-                    .padding(.leading, 4)
-            }
-        }
     }
 
     @ViewBuilder
@@ -584,12 +717,12 @@ struct LogScreen: View {
         }
     }
 
-    /// Always enabled — machine and grinder are optional, and a missing bean
+    /// Always enabled — machine / brewer and grinder are optional, and a missing bean
     /// is asked for (and created) by the name prompt attached here.
     @ViewBuilder
     private var saveButton: some View {
         Button(action: save) {
-            Text(savedFlash ? "SAVED ✓" : "SAVE SHOT")
+            Text(savedFlash ? "SAVED ✓" : "SAVE \(method.entryNoun.uppercased())")
                 .font(PSFont.body(15, weight: .bold))
                 .tracking(0.6)
                 .foregroundStyle(.white)
@@ -602,7 +735,7 @@ struct LogScreen: View {
         .alert("Name this bean", isPresented: $showBeanNamePrompt) {
             TextField(Bean.unknownName, text: $quickBeanName)
                 .textInputAutocapitalization(.words)
-            Button("Save Shot", action: saveWithQuickBean)
+            Button("Save \(method.entryNoun.capitalized)", action: saveWithQuickBean)
             Button("Cancel", role: .cancel) {}
         } message: {
             Text("No beans are set up yet. Enter this coffee's name, or leave it blank to save it as \"\(Bean.unknownName)\". You can add the details on the Beans tab later.")
@@ -613,12 +746,19 @@ struct LogScreen: View {
 
     /// `afterAlert` delays the prompt briefly so it doesn't collide with the
     /// bean-name alert that is still animating away.
-    private func evaluateRecipePrompt(bean: Bean, values: RecipePromptValues, shotRating: Int, afterAlert: Bool) {
+    /// The best rating only counts entries of the same method: a 5-star
+    /// espresso says nothing about this bean's pour over.
+    private func evaluateRecipePrompt(bean: Bean, values: RecipePromptPayload, shotRating: Int, afterAlert: Bool) {
         guard settings?.autoRecipePromptEnabled ?? true else { return }
-        let bestRating = bean.shots.map(\.rating).max() ?? 0
-        guard let kind = RecipePromptEvaluator.evaluate(
-            recipe: bean.recipe, values: values, shotRating: shotRating, bestRating: bestRating
-        ) else { return }
+        let bestRating = bean.shots.filter { $0.method == values.method }.map(\.rating).max() ?? 0
+        let decision: RecipePromptKind?
+        switch values {
+        case .espresso(let v):
+            decision = RecipePromptEvaluator.evaluate(recipe: bean.recipe, values: v, shotRating: shotRating, bestRating: bestRating)
+        case .pourOver(let v):
+            decision = PourOverPromptEvaluator.evaluate(recipe: bean.pourOverRecipe, values: v, shotRating: shotRating, bestRating: bestRating)
+        }
+        guard let kind = decision else { return }
         let prompt = RecipePrompt(kind: kind, bean: bean, values: values)
         if afterAlert {
             Task {
@@ -636,11 +776,16 @@ struct LogScreen: View {
 
     private func applyRecipePrompt() {
         guard let prompt = recipePrompt else { return }
-        switch prompt.kind {
-        case .save:
-            prompt.bean.recipe = RecipePromptEvaluator.fillingNil(prompt.bean.recipe, with: prompt.values)
-        case .adjust:
-            prompt.bean.recipe = RecipePromptEvaluator.overwriting(prompt.bean.recipe, with: prompt.values)
+        let bean = prompt.bean
+        switch (prompt.kind, prompt.values) {
+        case (.save, .espresso(let v)):
+            bean.recipe = RecipePromptEvaluator.fillingNil(bean.recipe, with: v)
+        case (.adjust, .espresso(let v)):
+            bean.recipe = RecipePromptEvaluator.overwriting(bean.recipe, with: v)
+        case (.save, .pourOver(let v)):
+            bean.pourOverRecipe = PourOverPromptEvaluator.fillingNil(bean.pourOverRecipe, with: v)
+        case (.adjust, .pourOver(let v)):
+            bean.pourOverRecipe = PourOverPromptEvaluator.overwriting(bean.pourOverRecipe, with: v)
         }
         try? context.save()
         recipePrompt = nil
@@ -655,7 +800,40 @@ struct LogScreen: View {
         if let p = r.pullPressure { pressure = p }
         if let pp = r.preInfPressure { preInfPressure = min(max(pp, 0), 4) }
         if let g = r.grind { grind = g } else { grind = "" }
+        // Both methods load at once, so switching later needs no reload.
+        let po = bean.pourOverRecipe
+        if let d = po.dose { poDose = d }
+        if let w = po.water { poWater = w }
+        if let t = po.temp { poTemp = t }
+        if let b = po.bloomWater { bloomWater = b }
+        if let n = po.pours { pourCount = n }
+        poGrind = po.grind ?? ""
         lastLoadedBeanID = bean.persistentModelID
+    }
+
+    /// The newest entry of one brew method, for pre-selecting its gear.
+    private func latestEntry(_ method: BrewMethod) -> Shot? {
+        let raw = method.rawValue
+        var d = FetchDescriptor<Shot>(
+            predicate: #Predicate { $0.methodRaw == raw },
+            sortBy: [SortDescriptor(\.date, order: .reverse)]
+        )
+        d.fetchLimit = 1
+        return (try? context.fetch(d))?.first
+    }
+
+    /// The Espresso | Pour Over switch. Not while the timer runs (the switch
+    /// is disabled then); a finished timer is reset because its two tracks
+    /// mean different things per method. The grinder follows the last entry
+    /// of the new method, since many people grind differently for each.
+    private func switchMethod(to newMethod: BrewMethod) {
+        guard tState != .running, newMethod != method else { return }
+        resetTimer()
+        settings?.logMethod = newMethod
+        try? context.save()
+        if let grinder = latestEntry(newMethod)?.grinder {
+            grinderID = grinder.persistentModelID
+        }
     }
 
     private func startTimer() {
@@ -686,7 +864,9 @@ struct LogScreen: View {
     }
     private func doneTimer() {
         guard tState == .running else { return }
-        if preEnd == nil { preEnd = elapsed }
+        // Espresso: no first drip means zero pre-infusion. Pour over: no
+        // "Bloom done" means the bloom wasn't timed, so it stays unrecorded.
+        if preEnd == nil, method == .espresso { preEnd = elapsed }
         pullEnd = elapsed
         tState = .done
         stopTicking()
@@ -702,6 +882,13 @@ struct LogScreen: View {
     }
     private func setManualPre(_ secs: Double) {
         let s = max(0, min(secs, 999))
+        if method == .pourOver {
+            // Bloom and total are independent entries; the other stays as is.
+            preEnd = s
+            tState = .done
+            stopTicking()
+            return
+        }
         let currentPull = pullTime
         preEnd = s
         pullEnd = s + currentPull
@@ -709,7 +896,13 @@ struct LogScreen: View {
         stopTicking()
     }
     private func setManualPull(_ secs: Double) {
-        let s = max(0, min(secs, 999))
+        let s = max(0, min(secs, 5999))
+        if method == .pourOver {
+            pullEnd = s
+            tState = .done
+            stopTicking()
+            return
+        }
         if preEnd == nil { preEnd = 0 }
         pullEnd = (preEnd ?? 0) + s
         tState = .done
@@ -741,6 +934,73 @@ struct LogScreen: View {
     }
 
     private func commitShot(bean: Bean, afterAlert: Bool) {
+        switch method {
+        case .espresso: commitEspresso(bean: bean, afterAlert: afterAlert)
+        case .pourOver: commitPourOver(bean: bean, afterAlert: afterAlert)
+        }
+        // Reset what belongs to one entry; gear and slider values stay.
+        resetTimer()
+        rating = 0
+        extraction = nil
+        tags = []
+        notes = ""
+        photoData = nil
+        shotDate = .now
+        grind = bean.recipe.grind ?? ""
+        poGrind = bean.pourOverRecipe.grind ?? ""
+
+        savedFlash = true
+        Task {
+            try? await Task.sleep(for: .seconds(1.4))
+            await MainActor.run { savedFlash = false }
+        }
+    }
+
+    /// Bloom and total times count only when the timer (or manual entry)
+    /// recorded them; pour count and bloom water only when set.
+    private func commitPourOver(bean: Bean, afterAlert: Bool) {
+        let trimmedGrind = poGrind.trimmingCharacters(in: .whitespacesAndNewlines)
+        let values = PourOverPromptValues(
+            dose: poDose,
+            water: poWater,
+            temp: poTemp,
+            grind: trimmedGrind,
+            bloomWater: bloomWater,
+            bloomTime: preEnd.map(roundedTenth),
+            pours: pourCount,
+            brewTime: pullEnd.map(roundedTenth)
+        )
+        let shot = Shot(
+            date: shotDate,
+            bean: bean,
+            grinder: selectedGrinder,
+            brewer: selectedBrewer,
+            method: .pourOver,
+            grindSetting: trimmedGrind,
+            dose: values.dose,
+            yield: 0,
+            waterTemp: values.temp,
+            pressure: 0,
+            preInfPressure: 0,
+            preInfusion: 0,
+            pull: 0,
+            extraction: extraction,
+            tags: Array(tags),
+            rating: rating,
+            notes: notes,
+            water: values.water,
+            bloomWater: values.bloomWater,
+            bloomTime: values.bloomTime,
+            pourCount: values.pours,
+            brewTime: values.brewTime,
+            photoData: photoData
+        )
+        context.insert(shot)
+        try? context.save()
+        evaluateRecipePrompt(bean: bean, values: .pourOver(values), shotRating: rating, afterAlert: afterAlert)
+    }
+
+    private func commitEspresso(bean: Bean, afterAlert: Bool) {
         let preInfusionUsed = preEnd != nil
         let pullTimeUsed = pullEnd != nil
         let preInfusionSeconds = roundedTenth(preEnd ?? 0)
@@ -784,22 +1044,7 @@ struct LogScreen: View {
         context.insert(shot)
         try? context.save()
 
-        evaluateRecipePrompt(bean: bean, values: values, shotRating: shotRating, afterAlert: afterAlert)
-
-        resetTimer()
-        rating = 0
-        extraction = nil
-        tags = []
-        notes = ""
-        photoData = nil
-        shotDate = .now
-        grind = bean.recipe.grind ?? ""
-
-        savedFlash = true
-        Task {
-            try? await Task.sleep(for: .seconds(1.4))
-            await MainActor.run { savedFlash = false }
-        }
+        evaluateRecipePrompt(bean: bean, values: .espresso(values), shotRating: shotRating, afterAlert: afterAlert)
     }
 }
 
@@ -810,11 +1055,26 @@ enum TimerState { case idle, running, done }
 enum TimerPhase { case pre, pull }
 
 /// Post-save prompt payload: which kind of prompt to show, the bean to update,
-/// and the recipe values pulled from the just-saved shot.
+/// and the recipe values pulled from the just-saved shot or brew.
 struct RecipePrompt {
     let kind: RecipePromptKind
     let bean: Bean
-    let values: RecipePromptValues
+    let values: RecipePromptPayload
+
+    var method: BrewMethod { values.method }
+}
+
+/// The saved entry's values for whichever recipe the prompt updates.
+enum RecipePromptPayload {
+    case espresso(RecipePromptValues)
+    case pourOver(PourOverPromptValues)
+
+    var method: BrewMethod {
+        switch self {
+        case .espresso: return .espresso
+        case .pourOver: return .pourOver
+        }
+    }
 }
 
 @MainActor

@@ -9,9 +9,10 @@ import SwiftData
 /// `GuidedCues`, `GuidedText` and `PourWeights`; this class wires them to the
 /// entry and the store, so a whole run can be driven in a unit test.
 ///
-/// Suggestions follow the effective bean until the clock starts: the plan
+/// Suggestions follow the effective bean and its recipe (also when the recipe
+/// is edited from View Recipe) until the clock starts: the plan
 /// (`PourOverPlan` / `EspressoPlan`) and the draft's numbers are rebuilt from
-/// its recipe, with `BrewDefaults` filling the gaps. On the Dial page a dose
+/// the recipe, with `BrewDefaults` filling the gaps. On the Dial page a dose
 /// or pour-count change re-suggests the bloom water and pour weights (pour
 /// over), and a dose change scales the target yield to the plan's ratio
 /// (espresso). Recipes are never written here; only the recipe prompt at the
@@ -49,8 +50,8 @@ final class GuidedBrewModel {
     var showsDiscardConfirm = false
     let saver = EntrySaver()
 
-    @ObservationIgnored private var hasLoadedBean = false
-    @ObservationIgnored private var loadedBeanID: PersistentIdentifier?
+    /// The bean and recipe the suggestions were loaded from; nil before.
+    @ObservationIgnored private var loadedKey: BeanRecipeKey?
     @ObservationIgnored private var finishing = false
 
     init(method: BrewMethod) {
@@ -74,15 +75,17 @@ final class GuidedBrewModel {
         beanChanged(initial.resolved(method: method, context: context).bean)
     }
 
-    /// The effective bean changed (`SourcePickerCard.onBeanChange`): load its
-    /// recipe's suggestions, once per bean, and only before the clock starts.
+    /// The effective bean, or its recipe for this method, changed
+    /// (`SourcePickerCard.onBeanChange`): load that recipe's suggestions,
+    /// once per bean and recipe (`BeanRecipeKey`), and only before the clock
+    /// starts. Only the dialled-in numbers change; times, the rating, notes
+    /// and the photo are never touched.
     func beanChanged(_ newBean: Bean?) {
         bean = newBean
         guard !flow.timeline.started else { return }
-        let id = newBean?.persistentModelID
-        guard !hasLoadedBean || id != loadedBeanID else { return }
-        hasLoadedBean = true
-        loadedBeanID = id
+        let key = BeanRecipeKey(bean: newBean, method: method)
+        guard key != loadedKey else { return }
+        loadedKey = key
         switch method {
         case .pourOver:
             pourOverRecipe = newBean?.pourOverRecipe ?? PourOverRecipe()

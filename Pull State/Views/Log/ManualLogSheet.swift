@@ -18,14 +18,15 @@ import SwiftData
 /// source), swipe-to-dismiss is off and Cancel or a swipe attempt
 /// (`SheetDismissGuard`) asks "Discard this shot?" first.
 ///
-/// Starting values follow the effective bean: on open and whenever it
-/// changes, the numbers come from `EspressoPlan` / `PourOverPlan` for that
-/// bean's recipe (recipe values win, `BrewDefaults` fill the gaps; with no
-/// bean, the defaults). Times, the rating, notes and the photo are never
-/// touched by a bean change. Pour over weights are cumulative scale readings
-/// shown as "~125 g" and stay in order as in the guided flow
-/// (`EntryDraft.setPourWeight`); changing the pour count re-suggests them, and so does
-/// changing the dose until a weight has been set by hand.
+/// Starting values follow the effective bean: on open, whenever it changes
+/// and whenever its recipe is edited (View Recipe), the numbers come from
+/// `EspressoPlan` / `PourOverPlan` for that bean's recipe (recipe values win,
+/// `BrewDefaults` fill the gaps; with no bean, the defaults). Times, the
+/// rating, notes and the photo are never touched by a reload. Pour over
+/// weights are cumulative scale readings shown as "~125 g" and stay in order
+/// as in the guided flow (`EntryDraft.setPourWeight`); changing the pour
+/// count re-suggests them, and so does changing the dose until a weight has
+/// been set by hand.
 struct ManualLogSheet: View {
     let method: BrewMethod
     let onClose: () -> Void
@@ -41,8 +42,8 @@ struct ManualLogSheet: View {
     @State private var draft: EntryDraft
     /// The effective bean, as `SourcePickerCard` reports it.
     @State private var bean: Bean?
-    @State private var loadedBeanID: PersistentIdentifier?
-    @State private var hasLoaded = false
+    /// The bean and recipe the numbers were loaded from; nil before.
+    @State private var loadedKey: BeanRecipeKey?
     /// Pour over: a pour weight or the bloom water was set by hand, so a dose
     /// change no longer re-suggests them.
     @State private var amountsEdited = false
@@ -471,13 +472,15 @@ struct ManualLogSheet: View {
         }
     }
 
-    /// Loads the starting values of a newly effective bean, once per bean.
+    /// Loads the starting values of a newly effective bean, or of its recipe
+    /// after an edit from View Recipe; once per bean and recipe
+    /// (`BeanRecipeKey`). Times, the rating, notes and the photo stay.
     private func beanChanged(_ newBean: Bean?) {
-        let id = newBean?.persistentModelID
         bean = newBean
-        guard !hasLoaded || id != loadedBeanID else { return }
-        hasLoaded = true
-        loadedBeanID = id
+        let key = BeanRecipeKey(bean: newBean, method: method)
+        guard key != loadedKey else { return }
+        loadedKey = key
+        let wasDirty = session.isDirty(draft: draft, selection: selection)
         let suggested = Self.suggestedDraft(method: method, bean: newBean)
         draft.grind = suggested.grind
         draft.dose = suggested.dose
@@ -492,7 +495,7 @@ struct ManualLogSheet: View {
             setPours(suggested.pours)
             amountsEdited = false
         }
-        session.opened(draft: draft, selection: selection)
+        session.suggestionsLoaded(draft: draft, selection: selection, wasDirty: wasDirty)
     }
 
     /// Pour over, after a dose change: bloom water and pour weights for the
@@ -550,15 +553,18 @@ struct ManualLogSession {
         case ignore
     }
 
-    /// The form as it opened; nil until `opened` was called.
+    /// The form as it opened; nil until the first suggestions loaded.
     private(set) var startDraft: EntryDraft?
     private(set) var startSelection: SourceSelection?
     private(set) var isSaving = false
 
-    /// Records how the form opened, once its first suggestions are loaded;
-    /// later calls change nothing.
-    mutating func opened(draft: EntryDraft, selection: SourceSelection?) {
-        guard startDraft == nil else { return }
+    /// The form's numbers were (re)loaded for the effective bean and its
+    /// recipe. The first load is the starting point, and so is a reload
+    /// while nothing had been entered (a recipe edited from View Recipe), so
+    /// closing still doesn't ask. After input (`wasDirty`, which a picked
+    /// bean always is) the starting point stays, and so does the question.
+    mutating func suggestionsLoaded(draft: EntryDraft, selection: SourceSelection?, wasDirty: Bool) {
+        guard startDraft == nil || !wasDirty else { return }
         startDraft = draft
         startSelection = selection
     }

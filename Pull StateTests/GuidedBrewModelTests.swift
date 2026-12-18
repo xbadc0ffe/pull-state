@@ -146,6 +146,55 @@ struct GuidedBrewModelTests {
         #expect(m.draft.pours.map(\.weight) == PourOverPlan.suggested(recipe: PourOverRecipe(dose: 15)).pours.map(\.weight))
     }
 
+    @Test func aRecipeEditedWhileLoggingReloadsTheSuggestions() {
+        let b = bean(pourOver: blackGoldPourOver)
+        let m = model(.pourOver)
+        #expect(m.draft.temp == 94)
+        m.draft.notes = "Kept"
+        m.draft.rating = 4
+
+        // View Recipe → edit → close: the card reports the same bean again.
+        b.pourOverRecipe = PourOverRecipe(dose: 18, water: 290, temp: 92, bloomWater: 36, pours: 4)
+        m.beanChanged(b)
+        #expect(m.draft.dose == 18)
+        #expect(m.draft.temp == 92)
+        #expect(m.draft.bloomWater == 36)
+        #expect(m.draft.pours.count == 4)
+        #expect(m.draft.pours.last?.weight == 290)
+        #expect(m.flow.pourCount == 4)
+        #expect(m.recipeLine == "Using Black Gold's pour over recipe")
+        // Never the rating part.
+        #expect(m.draft.notes == "Kept")
+        #expect(m.draft.rating == 4)
+
+        // Reported again unchanged: the user's own changes stay.
+        m.setDose(17)
+        m.beanChanged(b)
+        #expect(m.draft.dose == 17)
+
+        // Once the clock runs, a recipe edit changes nothing.
+        toTimer(m)
+        m.tapTimer(now: t0)
+        b.pourOverRecipe = PourOverRecipe(dose: 25)
+        m.beanChanged(b)
+        #expect(m.draft.dose == 17)
+    }
+
+    @Test func anEspressoRecipeEditReloadsTheShotsNumbers() {
+        let b = bean(recipe: Recipe(dose: 18, yield: 36))
+        let m = model(.espresso)
+        b.recipe = Recipe(dose: 20, yield: 45, preInfPressure: 3)
+        m.beanChanged(b)
+        #expect(m.draft.dose == 20)
+        #expect(m.draft.yield == 45)
+        #expect(m.draft.preInfPressure == 3)
+        // The pour over recipe isn't this flow's: editing it reloads nothing.
+        m.draft.dose = 19
+        b.pourOverRecipe = PourOverRecipe(dose: 15)
+        m.beanChanged(b)
+        #expect(m.draft.dose == 19)
+    }
+
     // MARK: - Clock
 
     @Test func theClockIsWallClockTimeFromTheFirstTap() {

@@ -173,4 +173,23 @@ struct SourceSelectionTests {
         let picked = SourceSelection(beanID: b.persistentModelID)
         #expect(picked.resolved(method: .espresso, machines: [], brewers: [], grinders: [], beans: [a, b]).bean === b)
     }
+
+    // MARK: - Bean and recipe key
+
+    @Test func theKeyChangesWithTheBeanOrItsRecipeForTheMethod() {
+        let first = bean("Black Gold", created: 1)
+        let second = bean("Geisha", created: 2)
+        let pourOver = BeanRecipeKey(bean: first, method: .pourOver)
+        #expect(BeanRecipeKey(bean: first, method: .pourOver) == pourOver)
+        #expect(BeanRecipeKey(bean: second, method: .pourOver) != pourOver)
+        #expect(BeanRecipeKey(bean: nil, method: .pourOver) != pourOver)
+
+        // Editing the pour over recipe changes the pour over key only.
+        let espresso = BeanRecipeKey(bean: first, method: .espresso)
+        first.pourOverRecipe = PourOverRecipe(dose: 18)
+        #expect(BeanRecipeKey(bean: first, method: .pourOver) != pourOver)
+        #expect(BeanRecipeKey(bean: first, method: .espresso) == espresso)
+        first.recipe = Recipe(dose: 19)
+        #expect(BeanRecipeKey(bean: first, method: .espresso) != espresso)
+    }
 }

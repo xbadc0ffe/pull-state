@@ -20,7 +20,7 @@ struct ManualLogSessionTests {
 
     private func opened(_ draft: EntryDraft? = nil) -> ManualLogSession {
         var s = ManualLogSession()
-        s.opened(draft: draft ?? start, selection: selection)
+        s.suggestionsLoaded(draft: draft ?? start, selection: selection, wasDirty: false)
         return s
     }
 
@@ -96,13 +96,24 @@ struct ManualLogSessionTests {
         #expect(s.closeAction(draft: d, selection: selection) == .close)
     }
 
-    @Test func onlyTheFirstLoadIsTheStartingPoint() {
+    @Test func aReloadMovesTheStartingPointOnlyWhileNothingWasEntered() {
+        // A recipe edited from View Recipe on an untouched form: the
+        // reloaded numbers are the new starting point.
         var s = opened()
-        var later = start
-        later.dose = 15
-        s.opened(draft: later, selection: selection)
-        #expect(s.startDraft == start)
-        #expect(s.isDirty(draft: later, selection: selection))
+        var reloaded = start
+        reloaded.dose = 15
+        s.suggestionsLoaded(draft: reloaded, selection: selection, wasDirty: s.isDirty(draft: start, selection: selection))
+        #expect(s.startDraft == reloaded)
+        #expect(s.closeAction(draft: reloaded, selection: selection) == .close)
+
+        // After input the starting point stays, so closing still asks.
+        var typed = reloaded
+        typed.notes = "Juicy"
+        var again = typed
+        again.dose = 16
+        s.suggestionsLoaded(draft: again, selection: selection, wasDirty: s.isDirty(draft: typed, selection: selection))
+        #expect(s.startDraft == reloaded)
+        #expect(s.closeAction(draft: again, selection: selection) == .confirm)
     }
 
     @Test func saveRunsOnceAndACancelledBeanNameAllowsItAgain() {

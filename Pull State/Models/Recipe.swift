@@ -62,15 +62,43 @@ nonisolated struct Recipe: Codable, Equatable, Sendable {
 /// `Bean.pourOverRecipeData`, with the same rules as `Recipe`: every field
 /// optional, nil means "unset", never a default; `temp` is Celsius. Times are
 /// seconds from the start of the brew (bloom done, end of drawdown).
+///
+/// `pourWeights` / `pourTimes` are the per-pour targets the guided flow
+/// suggests: the cumulative scale reading at the end of each pour (bloom
+/// included) and when each pour's step should end. `pours` and `water` stay
+/// as the summary (count and total). Write per-pour data through `setPours`,
+/// which keeps the summary in step. The reverse is kept too: setting `water`
+/// or `pours` to something the per-pour data no longer matches drops that
+/// data (it described a different recipe), so stale pours can never win
+/// over a value the user changed by hand.
 nonisolated struct PourOverRecipe: Codable, Equatable, Sendable {
     var grind: String?
     var dose: Double?
-    var water: Double?
+    var water: Double? {
+        didSet {
+            guard let last = pourWeights?.last else { return }
+            if let water, abs(last - water) <= Self.weightMatchTolerance { return }
+            pourWeights = nil
+        }
+    }
     var temp: Double?
     var bloomWater: Double?
     var bloomTime: Double?
-    var pours: Int?
+    var pours: Int? {
+        didSet {
+            if let n = pourWeights?.count, n != pours { pourWeights = nil }
+            if let n = pourTimes?.count, n != pours { pourTimes = nil }
+        }
+    }
     var brewTime: Double?
+    /// Cumulative grams at the end of each pour, one per pour.
+    var pourWeights: [Double]?
+    /// Seconds from the start at which each pour's step should end, one per pour.
+    var pourTimes: [Double]?
+
+    /// Weights closer than this count as the same total (`water` vs the last
+    /// pour weight); only guards against floating-point noise.
+    private static let weightMatchTolerance = 0.5
 
     init(
         grind: String? = nil,
@@ -80,7 +108,9 @@ nonisolated struct PourOverRecipe: Codable, Equatable, Sendable {
         bloomWater: Double? = nil,
         bloomTime: Double? = nil,
         pours: Int? = nil,
-        brewTime: Double? = nil
+        brewTime: Double? = nil,
+        pourWeights: [Double]? = nil,
+        pourTimes: [Double]? = nil
     ) {
         self.grind = grind
         self.dose = dose
@@ -90,12 +120,33 @@ nonisolated struct PourOverRecipe: Codable, Equatable, Sendable {
         self.bloomTime = bloomTime
         self.pours = pours
         self.brewTime = brewTime
+        self.pourWeights = pourWeights
+        self.pourTimes = pourTimes
     }
 
     var isEmpty: Bool { self == PourOverRecipe() }
 
+    /// Stores per-pour targets and keeps the summary in step: `pours` becomes
+    /// the number of weights and `water` the last weight. `times` is kept
+    /// only when it has one entry per weight, otherwise it is cleared. An
+    /// empty `weights` clears the per-pour data and leaves `pours` and
+    /// `water` as they are.
+    mutating func setPours(weights: [Double], times: [Double]?) {
+        guard let last = weights.last else {
+            pourWeights = nil
+            pourTimes = nil
+            return
+        }
+        // Weights first, so the didSet checks on `pours` and `water` see a
+        // matching set and keep it.
+        pourWeights = weights
+        pourTimes = times?.count == weights.count ? times : nil
+        pours = weights.count
+        water = last
+    }
+
     enum CodingKeys: String, CodingKey {
-        case grind, dose, water, temp, bloomWater, bloomTime, pours, brewTime
+        case grind, dose, water, temp, bloomWater, bloomTime, pours, brewTime, pourWeights, pourTimes
     }
 
     init(from decoder: Decoder) throws {
@@ -108,6 +159,8 @@ nonisolated struct PourOverRecipe: Codable, Equatable, Sendable {
         self.bloomTime = try c.decodeIfPresent(Double.self, forKey: .bloomTime)
         self.pours = try c.decodeIfPresent(Int.self, forKey: .pours)
         self.brewTime = try c.decodeIfPresent(Double.self, forKey: .brewTime)
+        self.pourWeights = try c.decodeIfPresent([Double].self, forKey: .pourWeights)
+        self.pourTimes = try c.decodeIfPresent([Double].self, forKey: .pourTimes)
     }
 }
 

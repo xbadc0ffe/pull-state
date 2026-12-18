@@ -108,4 +108,178 @@ struct PourOverPromptEvaluatorTests {
         #expect(s.ratio == 16)
         #expect(Shot(dose: 18, yield: 36).ratio == 2)
     }
+
+    // MARK: - Per-pour weights and times
+
+    /// A brew with per-pour data, as `EntryDraft.promptPayload` builds it.
+    private func pourValues(
+        weights: [Double] = [125, 210, 300], times: [Double?] = [80, 115, 150],
+        dose: Double = 20, bloomWater: Double? = 40
+    ) -> PourOverPromptValues {
+        PourOverPromptValues(
+            dose: dose, water: weights.last ?? 0, temp: 96, grind: "2.0.0",
+            bloomWater: bloomWater, bloomTime: 45, pours: weights.isEmpty ? nil : weights.count, brewTime: 195,
+            pourWeights: weights, pourTimes: times
+        )
+    }
+
+    private var perPourRecipe: PourOverRecipe {
+        var r = PourOverRecipe(grind: "2.0.0", dose: 20, temp: 96, bloomWater: 40, bloomTime: 45, brewTime: 195)
+        r.setPours(weights: [125, 210, 300], times: [80, 115, 150])
+        return r
+    }
+
+    @Test func pourWeightsWithinTenPercentDoNotPrompt() {
+        #expect(eval(perPourRecipe, pourValues()) == nil)
+        // A gram or two off on every pour is normal.
+        #expect(eval(perPourRecipe, pourValues(weights: [127, 208, 302])) == nil)
+        #expect(eval(perPourRecipe, pourValues(weights: [137, 210, 300])) == nil) // +9.6 %
+    }
+
+    @Test func onePourOutsideTenPercentPromptsAdjust() {
+        // Total water unchanged, so only the per-pour rule can fire.
+        #expect(eval(perPourRecipe, pourValues(weights: [140, 210, 300])) == .adjust)
+        #expect(eval(perPourRecipe, pourValues(weights: [125, 180, 300])) == .adjust)
+    }
+
+    @Test func aDifferentNumberOfPoursPromptsAdjust() {
+        #expect(PourOverPromptEvaluator.pourWeightsDiffer([100, 160, 230, 300], [125, 210, 300]))
+        #expect(eval(perPourRecipe, pourValues(weights: [100, 160, 230, 300], times: [70, 95, 120, 150])) == .adjust)
+    }
+
+    @Test func pourWeightsOnlyCountWhenBothSidesHaveThem() {
+        #expect(!PourOverPromptEvaluator.pourWeightsDiffer([], [125, 210, 300]))
+        #expect(!PourOverPromptEvaluator.pourWeightsDiffer([125, 210, 300], nil))
+        #expect(!PourOverPromptEvaluator.pourWeightsDiffer([125, 210, 300], []))
+        // An old recipe without pour weights compares only the totals.
+        let old = PourOverRecipe(grind: "2.0.0", dose: 20, water: 300, temp: 96, bloomWater: 40, bloomTime: 45, pours: 3, brewTime: 195)
+        #expect(eval(old, pourValues(weights: [160, 230, 300])) == nil)
+        // A brew without pour weights ignores the recipe's.
+        let noPours = PourOverPromptValues(
+            dose: 20, water: 300, temp: 96, grind: "2.0.0",
+            bloomWater: 40, bloomTime: 45, pours: 3, brewTime: 195
+        )
+        #expect(eval(perPourRecipe, noPours) == nil)
+    }
+
+    @Test func fillingNilAddsPourWeightsToARecipeWithout() {
+        let r = PourOverPromptEvaluator.fillingNil(PourOverRecipe(), with: pourValues())
+        #expect(r.pourWeights == [125, 210, 300])
+        #expect(r.pourTimes == [80, 115, 150])
+        #expect(r.pours == 3)
+        #expect(r.water == 300)
+    }
+
+    @Test func fillingNilAddsTimesOnlyWhenEveryPourWasTimed() {
+        let r = PourOverPromptEvaluator.fillingNil(PourOverRecipe(), with: pourValues(times: [80, nil, 150]))
+        #expect(r.pourWeights == [125, 210, 300])
+        #expect(r.pourTimes == nil)
+    }
+
+    @Test func fillingNilNeverOverwritesPourWeights() {
+        var recipe = PourOverRecipe(dose: 20)
+        recipe.setPours(weights: [100, 200, 300], times: nil)
+        let r = PourOverPromptEvaluator.fillingNil(recipe, with: pourValues())
+        #expect(r.pourWeights == [100, 200, 300])
+        #expect(r.pourTimes == [80, 115, 150]) // the recipe had none
+    }
+
+    /// Weights ending at another total than the recipe's water, or another
+    /// pour count, would describe a different recipe: they are not added.
+    @Test func fillingNilSkipsPourWeightsThatDisagreeWithTheRecipe() {
+        let otherWater = PourOverPromptEvaluator.fillingNil(PourOverRecipe(water: 250), with: pourValues())
+        #expect(otherWater.water == 250)
+        #expect(otherWater.pourWeights == nil)
+        #expect(otherWater.pourTimes == nil)
+        let otherCount = PourOverPromptEvaluator.fillingNil(PourOverRecipe(pours: 2), with: pourValues())
+        #expect(otherCount.pours == 2)
+        #expect(otherCount.pourWeights == nil)
+    }
+
+    @Test func overwritingReplacesPourWeightsAndKeepsTheSummaryInStep() {
+        let v = pourValues(weights: [100, 170, 240, 320], times: [70, 100, 130, 160])
+        let r = PourOverPromptEvaluator.overwriting(perPourRecipe, with: v)
+        #expect(r.pourWeights == [100, 170, 240, 320])
+        #expect(r.pourTimes == [70, 100, 130, 160])
+        #expect(r.pours == 4)
+        #expect(r.water == 320)
+    }
+
+    @Test func overwritingReplacesTimesOnlyWhenEveryPourWasTimed() {
+        // Same count: the recipe keeps its own times.
+        let same = PourOverPromptEvaluator.overwriting(perPourRecipe, with: pourValues(weights: [130, 215, 305], times: [81, nil, 151]))
+        #expect(same.pourWeights == [130, 215, 305])
+        #expect(same.pourTimes == [80, 115, 150])
+        #expect(same.water == 305)
+        // Another count: the old times no longer fit and are dropped.
+        let other = PourOverPromptEvaluator.overwriting(perPourRecipe, with: pourValues(weights: [150, 300], times: [nil, nil]))
+        #expect(other.pourWeights == [150, 300])
+        #expect(other.pourTimes == nil)
+        #expect(other.pours == 2)
+    }
+
+    /// A brew without per-pour data that changes the total or the count makes
+    /// the recipe's pour weights stale, so they are dropped rather than left
+    /// to contradict the new total.
+    @Test func overwritingWithoutPourWeightsDropsStaleOnes() {
+        let sameTotal = PourOverPromptValues(
+            dose: 20, water: 300, temp: 96, grind: "", bloomWater: nil, bloomTime: nil, pours: nil, brewTime: nil
+        )
+        #expect(PourOverPromptEvaluator.overwriting(perPourRecipe, with: sameTotal).pourWeights == [125, 210, 300])
+        let newTotal = PourOverPromptValues(
+            dose: 20, water: 280, temp: 96, grind: "", bloomWater: nil, bloomTime: nil, pours: nil, brewTime: nil
+        )
+        let r = PourOverPromptEvaluator.overwriting(perPourRecipe, with: newTotal)
+        #expect(r.water == 280)
+        #expect(r.pourWeights == nil)
+        #expect(r.pourTimes == [80, 115, 150]) // the count still holds
+    }
+
+    // MARK: - PourOverRecipe per-pour fields
+
+    @Test func oldPourOverRecipeJSONHasNoPourData() throws {
+        let data = Data(#"{"dose":15,"water":250,"temp":94,"pours":3}"#.utf8)
+        let r = try JSONDecoder().decode(PourOverRecipe.self, from: data)
+        #expect(r.pours == 3)
+        #expect(r.water == 250)
+        #expect(r.pourWeights == nil)
+        #expect(r.pourTimes == nil)
+    }
+
+    @Test func pourDataRoundTrips() throws {
+        let back = try JSONDecoder().decode(PourOverRecipe.self, from: JSONEncoder().encode(perPourRecipe))
+        #expect(back == perPourRecipe)
+        #expect(back.pourWeights == [125, 210, 300])
+        #expect(back.pourTimes == [80, 115, 150])
+        #expect(!back.isEmpty)
+    }
+
+    @Test func setPoursKeepsCountAndWaterInStep() {
+        var r = PourOverRecipe(water: 250, pours: 2)
+        r.setPours(weights: [125, 210, 300], times: [80, 115])
+        #expect(r.pours == 3)
+        #expect(r.water == 300)
+        #expect(r.pourWeights == [125, 210, 300])
+        #expect(r.pourTimes == nil) // one time per pour, or none
+
+        r.setPours(weights: [], times: nil)
+        #expect(r.pourWeights == nil)
+        #expect(r.pourTimes == nil)
+        #expect(r.pours == 3)
+        #expect(r.water == 300)
+    }
+
+    @Test func changingTheTotalOrCountByHandDropsStalePours() {
+        var r = perPourRecipe
+        r.water = 300 // unchanged
+        #expect(r.pourWeights == [125, 210, 300])
+        r.water = 280
+        #expect(r.pourWeights == nil)
+        #expect(r.pourTimes == [80, 115, 150])
+
+        var c = perPourRecipe
+        c.pours = 4
+        #expect(c.pourWeights == nil)
+        #expect(c.pourTimes == nil)
+    }
 }

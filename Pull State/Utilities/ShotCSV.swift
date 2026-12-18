@@ -14,7 +14,9 @@
 // so the espresso columns keep their positions from earlier exports. A brew
 // leaves the espresso-only cells (yield, pressures, pre-infusion, pull, paper
 // filter) empty, and its ratio is water / dose; a shot leaves the pour over
-// cells empty. Unrecorded optional values are empty too.
+// cells empty. Unrecorded optional values are empty too. Per-pour logging
+// appended Pour Weights, Pour Times and Strength after Total Brew Time, again
+// so earlier columns keep their positions.
 import Foundation
 import SwiftData
 
@@ -47,10 +49,14 @@ struct ShotCSVRow: Equatable {
     var bloomTime: Double? = nil
     var pourCount: Int? = nil
     var brewTime: Double? = nil
+    var pourWeights: [Double] = []
+    var pourTimes: [Double?] = []
+    var strength: BrewStrength? = nil
 }
 
 extension ShotCSVRow {
     init(shot: Shot) {
+        let pours = shot.pours
         self.init(
             date: shot.date,
             bean: shot.bean?.name ?? "",
@@ -77,7 +83,10 @@ extension ShotCSVRow {
             bloomWater: shot.bloomWater,
             bloomTime: shot.bloomTime,
             pourCount: shot.pourCount,
-            brewTime: shot.brewTime
+            brewTime: shot.brewTime,
+            pourWeights: pours.map(\.weight),
+            pourTimes: pours.map(\.endTime),
+            strength: shot.strength
         )
     }
 }
@@ -91,7 +100,7 @@ enum ShotCSV {
             "Pull Pressure (bar)", "Pull Time (s)",
             "Extraction", "Tasting Notes", "Rating", "Paper Filter", "Notes",
             "Method", "Brewer", "Water (g)", "Bloom Water (g)", "Bloom Time (s)",
-            "Pours", "Total Brew Time (s)"
+            "Pours", "Total Brew Time (s)", "Pour Weights (g)", "Pour Times (s)", "Strength"
         ]
     }
 
@@ -128,8 +137,18 @@ enum ShotCSV {
             po ? row.bloomWater.map { decimal($0, places: 0) } ?? "" : "",
             po ? row.bloomTime.map { decimal($0, places: 0) } ?? "" : "",
             po ? row.pourCount.map(String.init) ?? "" : "",
-            po ? row.brewTime.map { decimal($0, places: 0) } ?? "" : ""
+            po ? row.brewTime.map { decimal($0, places: 0) } ?? "" : "",
+            po ? row.pourWeights.map { decimal($0, places: 0) }.joined(separator: "; ") : "",
+            po ? pourTimes(row.pourTimes) : "",
+            po ? row.strength?.rawValue ?? "" : ""
         ]
+    }
+
+    /// "80.0; 115.0; 150.0", an empty entry for each unrecorded pour, and an
+    /// empty cell when no pour's time was recorded.
+    private static func pourTimes(_ times: [Double?]) -> String {
+        guard times.contains(where: { $0 != nil }) else { return "" }
+        return times.map { $0.map { decimal($0, places: 1) } ?? "" }.joined(separator: "; ")
     }
 
     /// The whole file as text: byte-order mark, header, then one line per

@@ -52,7 +52,7 @@ struct ShotCSVTests {
             "2026-10-30 07:45", "Black Gold", "3", "Onyx", "Flair 58", "J-Ultra", "22",
             "18.0", "36.0", "2.00", "93.5", "1.0", "8.0", "9.0", "27.5",
             "Perfect", "Chocolate; Caramel", "4", "Yes", "Sweet, round",
-            "Espresso", "", "", "", "", "", ""
+            "Espresso", "", "", "", "", "", "", "", "", ""
         ])
     }
 
@@ -75,7 +75,68 @@ struct ShotCSVTests {
         #expect(f[9] == "16.67")        // 250 / 15
         #expect(f[11].isEmpty && f[12].isEmpty && f[13].isEmpty && f[14].isEmpty)
         #expect(f[18].isEmpty)          // paper filter is espresso-only
-        #expect(Array(f[20...]) == ["Pour Over", "Stagg [XF] Dripper", "250", "30", "45", "", "200"])
+        #expect(Array(f[20...]) == ["Pour Over", "Stagg [XF] Dripper", "250", "30", "45", "", "200", "", "", ""])
+    }
+
+    /// Per-pour columns come after Total Brew Time, so every earlier column
+    /// keeps its position from older exports.
+    @Test func perPourColumnsAreAppended() {
+        let header = ShotCSV.header(unit: .celsius)
+        #expect(header.count == 30)
+        #expect(header[26] == "Total Brew Time (s)")
+        #expect(Array(header[27...]) == ["Pour Weights (g)", "Pour Times (s)", "Strength"])
+    }
+
+    @Test func formatsPourWeightsTimesAndStrength() throws {
+        var row = sample(on: try date(2026, 12, 17))
+        row.method = .pourOver
+        row.dose = 20
+        row.water = 300
+        row.pourCount = 3
+        row.pourWeights = [125, 210, 300]
+        row.pourTimes = [80, 115.04, 150]
+        row.strength = .right
+        var f = ShotCSV.fields(for: row, unit: .celsius)
+        #expect(Array(f[27...]) == ["125; 210; 300", "80.0; 115.0; 150.0", "Right"])
+
+        // An unrecorded pour leaves its entry empty; none recorded, the cell.
+        row.pourTimes = [80, nil, 150]
+        f = ShotCSV.fields(for: row, unit: .celsius)
+        #expect(f[28] == "80.0; ; 150.0")
+        row.pourTimes = [nil, nil, nil]
+        row.strength = nil
+        f = ShotCSV.fields(for: row, unit: .celsius)
+        #expect(f[28].isEmpty)
+        #expect(f[29].isEmpty)
+
+        // A brew from before per-pour logging leaves all three empty.
+        row.pourWeights = []
+        row.pourTimes = []
+        f = ShotCSV.fields(for: row, unit: .celsius)
+        #expect(Array(f[27...]) == ["", "", ""])
+    }
+
+    @Test func espressoLeavesPerPourColumnsEmpty() throws {
+        var row = sample(on: try date(2026, 12, 17))
+        row.pourWeights = [125]
+        row.pourTimes = [80]
+        row.strength = .heavy
+        let f = ShotCSV.fields(for: row, unit: .celsius)
+        #expect(Array(f[27...]) == ["", "", ""])
+    }
+
+    @Test func rowFromAShotCarriesItsPours() {
+        let shot = Shot(
+            method: .pourOver, dose: 20, yield: 0, strength: .thin,
+            pours: [PourStep(weight: 125, endTime: 80), PourStep(weight: 300)]
+        )
+        let row = ShotCSVRow(shot: shot)
+        #expect(row.pourWeights == [125, 300])
+        #expect(row.pourTimes == [80, nil])
+        #expect(row.strength == .thin)
+        #expect(row.water == 300)
+        #expect(row.pourCount == 2)
+        #expect(ShotCSVRow(shot: Shot()).pourWeights.isEmpty)
     }
 
     @Test func missingValuesExportAsEmptyCells() throws {
@@ -116,7 +177,7 @@ struct ShotCSVTests {
         #expect(lines.count == 4) // header, two shots, empty after the final CRLF
         #expect(lines[1].hasPrefix("2026-10-01 07:45,"))
         #expect(lines[2].hasPrefix("2026-10-02 07:45,"))
-        #expect(lines[1].hasSuffix(",\"Sweet, round\",Espresso,,,,,,"))
+        #expect(lines[1].hasSuffix(",\"Sweet, round\",Espresso,,,,,,,,,"))
         #expect(lines[3].isEmpty)
     }
 

@@ -1,4 +1,5 @@
 import Foundation
+import SwiftData
 import Testing
 @testable import Pull_State
 
@@ -127,6 +128,84 @@ struct FormatterTests {
         #expect(PSFmt.cardDate(date, locale: us24) == "Oct 27, 2026 · 08:05")
         #expect(PSFmt.detailDate(date, locale: us) == "Oct 27, 2026 · 8:05:09\u{202F}AM")
         #expect(PSFmt.detailDate(date, locale: uk) == "27 Oct 2026 · 08:05:09")
+    }
+}
+
+/// Per-pour data and strength on `Shot`: old rows without them read exactly
+/// as before; new brews keep the count and water in step with the pours.
+struct ShotPourDataTests {
+    @Test func aShotWithoutPourDataReadsAsBefore() {
+        let s = Shot(method: .pourOver, dose: 15, yield: 0, water: 250, bloomWater: 30, bloomTime: 40, pourCount: 3, brewTime: 200)
+        #expect(s.poursData == nil)
+        #expect(s.pours.isEmpty)
+        #expect(s.pouringEndTime == nil)
+        #expect(s.pourCount == 3)
+        #expect(s.water == 250)
+        #expect(s.strength == nil)
+        #expect(s.strengthRaw == nil)
+        #expect(Shot().pours.isEmpty)
+    }
+
+    @Test func oldRowsInAStoreReadAsBefore() throws {
+        let container = try ModelContainer(
+            for: Shot.self, Bean.self, Equipment.self, AppSettings.self,
+            configurations: ModelConfiguration(isStoredInMemoryOnly: true)
+        )
+        let context = container.mainContext
+        context.insert(Shot(method: .pourOver, dose: 15, yield: 0, water: 250, pourCount: 4, brewTime: 210))
+        context.insert(Shot(dose: 18, yield: 36))
+        try context.save()
+
+        let shots = try context.fetch(FetchDescriptor<Shot>())
+        #expect(shots.count == 2)
+        let brew = try #require(shots.first { $0.method == .pourOver })
+        #expect(brew.pours.isEmpty)
+        #expect(brew.pourCount == 4)
+        #expect(brew.water == 250)
+        #expect(brew.brewTime == 210)
+        #expect(brew.strength == nil)
+        let shot = try #require(shots.first { $0.method == .espresso })
+        #expect(shot.pours.isEmpty)
+        #expect(shot.water == 0)
+        #expect(shot.pourCount == nil)
+    }
+
+    @Test func poursSetTheCountAndWater() {
+        let pours = [PourStep(weight: 125, endTime: 80), PourStep(weight: 210, endTime: 115), PourStep(weight: 300, endTime: 150)]
+        // The pours win over a count and water that disagree.
+        let s = Shot(method: .pourOver, dose: 20, yield: 0, water: 999, pourCount: 9, pours: pours)
+        #expect(s.pours == pours)
+        #expect(s.pourCount == 3)
+        #expect(s.water == 300)
+        #expect(s.pouringEndTime == 150)
+
+        s.pours = [PourStep(weight: 150), PourStep(weight: 320)]
+        #expect(s.pourCount == 2)
+        #expect(s.water == 320)
+        #expect(s.pouringEndTime == nil)
+
+        // Clearing removes the per-pour data only.
+        s.pours = []
+        #expect(s.poursData == nil)
+        #expect(s.pourCount == 2)
+        #expect(s.water == 320)
+    }
+
+    @Test func strengthRoundTripsAndToleratesUnknownValues() {
+        let s = Shot(method: .pourOver, strength: .heavy)
+        #expect(s.strength == .heavy)
+        #expect(s.strengthRaw == "Heavy")
+        s.strength = nil
+        #expect(s.strengthRaw == nil)
+        s.strengthRaw = "Watery"
+        #expect(s.strength == nil)
+    }
+
+    @Test func pourStepDecodesWithoutEndTime() throws {
+        let steps = try JSONDecoder().decode([PourStep].self, from: Data(#"[{"weight":125},{"weight":210,"endTime":115.5}]"#.utf8))
+        #expect(steps == [PourStep(weight: 125), PourStep(weight: 210, endTime: 115.5)])
+        let back = try JSONDecoder().decode([PourStep].self, from: JSONEncoder().encode(steps))
+        #expect(back == steps)
     }
 }
 

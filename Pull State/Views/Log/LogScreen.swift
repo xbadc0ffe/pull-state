@@ -1054,29 +1054,6 @@ enum TimerState { case idle, running, done }
 /// Active sub-track within the running timer.
 enum TimerPhase { case pre, pull }
 
-/// Post-save prompt payload: which kind of prompt to show, the bean to update,
-/// and the recipe values pulled from the just-saved shot or brew.
-struct RecipePrompt {
-    let kind: RecipePromptKind
-    let bean: Bean
-    let values: RecipePromptPayload
-
-    var method: BrewMethod { values.method }
-}
-
-/// The saved entry's values for whichever recipe the prompt updates.
-enum RecipePromptPayload {
-    case espresso(RecipePromptValues)
-    case pourOver(PourOverPromptValues)
-
-    var method: BrewMethod {
-        switch self {
-        case .espresso: return .espresso
-        case .pourOver: return .pourOver
-        }
-    }
-}
-
 @MainActor
 private func dismissKeyboard() {
     UIApplication.shared.sendAction(

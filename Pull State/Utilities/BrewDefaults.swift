@@ -110,6 +110,8 @@ nonisolated enum BrewDefaults {
         static let pullTime: Double = 28
         static let pullPressure: Double = 9
         static let preInfPressure: Double = 2
+        /// Shown in an empty grind field as a hint; never stored.
+        static let grindPlaceholder = "22"
 
         static let doseRange: ClosedRange<Double> = 0...30
         static let doseSliderRange: ClosedRange<Double> = 7...25
@@ -127,7 +129,7 @@ nonisolated enum BrewDefaults {
 
         /// The guided stopwatch's green windows, ± seconds: around the
         /// pre-infusion time, and around the pull time counted from the first
-        /// drip (the Log timer's windows, DESIGN.md §6).
+        /// drip (DESIGN.md §6).
         static let preInfTargetWindow: Double = 1
         static let pullTargetWindow: Double = 3
     }

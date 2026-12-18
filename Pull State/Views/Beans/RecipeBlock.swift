@@ -31,7 +31,7 @@ struct EspressoRecipeRows: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            RecipeStringRow(label: "Grind", placeholder: "e.g. 22", value: $recipe.grind, editing: editing)
+            RecipeStringRow(label: "Grind", placeholder: GrindSettingField.placeholder(for: .espresso), value: $recipe.grind, editing: editing)
             RecipeNumberRow(label: "Dose", unit: "g", value: $recipe.dose, editing: editing)
             RecipeNumberRow(label: "Yield", unit: "g", value: $recipe.yield, editing: editing)
             RecipeTempRow(label: "Water Temp", value: $recipe.temp, editing: editing)
@@ -88,7 +88,7 @@ struct PourOverRecipeRows: View {
     @ViewBuilder
     private var readRows: some View {
         let pours = targets
-        RecipeStringRow(label: "Grind", placeholder: "e.g. 6.5", value: $recipe.grind, editing: false)
+        RecipeStringRow(label: "Grind", placeholder: GrindSettingField.placeholder(for: .pourOver), value: $recipe.grind, editing: false)
         RecipeNumberRow(label: "Dose", unit: "g", value: $recipe.dose, editing: false)
         if pours.isEmpty {
             RecipeNumberRow(label: "Water", unit: "g", value: $recipe.water, editing: false, approximate: true)
@@ -110,7 +110,7 @@ struct PourOverRecipeRows: View {
     @ViewBuilder
     private var editRows: some View {
         let hasTargets = !targets.isEmpty
-        RecipeStringRow(label: "Grind", placeholder: "e.g. 6.5", value: $recipe.grind, editing: true)
+        RecipeStringRow(label: "Grind", placeholder: GrindSettingField.placeholder(for: .pourOver), value: $recipe.grind, editing: true)
         RecipeNumberRow(label: "Dose", unit: "g", value: $recipe.dose, editing: true)
         if !hasTargets {
             RecipeNumberRow(label: "Water", unit: "g", value: $recipe.water, editing: true)

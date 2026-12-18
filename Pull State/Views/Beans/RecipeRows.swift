@@ -2,8 +2,8 @@ import SwiftUI
 
 /// The row types that make up every recipe card in the app.
 /// `EspressoRecipeRows` / `PourOverRecipeRows` (in `RecipeBlock.swift`) compose
-/// them for the Bean detail, Add Bean and `RecipeSheet` (Log screen),
-/// so the two surfaces can never drift apart — in particular the temperature
+/// them for the Bean detail, Add Bean and `RecipeSheet` (View Recipe while
+/// logging), so they can never drift apart — in particular the temperature
 /// row always converts through `\.psTempUnit`, so a Fahrenheit user types °F
 /// everywhere while `Recipe.temp` stays Celsius on disk.
 ///

@@ -11,8 +11,13 @@ import SwiftUI
 /// `GuidedBrewModel.cue(at:)` a few times a second. Under it, a small arrow
 /// does the same as tapping the stopwatch (off until the clock runs; the
 /// idle stopwatch says to tap it) and "Undo tap" takes back a mis-tap.
-/// Everything fits a 375 × 667 pt phone without scrolling: sizes come from
-/// the space the page gets.
+///
+/// Layout: the arrow and Undo row sits at the foot of the page, where the
+/// other pages have their next arrow; the part above the stopwatch and the
+/// stopwatch sit together as one group, centred in the space above that
+/// row. Sizes come from the space the page gets: everything fits a
+/// 375 × 667 pt phone without scrolling, and on a taller phone the
+/// stopwatch and the tile grow towards their caps instead of leaving gaps.
 struct GuidedTimedStep: View {
     @Bindable var model: GuidedBrewModel
     /// The direction the top part slides when the phase changes.
@@ -23,30 +28,49 @@ struct GuidedTimedStep: View {
     @Environment(\.psPalette) private var palette
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    /// Height of the arrow and Undo row.
+    /// Height of the arrow and Undo row, and the space under it.
     private static let controlsHeight: CGFloat = 52
-    private static let tileMax: CGFloat = 190
+    private static let controlsBottom: CGFloat = 12
+    /// The pour over tile: at most this, half the width and `tileShare` of
+    /// the page height, at least `tileMin`.
+    private static let tileMin: CGFloat = 120
+    private static let tileMax: CGFloat = 220
+    private static let tileShare: CGFloat = 0.31
     /// The espresso pull's top part: just the strip of targets.
     private static let stripHeight: CGFloat = 72
+    /// The stopwatch may take this share of the page height, between
+    /// `PSStopwatch.baseDiameter` and `PSStopwatch.maxDiameter`.
+    private static let dialShare: CGFloat = 0.44
+    private static let dialMin: CGFloat = 160
+    /// Room the stopwatch always leaves for the gaps around it.
+    private static let dialMargin: CGFloat = 40
+    /// The gap between the top part and the stopwatch.
+    private static let gapRange: ClosedRange<CGFloat> = 10...28
 
     var body: some View {
         GeometryReader { geo in
+            let height = geo.size.height
             let width = min(geo.size.width - 32, 560)
             // Pour over keeps one top height on every timed page, so the
             // stopwatch doesn't move between bloom, pours and drawdown.
             let top = model.method == .pourOver
-                ? max(120, min(Self.tileMax, width * 0.5, geo.size.height * 0.31))
+                ? max(Self.tileMin, min(Self.tileMax, width * 0.5, height * Self.tileShare))
                 : Self.stripHeight
-            let dial = max(160, min(PSStopwatch.maxDiameter, width, geo.size.height - top - Self.controlsHeight - 40))
-            let gap = min(28, max(10, (geo.size.height - top - dial - Self.controlsHeight) / 4))
-            VStack(spacing: gap) {
+            let dialCap = min(PSStopwatch.maxDiameter, max(PSStopwatch.baseDiameter, height * Self.dialShare))
+            let dial = max(Self.dialMin, min(dialCap, width, height - top - Self.controlsHeight - Self.dialMargin))
+            let gap = min(Self.gapRange.upperBound, max(Self.gapRange.lowerBound, (height - top - dial - Self.controlsHeight) / 4))
+            VStack(spacing: 0) {
+                Spacer(minLength: 0)
                 self.top(tile: top, width: width)
                 stopwatch
                     .frame(width: dial, height: dial)
+                    .padding(.top, gap)
+                Spacer(minLength: gap)
                 controls
                     .frame(width: width, height: Self.controlsHeight)
+                    .padding(.bottom, Self.controlsBottom)
             }
-            .frame(width: geo.size.width, height: geo.size.height)
+            .frame(width: geo.size.width, height: height)
         }
     }
 

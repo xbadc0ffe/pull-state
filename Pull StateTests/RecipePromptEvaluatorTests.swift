@@ -1,7 +1,7 @@
 import Testing
 @testable import Pull_State
 
-/// Covers the post-save prompt rules from DESIGN.md §3.1.
+/// Covers the recipe prompt rules from DESIGN.md §3.1.5.
 struct RecipePromptEvaluatorTests {
     private func values(
         dose: Double = 18, yield: Double = 36, temp: Double = 93, pressure: Double = 9,
@@ -75,7 +75,7 @@ struct RecipePromptEvaluatorTests {
         #expect(filled.yield == 36)
         #expect(filled.temp == 93)
         #expect(filled.pullPressure == 9)
-        #expect(filled.preInfTime == nil)   // timer track unused → stays nil
+        #expect(filled.preInfTime == nil)   // not recorded → stays nil
         #expect(filled.pullTime == 28)
     }
 
@@ -83,7 +83,7 @@ struct RecipePromptEvaluatorTests {
         let updated = RecipePromptEvaluator.overwriting(complete, with: values(dose: 19, grind: "", pre: 0, preUsed: false, pull: 0, pullUsed: false))
         #expect(updated.dose == 19)
         #expect(updated.grind == "22")      // empty grind → keep
-        #expect(updated.preInfTime == 8)    // unused track → keep
+        #expect(updated.preInfTime == 8)    // not recorded → keep
         #expect(updated.pullTime == 28)
     }
 }

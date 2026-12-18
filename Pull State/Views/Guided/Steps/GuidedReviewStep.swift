@@ -82,7 +82,7 @@ struct GuidedReviewStep: View {
             PSSection("Brew") {
                 PSCard {
                     VStack(spacing: 0) {
-                        GrindSettingField(text: $model.draft.grind, placeholder: "e.g. \(BrewDefaults.PourOver.grindPlaceholder)")
+                        GrindSettingField(text: $model.draft.grind, method: .pourOver)
                         doseRow(step: BrewDefaults.PourOver.doseStep, range: BrewDefaults.PourOver.doseRange)
                         temperatureRow
                     }
@@ -125,7 +125,7 @@ struct GuidedReviewStep: View {
             PSSection("Shot") {
                 PSCard {
                     VStack(spacing: 0) {
-                        GrindSettingField(text: $model.draft.grind)
+                        GrindSettingField(text: $model.draft.grind, method: .espresso)
                         doseRow(step: BrewDefaults.Espresso.doseStep, range: BrewDefaults.Espresso.doseRange)
                         StepperValueRow(
                             label: "Yield",

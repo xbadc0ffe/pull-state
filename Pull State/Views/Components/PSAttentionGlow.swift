@@ -1,7 +1,8 @@
 import SwiftUI
 
 /// Soft, repeating accent glow drawn behind something the user still needs to
-/// set up — the Log screen's Machine / Grinder / Beans rows while none exist.
+/// set up — the Source card's Machine / Brewer / Grinder / Beans rows while
+/// none is picked (`SourcePickerCard`, through `PickerRow`'s `pulse`).
 /// Cycles continuously via `PhaseAnimator`; with Reduce Motion on it holds a
 /// steady highlight instead of pulsing.
 struct PSAttentionGlow: View {

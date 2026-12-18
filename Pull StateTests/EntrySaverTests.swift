@@ -5,7 +5,7 @@ import Testing
 
 /// Saving an entry: the `Shot` a draft becomes, the bean-name path when no
 /// bean exists, the two-stage save, and the recipe prompt reached at the end
-/// (DESIGN.md §3.1, §3.8). The alerts themselves are UI; these drive
+/// (DESIGN.md §3.1.5, §3.8). The alerts themselves are UI; these drive
 /// `EntrySaving` and `EntrySaver` directly.
 @MainActor
 struct EntrySaverTests {

@@ -1,17 +1,17 @@
 // RecipePromptEvaluator.swift
 //
-// The post-save "Save recipe?" / "Adjust recipe?" decision, extracted from
-// the Log screen as pure functions so the rules in DESIGN.md §3.1 can be unit
-// tested without SwiftUI or SwiftData. The logging screen gathers the inputs
+// The "Save recipe?" / "Adjust recipe?" decision asked when logging ends, as
+// pure functions so the rules in DESIGN.md §3.1.5 can be unit tested without
+// SwiftUI or SwiftData. `EntrySaver` gathers the inputs
 // (`EntryDraft.promptPayload`), calls `evaluate`, and applies the result with
 // `fillingNil` / `overwriting`. `RecipePrompt` / `RecipePromptPayload` carry
 // a pending prompt from the save to the alert.
 import Foundation
 
 /// Snapshot of every value the recipe-prompt logic compares against the bean's
-/// saved recipe. `*Used` flags distinguish "user actually used the timer for
-/// this track" from "value defaults to 0", so the apply step never overwrites
-/// an existing recipe time with a zero from an unused track.
+/// saved recipe. `*Used` flags tell a recorded time (by the guided timer or
+/// typed in Manual Log) from a 0 that means "not recorded", so the apply step
+/// never overwrites an existing recipe time with that zero.
 nonisolated struct RecipePromptValues: Equatable, Sendable {
     let dose: Double
     let yield: Double
@@ -28,7 +28,7 @@ nonisolated struct RecipePromptValues: Equatable, Sendable {
 }
 
 /// Which post-save alert to show. Mutually exclusive with each other and with
-/// "no prompt at all" — see DESIGN.md §3.1 for the rules.
+/// "no prompt at all" — see DESIGN.md §3.1.5 for the rules.
 nonisolated enum RecipePromptKind: Sendable {
     case save
     case adjust
@@ -65,7 +65,7 @@ nonisolated enum RecipePromptEvaluator {
     static let tempTolerance = 0.6
     /// Pressure differs beyond 0.01 bar (slider step is 0.1).
     static let pressureTolerance = 0.01
-    /// Timer green windows: ±1 s pre-infusion, ±3 s pull.
+    /// The guided stopwatch's windows: ±1 s pre-infusion, ±3 s pull.
     static let preInfusionTolerance = 1.0
     static let pullTolerance = 3.0
 
@@ -178,14 +178,14 @@ nonisolated struct PourOverPromptValues: Equatable, Sendable {
 }
 
 /// The pour over version of `RecipePromptEvaluator`: same two prompts and the
-/// same shape of rules (DESIGN.md §3.1), with pour over fields. Required
+/// same shape of rules (DESIGN.md §3.1.5), with pour over fields. Required
 /// fields are dose, water and temp; the rest only matter once set.
 nonisolated enum PourOverPromptEvaluator {
     /// Dose, water, bloom water and each pour weight differ outside ±10 %;
     /// the user is often a gram or two off and must not be nagged for that.
     static let percentTolerance = RecipePromptEvaluator.percentTolerance
     static let tempTolerance = RecipePromptEvaluator.tempTolerance
-    /// Timer green windows: ±5 s bloom, ±15 s total brew.
+    /// The guided stopwatch's windows: ±5 s bloom, ±15 s total brew.
     static let bloomTolerance = 5.0
     static let brewTolerance = 15.0
 

@@ -98,6 +98,16 @@ struct FormatterTests {
         #expect(PSFmt.seconds(.nan) == "0.0s")
     }
 
+    /// The Bean page, History and About count entries this way: a method
+    /// with none is left out.
+    @Test func entryCountsLeaveOutAMethodWithNone() {
+        #expect(BrewMethod.entryCounts(shots: 7, brews: 0) == "7 shots")
+        #expect(BrewMethod.entryCounts(shots: 0, brews: 6) == "6 brews")
+        #expect(BrewMethod.entryCounts(shots: 1, brews: 1) == "1 shot and 1 brew")
+        #expect(BrewMethod.entryCounts(shots: 12, brews: 3, joiner: " · ").uppercased() == "12 SHOTS · 3 BREWS")
+        #expect(BrewMethod.entryCounts(shots: 0, brews: 0) == "0 shots")
+    }
+
     @Test func numberFormatting() {
         #expect(PSFmt.number(18) == "18")
         #expect(PSFmt.number(18.5) == "18.5")

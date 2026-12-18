@@ -69,7 +69,8 @@ final class AppSettings {
     var hasTipped: Bool
     var nextBagNumber: Int
     var autoRecipePromptEnabled: Bool = true
-    /// The Log tab's Espresso | Pour Over switch; Log reopens on the last one.
+    /// What the Log tab logs, picked from the LOG tab's menu (`LogMethodMenu`);
+    /// the app reopens on the last one.
     var logMethodRaw: String = "espresso"
 
     init(

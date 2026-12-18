@@ -10,7 +10,8 @@ import SwiftData
 /// recipe cards are offered, the method Log is on first.
 ///
 /// `onSaved` receives the new bean (already saved, so its id is permanent),
-/// letting the Log screen and the shot editors select it straight away.
+/// letting the Source card (Manual Log, guided logging) and the shot editors
+/// select it straight away.
 struct BeanAddForm: View {
     @Bindable var settings: AppSettings
     let onCancel: () -> Void

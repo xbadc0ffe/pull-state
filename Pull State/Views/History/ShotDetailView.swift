@@ -398,7 +398,7 @@ struct ShotDetailView: View {
         PSSection("Settings") {
             PSCard {
                 VStack(spacing: 0) {
-                    GrindSettingField(text: $dGrind)
+                    GrindSettingField(text: $dGrind, method: .espresso)
                     SliderField(label: "Dose", value: $dDose, range: BrewDefaults.Espresso.doseSliderRange,
                                 step: BrewDefaults.Espresso.doseStep, unit: "g", decimals: 1, entryRange: BrewDefaults.Espresso.doseRange)
                     SliderField(label: "Yield", value: $dYield, range: BrewDefaults.Espresso.yieldSliderRange,
@@ -478,7 +478,7 @@ struct ShotDetailView: View {
         PSSection("Settings") {
             PSCard {
                 VStack(spacing: 0) {
-                    GrindSettingField(text: $dGrind)
+                    GrindSettingField(text: $dGrind, method: .pourOver)
                     SliderField(label: "Dose / Coffee", value: $dDose, range: BrewDefaults.PourOver.doseSliderRange,
                                 step: BrewDefaults.PourOver.doseStep, unit: "g", decimals: 1, entryRange: BrewDefaults.PourOver.doseRange)
                     SliderField(
@@ -499,13 +499,13 @@ struct ShotDetailView: View {
         PSSection("Bloom and pours") {
             PSCard {
                 VStack(spacing: 0) {
-                    PSOptionalStepperRow(label: "Bloom Water", value: $dBloomWater, step: BrewDefaults.PourOver.weightStepperStep,
+                    PSOptionalStepperRow(label: "Bloom Water", value: bloomWaterBinding, step: BrewDefaults.PourOver.weightStepperStep,
                                          range: BrewDefaults.PourOver.bloomWaterRange, unit: "g", approximate: true,
                                          seed: { PourEditing.seedBloomWater(dose: dDose) })
                     PSOptionalStepperRow(label: "Bloom Time", value: $dBloomTime, step: BrewDefaults.PourOver.timeStepperStep,
                                          range: BrewDefaults.PourOver.bloomTimeRange, clock: true,
                                          seed: { BrewDefaults.PourOver.bloomTime })
-                    PourEditor(pours: $dPours, times: .recorded, dose: dDose)
+                    PourEditor(pours: $dPours, times: .recorded, dose: dDose, bloomWater: $dBloomWater)
                     PSOptionalStepperRow(label: "Total Brew Time", value: $dBrewTime, step: BrewDefaults.PourOver.timeStepperStep,
                                          range: BrewDefaults.PourOver.brewTimeRange, clock: true,
                                          last: true,
@@ -572,6 +572,18 @@ struct ShotDetailView: View {
         let v = tempUnit.display(celsius: celsius)
         let s = tempUnit == .celsius ? PSFmt.number(v) : "\(Int(v.rounded()))"
         return "\(s)\(tempUnit.label)"
+    }
+
+    /// Brew edit's bloom water: raising it lifts the pours below it, as in
+    /// the guided flow and Manual Log (`PourEditing.settingBloomWater`).
+    private var bloomWaterBinding: Binding<Double?> {
+        Binding(
+            get: { dBloomWater },
+            set: { new in
+                dBloomWater = new
+                dPours = PourEditing.settingBloomWater(new, in: dPours)
+            }
+        )
     }
 
     private func tempBinding(celsius: Binding<Double>) -> Binding<Double> {
@@ -654,7 +666,7 @@ struct ShotDetailView: View {
         shot.rating = dRating
         shot.notes = dNotes
         shot.extraction = dExtraction
-        // Stable order, as the Log screen saves them.
+        // Stable order, as a new entry saves them (`EntryDraft`).
         shot.tags = TastingTag.allCases.filter(dTags.contains)
         // A shot always keeps a bean; only an explicit pick replaces it.
         if let bean = draftBean { shot.bean = bean }

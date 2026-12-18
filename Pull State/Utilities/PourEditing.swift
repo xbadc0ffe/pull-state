@@ -12,7 +12,8 @@ import Foundation
 
 /// How the pour editor changes a list of pours. Weights are cumulative
 /// (bloom included) and stay non-decreasing by the same rule as the guided
-/// flow and Manual Log (`PourWeights`); recorded end times stay
+/// flow and Manual Log (`PourWeights`), and a brew's bloom water stays at or
+/// below pour 1 (the `bloomWater:` variants); recorded end times stay
 /// non-decreasing too, clamped between their recorded neighbours. Every
 /// function returns a new list and leaves the input alone; an index outside
 /// the list changes nothing.
@@ -38,8 +39,22 @@ enum PourEditing {
     /// (`PourWeights`): later pours below it rise to it, earlier ones above
     /// it come down to it.
     static func settingWeight(_ weight: Double, at index: Int, in pours: [PourStep]) -> [PourStep] {
-        guard pours.indices.contains(index) else { return pours }
-        return PourWeights.setting(pour: index, to: clamp(weight, weightRange), bloomWater: nil, pours: pours).pours
+        settingWeight(weight, at: index, in: pours, bloomWater: nil).pours
+    }
+
+    /// As `settingWeight(_:at:in:)` for a brew with a bloom water: a reading
+    /// set below the bloom water brings it down too, so it stays at or below
+    /// pour 1 as in the guided flow and Manual Log (`PourWeights`).
+    static func settingWeight(_ weight: Double, at index: Int, in pours: [PourStep], bloomWater: Double?) -> (bloomWater: Double?, pours: [PourStep]) {
+        guard pours.indices.contains(index) else { return (bloomWater, pours) }
+        return PourWeights.setting(pour: index, to: clamp(weight, weightRange), bloomWater: bloomWater, pours: pours)
+    }
+
+    /// A brew's bloom water set by hand (brew edit): the readings below it
+    /// rise to it (`PourWeights`); clearing it (nil) leaves the pours alone.
+    static func settingBloomWater(_ grams: Double?, in pours: [PourStep]) -> [PourStep] {
+        guard let grams else { return pours }
+        return PourWeights.setting(bloomWater: grams, pours: pours)
     }
 
     /// The first value + gives an unrecorded bloom water (Manual Log, brew
@@ -52,8 +67,14 @@ enum PourEditing {
     /// − / + on pour `index`: to the next 5 g mark below or above, the
     /// others following as in `settingWeight`.
     static func steppingWeight(at index: Int, up: Bool, in pours: [PourStep]) -> [PourStep] {
-        guard pours.indices.contains(index) else { return pours }
-        return settingWeight(stepped(pours[index].weight, by: weightStep, up: up), at: index, in: pours)
+        steppingWeight(at: index, up: up, in: pours, bloomWater: nil).pours
+    }
+
+    /// − / + on pour `index` of a brew with a bloom water, which comes down
+    /// with the reading as in `settingWeight(_:at:in:bloomWater:)`.
+    static func steppingWeight(at index: Int, up: Bool, in pours: [PourStep], bloomWater: Double?) -> (bloomWater: Double?, pours: [PourStep]) {
+        guard pours.indices.contains(index) else { return (bloomWater, pours) }
+        return settingWeight(stepped(pours[index].weight, by: weightStep, up: up), at: index, in: pours, bloomWater: bloomWater)
     }
 
     // MARK: Times

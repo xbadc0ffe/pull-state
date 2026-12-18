@@ -258,7 +258,7 @@ struct EntryDraft: Equatable {
         grind.trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
-    /// Times are stored to 0.1 s, like the old Log timer.
+    /// Times are stored to 0.1 s, the precision the guided timer shows.
     private static func tenth(_ seconds: Double) -> Double {
         (seconds * 10).rounded() / 10
     }

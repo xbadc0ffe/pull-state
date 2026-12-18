@@ -465,11 +465,10 @@ struct AboutSheet: View {
         }
     }
 
-    /// "12 shots", or "12 shots and 3 brews" once pour overs are logged.
+    /// "12 shots", "6 brews" or "12 shots and 3 brews".
     private var entriesLabel: String {
         let brews = shots.filter { $0.method == .pourOver }.count
-        guard brews > 0 else { return countLabel(shots.count, "shot") }
-        return "\(countLabel(shots.count - brews, "shot")) and \(countLabel(brews, "brew"))"
+        return BrewMethod.entryCounts(shots: shots.count - brews, brews: brews)
     }
 
     private func countLabel(_ n: Int, _ noun: String) -> String {

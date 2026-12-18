@@ -278,12 +278,11 @@ struct BeanDetailView: View {
         }
     }
 
-    /// "12 SHOTS", or "12 SHOTS · 3 BREWS" once the bag has brews.
+    /// "12 SHOTS", "6 BREWS" or "12 SHOTS · 3 BREWS" (a method with none is
+    /// left out).
     private func entryCounts(for bean: Bean) -> String {
         let brews = bean.shots.filter { $0.method == .pourOver }.count
-        let shots = bean.shots.count - brews
-        let shotText = "\(shots) SHOT\(shots == 1 ? "" : "S")"
-        return brews == 0 ? shotText : "\(shotText) · \(brews) BREW\(brews == 1 ? "" : "S")"
+        return BrewMethod.entryCounts(shots: bean.shots.count - brews, brews: brews, joiner: " · ").uppercased()
     }
 
     private func startRecipeEdit(_ method: BrewMethod, bean: Bean) {

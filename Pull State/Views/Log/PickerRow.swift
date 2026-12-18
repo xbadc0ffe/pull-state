@@ -21,16 +21,16 @@ struct PickerExtraChoice: Identifiable {
     var id: String { label }
 }
 
-/// Inline-expanding picker row used by the Log screen, Shot edit's Source
-/// card and History's bulk edit. The row collapses by default and reveals its
+/// Inline-expanding picker row used by the Source card while logging, Shot
+/// edit's Source card and History's bulk edit. The row collapses by default and reveals its
 /// options below when tapped — keeps the entire shot setup on one scroll
 /// without modal hops.
 ///
 /// With `onAdd`, the list ends in a "+ New …" row; and when there is nothing
 /// to choose from, tapping the row itself calls `onAdd` (opens the add form).
 /// `unset` styles the value as missing (accent text, "+" badge instead of a
-/// photo); `pulse` adds the repeating glow the Log screen uses for gear that
-/// hasn't been set up yet.
+/// photo); `pulse` adds the repeating glow the Source card uses for gear and
+/// beans that haven't been set up yet.
 struct PickerRow: View {
     let label: String
     let value: String

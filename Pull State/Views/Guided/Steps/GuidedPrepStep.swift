@@ -11,7 +11,7 @@ struct GuidedPrepStep: View {
     @Environment(\.psPalette) private var palette
 
     var body: some View {
-        GuidedScrollPage(isAdjusting: model.isAdjusting) {
+        GuidedScrollPage(isAdjusting: model.isAdjusting, centred: true) {
             GuidedPageSized { h in
                 GuidedIllustration(kind: .puck)
                     .frame(height: GuidedIllustration.height(forPage: h, rest: 390))

@@ -1,0 +1,167 @@
+import Foundation
+import Testing
+@testable import Pull_State
+
+/// What the guided flow suggests: the recipe wins, `BrewDefaults` fills gaps.
+struct PourOverPlanTests {
+    private func weights(_ plan: PourOverPlan) -> [Double] { plan.pours.map(\.weight) }
+    private func times(_ plan: PourOverPlan) -> [Double?] { plan.pours.map(\.endTime) }
+
+    @Test func emptyRecipeGivesTheDefaultRecipe() {
+        let plan = PourOverPlan.suggested(recipe: PourOverRecipe())
+        #expect(plan == PourOverPlan(
+            dose: 20, temp: 96, grind: nil, bloomWater: 40, bloomTime: 45,
+            pours: [
+                PourStep(weight: 125, endTime: 80),
+                PourStep(weight: 210, endTime: 115),
+                PourStep(weight: 300, endTime: 150),
+            ],
+            brewTime: 195
+        ))
+        #expect(plan.totalWater == 300)
+        #expect(BrewDefaults.PourOver.brewTimeWindow.contains(plan.brewTime))
+    }
+
+    @Test func everySetRecipeFieldWins() {
+        let recipe = PourOverRecipe(
+            grind: "6.5", dose: 15, water: 250, temp: 94,
+            bloomWater: 45, bloomTime: 40, pours: 3, brewTime: 180
+        )
+        let plan = PourOverPlan.suggested(recipe: recipe)
+        #expect(plan.dose == 15)
+        #expect(plan.temp == 94)
+        #expect(plan.grind == "6.5")
+        #expect(plan.bloomWater == 45)
+        #expect(plan.bloomTime == 40)
+        #expect(plan.brewTime == 180)
+        // Recipe water: spread evenly from the bloom, 5 g steps, last exact.
+        #expect(weights(plan) == [115, 180, 250])
+        // Times spread from the 40 s bloom to 2:30, whole seconds.
+        #expect(times(plan) == [77, 113, 150])
+    }
+
+    @Test func recipePourWeightsAndTimesAreUsedExactly() {
+        var recipe = PourOverRecipe(dose: 21)
+        recipe.setPours(weights: [52, 131, 242, 333], times: [70, 101, 133, 164])
+        let plan = PourOverPlan.suggested(recipe: recipe)
+        #expect(weights(plan) == [52, 131, 242, 333])
+        #expect(times(plan) == [70, 101, 133, 164])
+        #expect(plan.totalWater == 333)
+        #expect(plan.bloomWater == 42) // 21 g × 2
+    }
+
+    @Test func aBlankRecipeGrindCountsAsUnset() {
+        #expect(PourOverPlan.suggested(recipe: PourOverRecipe(grind: "  ")).grind == nil)
+    }
+
+    @Test func aNewDoseScalesTheRecipesWeights() {
+        var recipe = PourOverRecipe(dose: 20, bloomWater: 40)
+        recipe.setPours(weights: [125, 210, 300], times: [80, 115, 150])
+        let plan = PourOverPlan.suggested(recipe: recipe, dose: 15)
+        #expect(plan.dose == 15)
+        #expect(plan.bloomWater == 30)
+        #expect(weights(plan) == [95, 160, 225]) // 93.75, 157.5, 225 → 5 g
+        #expect(times(plan) == [80, 115, 150])   // times don't scale
+
+        // The same dose as the recipe changes nothing.
+        let same = PourOverPlan.suggested(recipe: recipe, dose: 20)
+        #expect(weights(same) == [125, 210, 300])
+        #expect(same.bloomWater == 40)
+    }
+
+    @Test func aNewDoseScalesRecipeWater() {
+        let recipe = PourOverRecipe(dose: 15, water: 250)
+        let plan = PourOverPlan.suggested(recipe: recipe, dose: 18)
+        #expect(plan.bloomWater == 36)
+        #expect(weights(plan) == [125, 210, 300]) // 124, 212, 300 → 5 g
+    }
+
+    @Test func defaultWeightsFollowTheDose() {
+        let plan = PourOverPlan.suggested(recipe: PourOverRecipe(), dose: 18)
+        #expect(plan.bloomWater == 36)
+        #expect(weights(plan) == [115, 190, 270]) // 112.5, 189, 270 → 5 g
+        #expect(times(plan) == [80, 115, 150])
+
+        // A recipe dose without water uses the reference weights too.
+        let fromRecipe = PourOverPlan.suggested(recipe: PourOverRecipe(dose: 18))
+        #expect(weights(fromRecipe) == [115, 190, 270])
+    }
+
+    @Test func otherPourCountsSpreadEvenly() {
+        let four = PourOverPlan.suggested(recipe: PourOverRecipe(), pourCount: 4)
+        #expect(weights(four) == [105, 170, 235, 300])
+        #expect(times(four) == [71, 98, 124, 150])
+
+        let one = PourOverPlan.suggested(recipe: PourOverRecipe(), pourCount: 1)
+        #expect(one.pours == [PourStep(weight: 300, endTime: 150)])
+
+        let six = PourOverPlan.suggested(recipe: PourOverRecipe(), pourCount: 6)
+        #expect(weights(six) == [85, 125, 170, 215, 255, 300])
+        #expect(times(six) == [63, 80, 98, 115, 133, 150])
+    }
+
+    @Test func pourCountIsClamped() {
+        #expect(PourOverPlan.suggested(recipe: PourOverRecipe(), pourCount: 9).pours.count == 6)
+        #expect(PourOverPlan.suggested(recipe: PourOverRecipe(), pourCount: 0).pours.count == 1)
+        // An old recipe may say 8 pours (the old form allowed up to 12).
+        #expect(PourOverPlan.suggested(recipe: PourOverRecipe(pours: 8)).pours.count == 6)
+    }
+
+    @Test func pourCountComesFromTheRecipe() {
+        let plan = PourOverPlan.suggested(recipe: PourOverRecipe(pours: 4))
+        #expect(plan.pours.count == 4)
+        #expect(plan.totalWater == 300)
+
+        var recipe = PourOverRecipe(dose: 20)
+        recipe.setPours(weights: [150, 300], times: nil)
+        #expect(PourOverPlan.suggested(recipe: recipe).pours.count == 2)
+    }
+
+    /// Picking another pour count than the recipe's spreads the recipe's
+    /// total instead of using its per-pour weights.
+    @Test func aDifferentCountThanTheRecipeSpreadsItsTotal() {
+        var recipe = PourOverRecipe(dose: 20, bloomWater: 40)
+        recipe.setPours(weights: [125, 210, 300], times: [80, 115, 150])
+        let plan = PourOverPlan.suggested(recipe: recipe, pourCount: 4)
+        #expect(weights(plan) == [105, 170, 235, 300])
+        #expect(times(plan) == [71, 98, 124, 150])
+    }
+
+    @Test func threePoursWithRecipeWaterSpreadInsteadOfReference() {
+        let plan = PourOverPlan.suggested(recipe: PourOverRecipe(water: 300))
+        #expect(weights(plan) == [125, 215, 300])
+    }
+
+    @Test func aLongBloomStillLeavesTimeForEachPour() {
+        let plan = PourOverPlan.suggested(recipe: PourOverRecipe(bloomTime: 140), pourCount: 2)
+        // 2:30 would leave 5 s per pour; each gets the 15 s wait instead.
+        #expect(times(plan) == [155, 170])
+        #expect(plan.brewTime == 195)
+
+        let late = PourOverPlan.suggested(recipe: PourOverRecipe(bloomTime: 170), pourCount: 2)
+        #expect(times(late) == [185, 200])
+        #expect(late.brewTime == 215)
+    }
+}
+
+struct EspressoPlanTests {
+    @Test func emptyRecipeGivesTheDefaultRecipe() {
+        #expect(EspressoPlan.suggested(recipe: Recipe()) == EspressoPlan(
+            dose: 18, yield: 36, temp: 93, grind: nil,
+            preInfTime: 8, pullTime: 28, preInfPressure: 2, pullPressure: 9
+        ))
+    }
+
+    @Test func everySetRecipeFieldWins() {
+        let recipe = Recipe(grind: "22", dose: 19, yield: 42, temp: 91.5, preInfTime: 6, preInfPressure: 1.5, pullTime: 30, pullPressure: 8.5)
+        #expect(EspressoPlan.suggested(recipe: recipe) == EspressoPlan(
+            dose: 19, yield: 42, temp: 91.5, grind: "22",
+            preInfTime: 6, pullTime: 30, preInfPressure: 1.5, pullPressure: 8.5
+        ))
+    }
+
+    @Test func aMissingYieldFollowsTheDoseAtOneToTwo() {
+        #expect(EspressoPlan.suggested(recipe: Recipe(dose: 20)).yield == 40)
+        #expect(EspressoPlan.suggested(recipe: Recipe(dose: 17.3)).yield == 34.6)
+    }
+}

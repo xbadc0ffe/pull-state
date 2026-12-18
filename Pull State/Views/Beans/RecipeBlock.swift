@@ -43,22 +43,115 @@ struct EspressoRecipeRows: View {
     }
 }
 
-/// The eight pour over recipe rows. Times are seconds from the start of the
-/// brew; read mode also shows them as m:ss.
+/// The pour over recipe rows. Times are seconds from the start of the brew;
+/// read mode shows them as m:ss, and water weights with "~".
+///
+/// With per-pour targets (`pourWeights`) read mode shows Grind, Dose, Water
+/// Temp, Bloom ("~40 g · 0:45"), one row per pour ("~125 g · by 1:20"),
+/// Total Water ("~300 g · 1:15.0") and Total Brew Time, and edit mode edits
+/// the targets with `PourEditor` (written through `setPours`, which keeps the
+/// water and pour count in step). Without targets both modes keep the summary
+/// rows (Water, Bloom Water, Bloom Time, Pours), and edit mode offers
+/// "Suggest pours", which fills targets from `PourEditing.suggestingPours`.
+/// Nothing is written unless the user edits a row or taps a button, so a nil
+/// field stays nil.
 struct PourOverRecipeRows: View {
     @Binding var recipe: PourOverRecipe
     let editing: Bool
+    @Environment(\.psPalette) private var palette
+
+    private var targets: [PourStep] {
+        PourEditing.pours(weights: recipe.pourWeights, times: recipe.pourTimes)
+    }
+
+    /// The editor works on pours; the recipe keeps two arrays.
+    private var targetsBinding: Binding<[PourStep]> {
+        Binding(
+            get: { PourEditing.pours(weights: recipe.pourWeights, times: recipe.pourTimes) },
+            set: { new in
+                let arrays = PourEditing.recipeArrays(new)
+                recipe.setPours(weights: arrays.weights, times: arrays.times)
+            }
+        )
+    }
 
     var body: some View {
         VStack(spacing: 0) {
-            RecipeStringRow(label: "Grind", placeholder: "e.g. 6.5", value: $recipe.grind, editing: editing)
-            RecipeNumberRow(label: "Dose", unit: "g", value: $recipe.dose, editing: editing)
-            RecipeNumberRow(label: "Water", unit: "g", value: $recipe.water, editing: editing)
-            RecipeTempRow(label: "Water Temp", value: $recipe.temp, editing: editing)
-            RecipeNumberRow(label: "Bloom Water", unit: "g", value: $recipe.bloomWater, editing: editing)
-            RecipeNumberRow(label: "Bloom Time", unit: "s", value: $recipe.bloomTime, editing: editing, clock: true)
-            RecipeNumberRow(label: "Pours", unit: "", value: Binding(int: $recipe.pours), editing: editing)
-            RecipeNumberRow(label: "Total Brew Time", unit: "s", value: $recipe.brewTime, editing: editing, last: true, clock: true)
+            if editing {
+                editRows
+            } else {
+                readRows
+            }
+        }
+    }
+
+    @ViewBuilder
+    private var readRows: some View {
+        let pours = targets
+        RecipeStringRow(label: "Grind", placeholder: "e.g. 6.5", value: $recipe.grind, editing: false)
+        RecipeNumberRow(label: "Dose", unit: "g", value: $recipe.dose, editing: false)
+        if pours.isEmpty {
+            RecipeNumberRow(label: "Water", unit: "g", value: $recipe.water, editing: false, approximate: true)
+            RecipeTempRow(label: "Water Temp", value: $recipe.temp, editing: false)
+            RecipeNumberRow(label: "Bloom Water", unit: "g", value: $recipe.bloomWater, editing: false, approximate: true)
+            RecipeNumberRow(label: "Bloom Time", unit: "s", value: $recipe.bloomTime, editing: false, clock: true)
+            RecipeNumberRow(label: "Pours", unit: "", value: Binding(int: $recipe.pours), editing: false)
+        } else {
+            RecipeTempRow(label: "Water Temp", value: $recipe.temp, editing: false)
+            RecipeTextRow(label: "Bloom", text: PourFormat.bloom(water: recipe.bloomWater, time: recipe.bloomTime))
+            ForEach(Array(pours.enumerated()), id: \.offset) { i, pour in
+                RecipeTextRow(label: "Pour \(i + 1)", text: PourFormat.pour(pour, target: true))
+            }
+            RecipeTextRow(label: "Total Water", text: PourFormat.totalWater(pours.last?.weight, dose: recipe.dose))
+        }
+        RecipeNumberRow(label: "Total Brew Time", unit: "s", value: $recipe.brewTime, editing: false, last: true, clock: true)
+    }
+
+    @ViewBuilder
+    private var editRows: some View {
+        let hasTargets = !targets.isEmpty
+        RecipeStringRow(label: "Grind", placeholder: "e.g. 6.5", value: $recipe.grind, editing: true)
+        RecipeNumberRow(label: "Dose", unit: "g", value: $recipe.dose, editing: true)
+        if !hasTargets {
+            RecipeNumberRow(label: "Water", unit: "g", value: $recipe.water, editing: true)
+        }
+        RecipeTempRow(label: "Water Temp", value: $recipe.temp, editing: true)
+        RecipeNumberRow(label: "Bloom Water", unit: "g", value: $recipe.bloomWater, editing: true)
+        RecipeNumberRow(label: "Bloom Time", unit: "s", value: $recipe.bloomTime, editing: true, clock: true)
+        if hasTargets {
+            PourEditor(pours: targetsBinding, times: .targets, dose: recipe.dose, inset: 14)
+        } else {
+            RecipeNumberRow(label: "Pours", unit: "", value: Binding(int: $recipe.pours), editing: true)
+        }
+        RecipeNumberRow(label: "Total Brew Time", unit: "s", value: $recipe.brewTime, editing: true, clock: true)
+        if hasTargets {
+            Button {
+                recipe.setPours(weights: [], times: nil)
+            } label: {
+                Text("Remove pour targets")
+                    .font(PSFont.body(12, weight: .semibold))
+                    .foregroundStyle(palette.inkSoft)
+                    .frame(maxWidth: .infinity, minHeight: 44)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .padding(.vertical, 3)
+        } else {
+            PSField(label: "Pour targets", last: true) {
+                Button {
+                    recipe = PourEditing.suggestingPours(for: recipe)
+                } label: {
+                    Text("Suggest pours")
+                        .font(PSFont.body(12, weight: .semibold))
+                        .foregroundStyle(palette.accent)
+                        .padding(.horizontal, 12)
+                        .padding(.vertical, 6)
+                        .background(palette.surface, in: Capsule())
+                        .overlay(Capsule().strokeBorder(palette.lineStrong, lineWidth: 0.5))
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+            }
         }
     }
 }

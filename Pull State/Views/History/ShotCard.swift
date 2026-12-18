@@ -1,9 +1,10 @@
 import SwiftUI
 
 /// One History row: photo (falling back to the bag's photo), bean and bag
-/// number (plus a POUR OVER tag on brews), rating and extraction, the
-/// time / ratio / dose → yield line (pour over: total brew time m:ss, 1:16.7,
-/// dose → water), and the date. In History's Select mode `selected` is non-nil: a checkbox leads
+/// number (plus a POUR OVER tag on brews), rating (stars first) and
+/// extraction, the time / ratio / dose → yield line (pour over: total brew
+/// time m:ss, 1:16.7, dose → ~water, the water approximate like every pour
+/// over weight), and the date. In History's Select mode `selected` is non-nil: a checkbox leads
 /// the row, the chevron is hidden, and a ticked card gets an accent outline.
 struct ShotCard: View {
     let shot: Shot
@@ -66,7 +67,7 @@ struct ShotCard: View {
                             Text("-")
                             Text(String(format: "1:%.1f", shot.ratio))
                             Text("-")
-                            Text("\(PSFmt.number(shot.dose))g → \(PSFmt.number(shot.water))g")
+                            Text("\(PSFmt.number(shot.dose))g → ~\(PSFmt.number(shot.water))g")
                         } else {
                             Text(String(format: "%.1fs", shot.pull))
                             Text("-")

@@ -14,7 +14,7 @@ The working reference for anyone (human or agent) touching this repo. DESIGN.md 
 | Bundle ID | `com.badc0ffe.pullstate` |
 | Team | ZWS3TP3W3Z |
 | Repo | github.com/xbadc0ffe/pull-state (MIT) |
-| Current release | App Store: 26.1.5. Newest TestFlight build: 26.2.0 (202611180911, 18 Nov 2026). Update this row with each upload (version scheme: §5) |
+| Current release | App Store: 26.1.5. Newest TestFlight build: 26.3.1 (202612180214, 18 Dec 2026). Update this row with each upload (version scheme: §5) |
 | Tip-jar IAP | `com.badc0ffe.pullstate.tip`, non-consumable, nothing gated |
 
 ---

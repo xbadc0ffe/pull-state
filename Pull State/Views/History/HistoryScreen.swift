@@ -2,11 +2,13 @@ import SwiftUI
 import SwiftData
 
 /// History tab — scrollable list of shots and pour over brews (one list,
-/// newest first) with three header stat cards, a filter sheet (method,
-/// extraction, tasting tags AND-matched, paper filter (espresso only), min
-/// rating, bean, machine, brewer, grinder), and a sort sheet. Empty state
-/// renders when nothing is logged; "nothing matches" renders when filters
-/// exclude everything.
+/// newest first) with three header stat cards, a filter sheet (min rating,
+/// method, extraction, strength (pour over only), tasting tags AND-matched,
+/// paper filter (espresso only), bean, machine, brewer, grinder), and a sort
+/// sheet. Empty state renders when nothing is logged; "nothing matches"
+/// renders when filters exclude everything. A filter that can no longer
+/// match (its bean or hardware is gone, or Strength once no brew is left) is
+/// dropped, so the list never silently stays empty.
 ///
 /// "Select" in the nav bar switches to Select mode: tapping a card ticks it
 /// instead of opening it, and "Edit N shots" opens `ShotBulkEditSheet` to
@@ -26,6 +28,7 @@ struct HistoryScreen: View {
     @State private var sortBy: SortOrder = .newest
     @State private var filterMethod: BrewMethod? = nil
     @State private var filterEx: Extraction? = nil
+    @State private var filterStrength: BrewStrength? = nil
     @State private var filterRating: Int = 0
     @State private var filterBeanID: PersistentIdentifier? = nil
     @State private var filterMachineID: PersistentIdentifier? = nil
@@ -82,6 +85,9 @@ struct HistoryScreen: View {
         var xs = shots
         if let m = filterMethod { xs = xs.filter { $0.method == m } }
         if let ex = filterEx { xs = xs.filter { $0.extraction == ex } }
+        if let st = filterStrength {
+            xs = xs.filter { HistoryFilter.matchesStrength(st, method: $0.method, strength: $0.strength) }
+        }
         if filterRating > 0 { xs = xs.filter { $0.rating >= filterRating } }
         if let bid = filterBeanID { xs = xs.filter { $0.bean?.persistentModelID == bid } }
         if let mid = filterMachineID { xs = xs.filter { $0.machine?.persistentModelID == mid } }
@@ -109,6 +115,7 @@ struct HistoryScreen: View {
         if filterMethod != nil { n += 1 }
         if filterBrewerID != nil { n += 1 }
         if filterEx != nil { n += 1 }
+        if filterStrength != nil { n += 1 }
         if filterRating > 0 { n += 1 }
         if filterBeanID != nil { n += 1 }
         if filterMachineID != nil { n += 1 }
@@ -229,6 +236,10 @@ struct HistoryScreen: View {
             if let id = filterGrinderID, !ids.contains(id) { filterGrinderID = nil }
             if let id = filterBrewerID, !ids.contains(id) { filterBrewerID = nil }
         }
+        // Strength only matches brews; its row hides once none are left.
+        .onChange(of: brewCount == 0) { _, none in
+            if none { filterStrength = nil }
+        }
         .sheet(isPresented: $showBulkEdit) {
             ShotBulkEditSheet(
                 shots: selectedShots,
@@ -248,6 +259,7 @@ struct HistoryScreen: View {
             FilterSheet(
                 filterMethod: $filterMethod,
                 filterEx: $filterEx,
+                filterStrength: $filterStrength,
                 filterRating: $filterRating,
                 filterBeanID: $filterBeanID,
                 filterMachineID: $filterMachineID,
@@ -259,6 +271,7 @@ struct HistoryScreen: View {
                 machines: machines,
                 brewers: brewers,
                 grinders: grinders,
+                hasBrews: brewCount > 0,
                 onClose: { showFilter = false }
             )
             .environment(\.psPalette, palette)
@@ -342,5 +355,17 @@ struct HistoryScreen: View {
             Spacer()
         }
         .frame(maxWidth: .infinity)
+    }
+}
+
+/// History's filter rules that need more than a one-line comparison, kept
+/// pure so they are unit-tested.
+enum HistoryFilter {
+    /// The Strength filter: nil lets everything through; a strength matches
+    /// only a pour over with that strength, never an espresso shot (which
+    /// has none).
+    static func matchesStrength(_ wanted: BrewStrength?, method: BrewMethod, strength: BrewStrength?) -> Bool {
+        guard let wanted else { return true }
+        return method == .pourOver && strength == wanted
     }
 }

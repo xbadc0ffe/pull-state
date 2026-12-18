@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// The three row types that make up every recipe card in the app.
+/// The row types that make up every recipe card in the app.
 /// `EspressoRecipeRows` / `PourOverRecipeRows` (in `RecipeBlock.swift`) compose
 /// them for the Bean detail, Add Bean and `RecipeSheet` (Log screen),
 /// so the two surfaces can never drift apart — in particular the temperature
@@ -8,7 +8,8 @@ import SwiftUI
 /// everywhere while `Recipe.temp` stays Celsius on disk.
 ///
 /// Read mode renders "—" for nil. Edit mode binds a text field to the optional
-/// value; clearing the field writes nil back (never a default).
+/// value; clearing the field writes nil back (never a default). Pour over
+/// water weights read with a leading "~" (`approximate`), as everywhere else.
 
 struct RecipeStringRow: View {
     let label: String
@@ -47,6 +48,8 @@ struct RecipeNumberRow: View {
     var last: Bool = false
     /// Read mode shows seconds as m:ss (pour over times), with no unit.
     var clock: Bool = false
+    /// Read mode puts "~" in front (pour over water weights).
+    var approximate: Bool = false
     @Environment(\.psPalette) private var palette
 
     private var readSuffix: String? {
@@ -56,7 +59,8 @@ struct RecipeNumberRow: View {
 
     private var readText: String {
         guard let value else { return "—" }
-        return clock ? PSFmt.clock(value) : PSFmt.number(value)
+        if clock { return PSFmt.clock(value) }
+        return (approximate ? "~" : "") + PSFmt.number(value)
     }
 
     var body: some View {
@@ -71,6 +75,20 @@ struct RecipeNumberRow: View {
             } else {
                 PSValueText(text: readText, fontSize: 13.5)
             }
+        }
+    }
+}
+
+/// A read-only row whose value is already formatted, for the pour over rows
+/// that combine numbers ("~40 g · 0:45", "~125 g · by 1:20").
+struct RecipeTextRow: View {
+    let label: String
+    let text: String
+    var last: Bool = false
+
+    var body: some View {
+        PSField(label: label, last: last) {
+            PSValueText(text: text, fontSize: 13.5)
         }
     }
 }

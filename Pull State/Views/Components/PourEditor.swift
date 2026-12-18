@@ -1,0 +1,304 @@
+import SwiftUI
+
+/// Edits a pour over's pours: how many (1–6), each pour's cumulative scale
+/// weight ("~125 g", − / + in 5 g steps or tap to type) and, depending on
+/// `times`, when it ended, then the read-only Total Water (the last pour) and
+/// Ratio. Brew edit (Shot detail) and the pour over recipe editor
+/// (`PourOverRecipeRows`) both use it, so pours are edited the same way
+/// everywhere. The rules (clamping between neighbours, adding and removing,
+/// seeding times) live in `PourEditing`, which is unit-tested; this view only
+/// lays them out.
+///
+/// `times`:
+/// - `.recorded` (a brew): each pour has its own optional end time, "Not
+///   recorded" until + is tapped, clearable with ✕; a new pour starts
+///   unrecorded, because a brew's times are measured, never invented.
+/// - `.targets` (a recipe): a "Target times" switch sets or clears a time for
+///   every pour at once, because a recipe keeps a target for every pour or
+///   for none; a new pour continues the spacing.
+/// - `.hidden`: weights only.
+struct PourEditor: View {
+    enum Times { case hidden, recorded, targets }
+
+    @Binding var pours: [PourStep]
+    var times: Times = .recorded
+    /// For the Ratio row; nil or 0 shows "—".
+    var dose: Double? = nil
+    /// Horizontal padding inside each row: 0 inside a Settings card that pads
+    /// its rows itself, 14 among `PSField` rows, whose dividers run edge to edge.
+    var inset: CGFloat = 0
+
+    @Environment(\.psPalette) private var palette
+    @State private var typingWeight: Int? = nil
+    @State private var typingTime: Int? = nil
+
+    private var hasAllTimes: Bool {
+        !pours.isEmpty && pours.allSatisfy { $0.endTime != nil }
+    }
+
+    private var showsTimeRows: Bool {
+        switch times {
+        case .hidden: return false
+        case .recorded: return true
+        case .targets: return hasAllTimes
+        }
+    }
+
+    var body: some View {
+        VStack(spacing: 0) {
+            countRow
+            if times == .targets {
+                targetTimesRow
+            }
+            ForEach(Array(pours.indices), id: \.self) { i in
+                pourBlock(i)
+            }
+            readOnlyRow("Total Water", value: pours.last.map { PourFormat.grams($0.weight) } ?? "—", accent: false)
+            readOnlyRow("Ratio", value: pours.last.flatMap { PourFormat.ratio(water: $0.weight, dose: dose) } ?? "—", accent: true)
+        }
+        .psValueEntry(
+            isPresented: Binding(get: { typingWeight != nil }, set: { if !$0 { typingWeight = nil } }),
+            title: typingWeight.map { "Pour \($0 + 1)" } ?? "Pour",
+            unit: "g",
+            value: Binding(
+                get: { typingWeight.flatMap { pours.indices.contains($0) ? pours[$0].weight : nil } ?? 0 },
+                set: { new in
+                    if let i = typingWeight { pours = PourEditing.settingWeight(new, at: i, in: pours) }
+                }
+            ),
+            range: typingWeight.map { PourEditing.weightBounds(at: $0, in: pours) } ?? PourEditing.weightRange,
+            decimals: 0
+        )
+        .modifier(PourTimeEntry(index: $typingTime, pours: $pours, target: times == .targets))
+    }
+
+    // MARK: Rows
+
+    private var countRow: some View {
+        HStack(spacing: 10) {
+            rowLabel("Pours")
+            Spacer(minLength: 8)
+            stepButton("minus", label: "Remove the last pour",
+                       enabled: pours.count > PourEditing.countRange.lowerBound) {
+                pours = PourEditing.removingLastPour(from: pours)
+            }
+            Text("\(pours.count)")
+                .font(PSFont.mono(15, weight: .semibold))
+                .foregroundStyle(palette.ink)
+                .monospacedDigit()
+                .frame(minWidth: 40)
+                .accessibilityLabel("\(pours.count) pours")
+            stepButton("plus", label: "Add a pour",
+                       enabled: pours.count < PourEditing.countRange.upperBound) {
+                pours = PourEditing.appendingPour(to: pours, continueTimes: times == .targets)
+            }
+        }
+        .modifier(PourRowChrome(inset: inset, vertical: 8))
+    }
+
+    private var targetTimesRow: some View {
+        HStack(spacing: 10) {
+            rowLabel("Target times")
+            Spacer(minLength: 8)
+            PSToggle(
+                isOn: Binding(
+                    get: { hasAllTimes },
+                    set: { on in pours = on ? PourEditing.seedingAllTimes(pours) : PourEditing.clearingTimes(pours) }
+                ),
+                label: "Target times"
+            )
+        }
+        .modifier(PourRowChrome(inset: inset, vertical: 12))
+    }
+
+    private func pourBlock(_ i: Int) -> some View {
+        let step = pours.indices.contains(i) ? pours[i] : PourStep(weight: 0)
+        let bounds = PourEditing.weightBounds(at: i, in: pours)
+        return VStack(spacing: 0) {
+            HStack(spacing: 10) {
+                rowLabel("Pour \(i + 1)")
+                Spacer(minLength: 8)
+                stepButton("minus", label: "Less water in pour \(i + 1)", enabled: step.weight > bounds.lowerBound) {
+                    pours = PourEditing.steppingWeight(at: i, up: false, in: pours)
+                }
+                Button { typingWeight = i } label: {
+                    valueText(PourFormat.grams(step.weight))
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Pour \(i + 1) weight")
+                .accessibilityValue("about \(PSFmt.number(step.weight)) grams")
+                .accessibilityHint("Type an exact weight")
+                stepButton("plus", label: "More water in pour \(i + 1)", enabled: step.weight < bounds.upperBound) {
+                    pours = PourEditing.steppingWeight(at: i, up: true, in: pours)
+                }
+            }
+            .padding(.top, 6)
+            .padding(.bottom, showsTimeRows ? 0 : 6)
+
+            if showsTimeRows {
+                timeRow(i, step: step)
+                    .padding(.bottom, 6)
+            }
+        }
+        .modifier(PourRowChrome(inset: inset, vertical: 0))
+    }
+
+    private func timeRow(_ i: Int, step: PourStep) -> some View {
+        let bounds = PourEditing.timeBounds(at: i, in: pours)
+        return HStack(spacing: 10) {
+            Text(times == .targets ? "Done by" : "Done at")
+                .font(PSFont.body(12))
+                .foregroundStyle(palette.inkMuted)
+                .padding(.leading, 14)
+            Spacer(minLength: 8)
+            if let t = step.endTime {
+                if times == .recorded {
+                    stepButton("xmark", label: "Clear pour \(i + 1) time") {
+                        pours = PourEditing.settingTime(nil, at: i, in: pours)
+                    }
+                }
+                stepButton("minus", label: "Earlier end for pour \(i + 1)", enabled: t > bounds.lowerBound) {
+                    pours = PourEditing.steppingTime(at: i, up: false, in: pours)
+                }
+                Button { typingTime = i } label: {
+                    valueText(PSFmt.clock(t))
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Pour \(i + 1) end time")
+                .accessibilityValue(PSFmt.clock(t))
+                .accessibilityHint("Type an exact time")
+                stepButton("plus", label: "Later end for pour \(i + 1)", enabled: t < bounds.upperBound) {
+                    pours = PourEditing.steppingTime(at: i, up: true, in: pours)
+                }
+            } else {
+                Text("Not recorded")
+                    .font(PSFont.body(12))
+                    .foregroundStyle(palette.inkMuted)
+                stepButton("plus", label: "Add pour \(i + 1) time") {
+                    pours = PourEditing.settingTime(PourEditing.seedTime(at: i, in: pours), at: i, in: pours)
+                }
+            }
+        }
+    }
+
+    private func readOnlyRow(_ label: String, value: String, accent: Bool) -> some View {
+        HStack {
+            rowLabel(label)
+            Spacer(minLength: 8)
+            Text(value)
+                .font(PSFont.mono(15, weight: .semibold))
+                .foregroundStyle(accent ? palette.accentDeep : palette.ink)
+                .monospacedDigit()
+        }
+        .modifier(PourRowChrome(inset: inset, vertical: 12))
+        .accessibilityElement(children: .combine)
+    }
+
+    // MARK: Pieces
+
+    private func rowLabel(_ text: String) -> some View {
+        Text(text)
+            .font(PSFont.body(13, weight: .medium))
+            .foregroundStyle(palette.inkSoft)
+            .lineLimit(1)
+            .fixedSize()
+    }
+
+    /// A tappable value, underlined like `SliderField`'s readout.
+    private func valueText(_ text: String) -> some View {
+        Text(text)
+            .font(PSFont.mono(15, weight: .semibold))
+            .foregroundStyle(palette.ink)
+            .monospacedDigit()
+            .lineLimit(1)
+            .fixedSize()
+            .padding(.horizontal, 4)
+            .padding(.vertical, 2)
+            .overlay(alignment: .bottom) {
+                Rectangle()
+                    .fill(palette.lineStrong)
+                    .frame(height: 1)
+                    .padding(.horizontal, 4)
+            }
+            .frame(minWidth: 64, alignment: .trailing)
+            .contentShape(Rectangle())
+    }
+
+    /// The round − / + / ✕ button of `OptionalStepperRow`, dimmed when it
+    /// can't step further.
+    private func stepButton(_ symbol: String, label: String, enabled: Bool = true, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Image(systemName: symbol)
+                .font(.system(size: 12, weight: .bold))
+                .foregroundStyle(palette.ink)
+                .frame(width: 32, height: 32)
+                .background(palette.surface, in: Circle())
+                .overlay(Circle().strokeBorder(palette.line, lineWidth: 0.5))
+                .frame(width: 44, height: 44)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .disabled(!enabled)
+        .opacity(enabled ? 1 : 0.35)
+        .accessibilityLabel(label)
+    }
+}
+
+/// Row padding plus the bottom divider, which runs the editor's full width.
+private struct PourRowChrome: ViewModifier {
+    let inset: CGFloat
+    let vertical: CGFloat
+    @Environment(\.psPalette) private var palette
+
+    func body(content: Content) -> some View {
+        content
+            .padding(.horizontal, inset)
+            .padding(.vertical, vertical)
+            .overlay(alignment: .bottom) {
+                Rectangle().fill(palette.line).frame(height: 0.5)
+            }
+    }
+}
+
+/// Tap-to-type for a pour's end time: an alert with a text field prefilled
+/// with "1:20". "Set" takes m:ss or plain seconds (`PSFmt.parseDuration`),
+/// clamped between the neighbouring times; unreadable text or Cancel leaves
+/// the time as it was. Like `psValueEntry`, the alert runs on its own flag so
+/// the draft is filled before it opens.
+private struct PourTimeEntry: ViewModifier {
+    @Binding var index: Int?
+    @Binding var pours: [PourStep]
+    let target: Bool
+
+    @State private var draft = ""
+    @State private var showing = false
+    @State private var editing: Int? = nil
+
+    func body(content: Content) -> some View {
+        content
+            .onChange(of: index, initial: true) { _, wanted in
+                if let wanted, pours.indices.contains(wanted), !showing {
+                    draft = pours[wanted].endTime.map(PSFmt.clock) ?? ""
+                    editing = wanted
+                    showing = true
+                } else if wanted == nil, showing {
+                    showing = false
+                }
+            }
+            .onChange(of: showing) { _, now in
+                if !now { index = nil }
+            }
+            .alert(editing.map { "Pour \($0 + 1) \(target ? "done by" : "done at")" } ?? "Pour time", isPresented: $showing) {
+                TextField("m:ss", text: $draft)
+                    .keyboardType(.numbersAndPunctuation)
+                Button("Set") {
+                    if let i = editing, let t = PSFmt.parseDuration(draft) {
+                        pours = PourEditing.settingTime(t, at: i, in: pours)
+                    }
+                }
+                Button("Cancel", role: .cancel) {}
+            } message: {
+                Text("Minutes and seconds from the start, e.g. 1:20.")
+            }
+    }
+}

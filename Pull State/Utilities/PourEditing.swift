@@ -1,0 +1,261 @@
+// PourEditing.swift
+//
+// The rules behind `PourEditor` (brew edit and the pour over recipe editor)
+// and the text every screen uses to show pours, as pure functions so they
+// are unit-tested (`PourEditingTests`) and the views stay thin.
+//
+// Pour over water weights (bloom water, each pour, total water) are shown
+// with a leading "~": they are scale readings the brewer hits within a gram
+// or two, so the numbers are approximate on purpose. Dose and espresso
+// numbers are exact and never get one.
+import Foundation
+
+/// How the pour editor changes a list of pours. Weights are cumulative
+/// (bloom included) and stay non-decreasing; recorded end times stay
+/// non-decreasing too. Every function returns a new list and leaves the
+/// input alone; an index outside the list changes nothing.
+enum PourEditing {
+    /// − / + on a pour's weight, grams; values snap to this grid.
+    static let weightStep: Double = 5
+    /// − / + on a pour's end time, seconds; values snap to this grid.
+    static let timeStep: Double = 5
+    static let weightRange: ClosedRange<Double> = BrewDefaults.PourOver.pourWeightRange
+    /// End times, seconds from the start: up to 20 minutes, like Total Brew Time.
+    static let timeRange: ClosedRange<Double> = 0...1200
+    static let countRange: ClosedRange<Int> = BrewDefaults.PourOver.pourCountRange
+    /// Gap after the last target time for a pour added to a recipe that has
+    /// only one timed pour, so no spacing to copy.
+    static let fallbackTimeGap: Double = 30
+
+    // MARK: Weights
+
+    /// What pour `index` may weigh: from the pour before it (or 0) up to the
+    /// pour after it (or the range's top).
+    static func weightBounds(at index: Int, in pours: [PourStep]) -> ClosedRange<Double> {
+        let lower = pours.indices.contains(index - 1) ? pours[index - 1].weight : weightRange.lowerBound
+        let upper = pours.indices.contains(index + 1) ? pours[index + 1].weight : weightRange.upperBound
+        // Out-of-order stored data must not build an inverted range (a crash).
+        return min(lower, upper)...max(lower, upper)
+    }
+
+    /// Sets pour `index` to `weight`, clamped between its neighbours.
+    static func settingWeight(_ weight: Double, at index: Int, in pours: [PourStep]) -> [PourStep] {
+        guard pours.indices.contains(index) else { return pours }
+        var out = pours
+        out[index].weight = clamp(weight, weightBounds(at: index, in: pours))
+        return out
+    }
+
+    /// − / + on pour `index`: to the next 5 g mark below or above, clamped
+    /// between its neighbours.
+    static func steppingWeight(at index: Int, up: Bool, in pours: [PourStep]) -> [PourStep] {
+        guard pours.indices.contains(index) else { return pours }
+        return settingWeight(stepped(pours[index].weight, by: weightStep, up: up), at: index, in: pours)
+    }
+
+    // MARK: Times
+
+    /// What pour `index` may end at: from the nearest recorded time before it
+    /// to the nearest recorded time after it (unrecorded pours are skipped).
+    static func timeBounds(at index: Int, in pours: [PourStep]) -> ClosedRange<Double> {
+        guard pours.indices.contains(index) else { return timeRange }
+        let lower = pours[..<index].compactMap(\.endTime).last ?? timeRange.lowerBound
+        let upper = pours[(index + 1)...].compactMap(\.endTime).first ?? timeRange.upperBound
+        return min(lower, upper)...max(lower, upper)
+    }
+
+    /// Sets pour `index`'s end time, clamped between its recorded
+    /// neighbours; nil clears it back to "not recorded".
+    static func settingTime(_ time: Double?, at index: Int, in pours: [PourStep]) -> [PourStep] {
+        guard pours.indices.contains(index) else { return pours }
+        var out = pours
+        out[index].endTime = time.map { clamp($0, timeBounds(at: index, in: pours)) }
+        return out
+    }
+
+    /// − / + on pour `index`'s time: to the next 5 s mark, clamped. A pour
+    /// without a time is left alone (+ on it goes through `seedTime`).
+    static func steppingTime(at index: Int, up: Bool, in pours: [PourStep]) -> [PourStep] {
+        guard pours.indices.contains(index), let time = pours[index].endTime else { return pours }
+        return settingTime(stepped(time, by: timeStep, up: up), at: index, in: pours)
+    }
+
+    /// The first value + gives an unrecorded pour: the default plan's end
+    /// time for this pour (`PourOverPlan` with no recipe), but at least one
+    /// step after the last recorded time before it, and never past the next
+    /// recorded one.
+    static func seedTime(at index: Int, in pours: [PourStep]) -> Double {
+        guard pours.indices.contains(index) else { return timeRange.lowerBound }
+        let plan = PourOverPlan.suggested(recipe: PourOverRecipe(), pourCount: pours.count).pours
+        var seed = plan.indices.contains(index) ? (plan[index].endTime ?? 0) : 0
+        if let before = pours[..<index].compactMap(\.endTime).last {
+            seed = max(seed, before + timeStep)
+        }
+        return clamp(seed, timeBounds(at: index, in: pours))
+    }
+
+    /// Recipe target times for every pour, from the default plan's spacing
+    /// (a recipe keeps a time for every pour or for none).
+    static func seedingAllTimes(_ pours: [PourStep]) -> [PourStep] {
+        var out = pours.map { PourStep(weight: $0.weight, endTime: nil) }
+        for i in out.indices {
+            out[i].endTime = seedTime(at: i, in: out)
+        }
+        return out
+    }
+
+    /// Every pour back to "no time".
+    static func clearingTimes(_ pours: [PourStep]) -> [PourStep] {
+        pours.map { PourStep(weight: $0.weight, endTime: nil) }
+    }
+
+    // MARK: Count
+
+    /// One more pour, 5 g above the last (the first suggested pour when the
+    /// list is empty); nothing past the 6-pour limit. With `continueTimes`
+    /// (recipe targets) and a timed last pour, the new one ends one gap after
+    /// it (the gap between the last two times, else 30 s); otherwise its time
+    /// is not recorded, since a brew's times are measured, never invented.
+    static func appendingPour(to pours: [PourStep], continueTimes: Bool) -> [PourStep] {
+        guard pours.count < countRange.upperBound else { return pours }
+        guard let last = pours.last else {
+            let first = PourOverPlan.suggested(recipe: PourOverRecipe(), pourCount: 1).pours.first
+            return [PourStep(weight: first?.weight ?? weightStep, endTime: continueTimes ? first?.endTime : nil)]
+        }
+        let weight = min(last.weight + weightStep, weightRange.upperBound)
+        var time: Double? = nil
+        if continueTimes, let lastTime = last.endTime {
+            let times = pours.compactMap(\.endTime)
+            let gap = times.count >= 2 ? max(times[times.count - 1] - times[times.count - 2], timeStep) : fallbackTimeGap
+            time = min(lastTime + gap, timeRange.upperBound)
+        }
+        return pours + [PourStep(weight: weight, endTime: time)]
+    }
+
+    /// Drops the last pour; never below one pour.
+    static func removingLastPour(from pours: [PourStep]) -> [PourStep] {
+        guard pours.count > countRange.lowerBound else { return pours }
+        return Array(pours.dropLast())
+    }
+
+    // MARK: Brews and recipes
+
+    /// Pours to start the editor with for a brew logged before per-pour
+    /// data: `PourOverPlan` over a recipe made of the brew's own values,
+    /// spread up to its water (which stays the last pour, so the total and
+    /// the ratio don't move), with no times. Shown as a suggestion only; the
+    /// brew gets them when the user saves.
+    static func suggestedPours(
+        forLegacyBrewWithDose dose: Double,
+        water: Double,
+        bloomWater: Double?,
+        bloomTime: Double?,
+        pourCount: Int?,
+        brewTime: Double?
+    ) -> [PourStep] {
+        let recipe = PourOverRecipe(
+            dose: dose > 0 ? dose : nil,
+            water: water > 0 ? water : nil,
+            bloomWater: bloomWater,
+            bloomTime: bloomTime,
+            pours: pourCount,
+            brewTime: brewTime
+        )
+        var pours = PourOverPlan.suggested(recipe: recipe, pourCount: pourCount).pours
+            .map { PourStep(weight: $0.weight, endTime: nil) }
+        if water > 0, !pours.isEmpty {
+            for i in pours.indices { pours[i].weight = min(pours[i].weight, water) }
+            pours[pours.count - 1].weight = water
+        }
+        return pours
+    }
+
+    /// A recipe's per-pour targets as pours (times only when there is one
+    /// per weight); empty when it has none.
+    static func pours(weights: [Double]?, times: [Double]?) -> [PourStep] {
+        guard let weights else { return [] }
+        let matched = times?.count == weights.count ? times : nil
+        return weights.enumerated().map { i, w in PourStep(weight: w, endTime: matched?[i]) }
+    }
+
+    /// The arrays `PourOverRecipe.setPours` takes; times only when every
+    /// pour has one.
+    static func recipeArrays(_ pours: [PourStep]) -> (weights: [Double], times: [Double]?) {
+        let times = pours.compactMap(\.endTime)
+        return (pours.map(\.weight), !pours.isEmpty && times.count == pours.count ? times : nil)
+    }
+
+    /// "Suggest pours" on a recipe with no per-pour targets: the targets
+    /// from `PourOverPlan.suggested(recipe:)` (weights and end times), plus
+    /// the values the plan worked them out from where the recipe has none
+    /// (dose, bloom water, bloom time, total brew time). Grind and
+    /// temperature are left alone; nothing the recipe already has changes
+    /// except its water and pour count, which follow the new pours.
+    static func suggestingPours(for recipe: PourOverRecipe) -> PourOverRecipe {
+        let plan = PourOverPlan.suggested(recipe: recipe)
+        var out = recipe
+        if out.dose == nil { out.dose = plan.dose }
+        if out.bloomWater == nil { out.bloomWater = plan.bloomWater }
+        if out.bloomTime == nil { out.bloomTime = plan.bloomTime }
+        if out.brewTime == nil { out.brewTime = plan.brewTime }
+        let arrays = recipeArrays(plan.pours)
+        out.setPours(weights: arrays.weights, times: arrays.times)
+        return out
+    }
+
+    // MARK: Helpers
+
+    /// The next multiple of `step` above (or below) `value`.
+    static func stepped(_ value: Double, by step: Double, up: Bool) -> Double {
+        let q = value / step
+        let mark = up ? (q + 1e-9).rounded(.down) + 1 : (q - 1e-9).rounded(.up) - 1
+        return mark * step
+    }
+
+    private static func clamp(_ v: Double, _ r: ClosedRange<Double>) -> Double {
+        min(max(v, r.lowerBound), r.upperBound)
+    }
+}
+
+/// How pours read on screen, so the brew detail, the recipe card and the
+/// History card say the same thing. Water weights carry "~" (see the file
+/// header); times are m:ss from the start of the brew.
+enum PourFormat {
+    /// "~125 g".
+    static func grams(_ g: Double) -> String { "~\(PSFmt.number(g)) g" }
+
+    /// A pour row's value: "~125 g · 1:20"; a recipe target says "by 1:20";
+    /// the time is left out when not recorded.
+    static func pour(_ step: PourStep, target: Bool = false) -> String {
+        guard let t = step.endTime else { return grams(step.weight) }
+        return "\(grams(step.weight)) · \(target ? "by " : "")\(PSFmt.clock(t))"
+    }
+
+    /// The Bloom row: "~40 g · 0:45", either part alone when the other isn't
+    /// recorded, "—" when neither is.
+    static func bloom(water: Double?, time: Double?) -> String {
+        let parts = [water.map(grams), time.map(PSFmt.clock)].compactMap { $0 }
+        return parts.isEmpty ? "—" : parts.joined(separator: " · ")
+    }
+
+    /// The Total Water row: "~300 g · 1:15.0", without the ratio when there
+    /// is no dose; "—" without water.
+    static func totalWater(_ water: Double?, dose: Double?) -> String {
+        guard let water else { return "—" }
+        guard let r = ratio(water: water, dose: dose) else { return grams(water) }
+        return "\(grams(water)) · \(r)"
+    }
+
+    /// "1:15.0"; nil without a dose.
+    static func ratio(water: Double, dose: Double?) -> String? {
+        guard let dose, dose > 0 else { return nil }
+        return String(format: "1:%.1f", water / dose)
+    }
+
+    /// Seconds from the end of the last pour to the end of the drawdown;
+    /// nil unless both were recorded and the drawdown ends after the pour.
+    static func drawdown(pouringEnd: Double?, brewTime: Double?) -> Double? {
+        guard let pouringEnd, let brewTime, brewTime >= pouringEnd else { return nil }
+        return brewTime - pouringEnd
+    }
+}

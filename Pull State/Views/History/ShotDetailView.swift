@@ -6,9 +6,16 @@ import SwiftData
 /// or change the machine (espresso) or brewer (pour over), grinder and bean
 /// (hardware rows also offer "None", and each list ends in "+ New …" which
 /// opens the add form and selects the result). The method itself is fixed.
-/// A brew shows and edits dose, water, ratio, temp and the optional bloom
-/// water / bloom time / pours / total time ("Not recorded" when nil); it has
-/// no pressures or paper filter.
+/// The rating comes first wherever it is shown: stars, then extraction (and
+/// a brew's strength), then tasting notes; edit mode uses the shared
+/// `EntryRatingFields`.
+///
+/// A brew has no pressures or paper filter. A brew with per-pour data shows
+/// its bloom, each pour ("~125 g · 1:20") and the drawdown; one logged before
+/// that keeps the old rows (water, bloom water / time, pour count, total
+/// time). Water weights carry "~" (`PourFormat`). Editing a brew uses
+/// `PourEditor`; an old brew opens it with pours suggested from its water and
+/// pour count, and only gets them if the user saves.
 /// Moving a shot off an auto-created "Unknown" bean deletes that bean once it
 /// has no shots left (`ShotReassignment.removeEmptyPlaceholders`).
 struct ShotDetailView: View {
@@ -49,10 +56,11 @@ struct ShotDetailView: View {
     @State private var dPaperFilter: Bool = false
     @State private var dGrind: String = ""
     @State private var dBrewerID: PersistentIdentifier? = nil
-    @State private var dWater: Double = 250
+    @State private var dStrength: BrewStrength? = nil
     @State private var dBloomWater: Double? = nil
     @State private var dBloomTime: Double? = nil
-    @State private var dPourCount: Int? = nil
+    /// Never empty while editing a brew: an old brew starts with suggested pours.
+    @State private var dPours: [PourStep] = []
     @State private var dBrewTime: Double? = nil
 
     init(shotID: PersistentIdentifier) {
@@ -169,21 +177,16 @@ struct ShotDetailView: View {
                 if shot.method == .pourOver {
                     MethodTag(size: 10)
                 }
-                HStack(spacing: 10) {
-                    if editing {
-                        PSStars(value: $dRating, size: 18)
-                    } else {
-                        PSStars(staticValue: shot.rating, size: 18)
-                    }
-                    if let ex = (editing ? dExtraction : shot.extraction) {
-                        PSPill(label: ex.rawValue, active: true, tone: PSPillTone(ex), horizontalPadding: 10, verticalPadding: 5)
-                    }
-                }
 
                 if editing {
+                    EntryRatingFields(
+                        method: shot.method,
+                        rating: $dRating,
+                        extraction: $dExtraction,
+                        strength: $dStrength,
+                        tags: $dTags
+                    )
                     sourcePickers
-                    extractionPicker
-                    tagsPicker
                     if shot.method == .pourOver {
                         pourOverEditableCard
                     } else {
@@ -193,6 +196,19 @@ struct ShotDetailView: View {
                     notesEditor
                     deleteButton
                 } else {
+                    ratingSummary(for: shot)
+                    PSSection("Tasting notes") {
+                        if shot.tags.isEmpty {
+                            Text("No tags")
+                                .font(PSFont.body(12))
+                                .foregroundStyle(palette.inkMuted)
+                        } else {
+                            FlowLayout(spacing: 6) {
+                                ForEach(shot.tags) { PSPill(label: $0.label, active: true) }
+                            }
+                        }
+                    }
+
                     if shot.method == .pourOver {
                         pourOverNumbers(for: shot)
                     } else {
@@ -226,18 +242,6 @@ struct ShotDetailView: View {
                                     PSField(label: "Machine") { PSValueText(text: shot.machine?.name ?? "—", fontSize: 13.5) }
                                 }
                                 PSField(label: "Grinder", last: true) { PSValueText(text: shot.grinder?.name ?? "—", fontSize: 13.5) }
-                            }
-                        }
-                    }
-
-                    PSSection("Tasting notes") {
-                        if shot.tags.isEmpty {
-                            Text("No tags")
-                                .font(PSFont.body(12))
-                                .foregroundStyle(palette.inkMuted)
-                        } else {
-                            FlowLayout(spacing: 6) {
-                                ForEach(shot.tags) { PSPill(label: $0.label, active: true) }
                             }
                         }
                     }
@@ -348,39 +352,29 @@ struct ShotDetailView: View {
         }
     }
 
+    /// View mode: stars first, then the extraction pill and, for a brew, the
+    /// strength pill. Wraps under the stars when the line is too narrow.
     @ViewBuilder
-    private var extractionPicker: some View {
-        PSSection("Extraction") {
-            HStack(spacing: 8) {
-                ForEach(Extraction.allCases) { ex in
-                    PSPill(
-                        label: ex.rawValue,
-                        active: dExtraction == ex,
-                        tone: PSPillTone(ex),
-                        horizontalPadding: 8,
-                        verticalPadding: 11,
-                        fontSize: 13,
-                        action: { dExtraction = (dExtraction == ex) ? nil : ex }
-                    )
-                    .frame(maxWidth: .infinity)
-                }
+    private func ratingSummary(for shot: Shot) -> some View {
+        let stars = PSStars(staticValue: shot.rating, size: 18)
+        let pills = HStack(spacing: 8) {
+            if let ex = shot.extraction {
+                PSPill(label: ex.rawValue, active: true, tone: PSPillTone(ex), horizontalPadding: 10, verticalPadding: 5)
+                    .fixedSize()
+            }
+            if shot.method == .pourOver, let strength = shot.strength {
+                PSPill(label: "Strength: \(strength.rawValue)", active: true, horizontalPadding: 10, verticalPadding: 5)
+                    .fixedSize()
             }
         }
-    }
-
-    @ViewBuilder
-    private var tagsPicker: some View {
-        PSSection("Tasting notes") {
-            FlowLayout(spacing: 6) {
-                ForEach(TastingTag.allCases) { tag in
-                    PSPill(
-                        label: tag.label,
-                        active: dTags.contains(tag),
-                        action: {
-                            if dTags.contains(tag) { dTags.remove(tag) } else { dTags.insert(tag) }
-                        }
-                    )
-                }
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: 10) {
+                stars
+                pills
+            }
+            VStack(alignment: .leading, spacing: 8) {
+                stars
+                pills
             }
         }
     }
@@ -421,24 +415,43 @@ struct ShotDetailView: View {
     }
 
     /// Read-only numbers for a pour over brew; optional fields read "—".
+    /// With per-pour data: Bloom, one row per pour, Drawdown (from the end of
+    /// the last pour) and Total Brew Time. Without (brews logged before
+    /// per-pour logging): the old Bloom Water / Bloom Time / Pours rows.
     @ViewBuilder
     private func pourOverNumbers(for shot: Shot) -> some View {
+        let pours = shot.pours
         PSSection("Numbers") {
             PSCard {
                 VStack(spacing: 0) {
-                    PSField(label: "Dose") { PSValueText(text: String(format: "%.1fg", shot.dose), fontSize: 13.5) }
-                    PSField(label: "Water", suffix: "\(PSFmt.number(shot.water))g") { PSValueText(text: String(format: "1:%.1f", shot.ratio), fontSize: 13.5) }
-                    PSField(label: "Grind") { PSValueText(text: shot.grindSetting.isEmpty ? "—" : shot.grindSetting, fontSize: 13.5) }
-                    PSField(label: "Water Temp") { PSValueText(text: formattedTemp(shot.waterTemp), fontSize: 13.5) }
-                    PSField(label: "Bloom Water") { PSValueText(text: shot.bloomWater.map { "\(PSFmt.number($0))g" } ?? "—", fontSize: 13.5) }
-                    PSField(label: "Bloom Time") { PSValueText(text: shot.bloomTime.map(PSFmt.clock) ?? "—", fontSize: 13.5) }
-                    PSField(label: "Pours") { PSValueText(text: shot.pourCount.map(String.init) ?? "—", fontSize: 13.5) }
+                    numberRow("Dose", String(format: "%.1fg", shot.dose))
+                    PSField(label: "Water", suffix: PourFormat.grams(shot.water)) { PSValueText(text: String(format: "1:%.1f", shot.ratio), fontSize: 13.5) }
+                    numberRow("Grind", shot.grindSetting.isEmpty ? "—" : shot.grindSetting)
+                    numberRow("Water Temp", formattedTemp(shot.waterTemp))
+                    if pours.isEmpty {
+                        numberRow("Bloom Water", shot.bloomWater.map(PourFormat.grams) ?? "—")
+                        numberRow("Bloom Time", shot.bloomTime.map(PSFmt.clock) ?? "—")
+                        numberRow("Pours", shot.pourCount.map(String.init) ?? "—")
+                    } else {
+                        numberRow("Bloom", PourFormat.bloom(water: shot.bloomWater, time: shot.bloomTime))
+                        ForEach(Array(pours.enumerated()), id: \.offset) { i, pour in
+                            numberRow("Pour \(i + 1)", PourFormat.pour(pour))
+                        }
+                        numberRow("Drawdown", PourFormat.drawdown(pouringEnd: shot.pouringEndTime, brewTime: shot.brewTime).map(PSFmt.clock) ?? "—")
+                    }
                     PSField(label: "Total Brew Time", last: true) { PSValueText(text: shot.brewTime.map(PSFmt.clock) ?? "—", fontSize: 13.5) }
                 }
             }
         }
     }
 
+    private func numberRow(_ label: String, _ value: String) -> some View {
+        PSField(label: label) { PSValueText(text: value, fontSize: 13.5) }
+    }
+
+    /// Brew edit: grind, dose and temperature, then the bloom, the pours
+    /// (`PourEditor`, which also shows the total water and ratio) and the
+    /// total time, in the order they happen.
     @ViewBuilder
     private var pourOverEditableCard: some View {
         PSSection("Settings") {
@@ -446,23 +459,35 @@ struct ShotDetailView: View {
                 VStack(spacing: 0) {
                     GrindSettingField(text: $dGrind)
                     SliderField(label: "Dose / Coffee", value: $dDose, range: 10...40, step: 0.1, unit: "g", decimals: 1)
-                    SliderField(label: "Water", value: $dWater, range: 150...700, step: 1, unit: "g", decimals: 0)
                     SliderField(
                         label: "Water Temp",
                         value: tempBinding(celsius: $dWaterTemp),
                         range: tempUnit == .celsius ? 70...105 : 158...221,
                         step: tempUnit == .celsius ? 0.5 : 1,
                         unit: tempUnit.label,
-                        decimals: tempUnit == .celsius ? 1 : 0
+                        decimals: tempUnit == .celsius ? 1 : 0,
+                        last: true
                     )
-                    OptionalStepperRow(label: "Bloom Water", value: $dBloomWater, step: 5, range: 5...200, unit: "g",
-                                       seed: { max(5, (dDose * 2 / 5).rounded() * 5) })
-                    OptionalStepperRow(label: "Bloom Time", value: $dBloomTime, step: 5, range: 5...300, clock: true,
-                                       seed: { 45 })
-                    OptionalStepperRow(label: "Pours", value: Binding(int: $dPourCount), step: 1, range: 1...12,
-                                       seed: { 3 })
-                    OptionalStepperRow(label: "Total Brew Time", value: $dBrewTime, step: 5, range: 30...1200, clock: true,
-                                       last: true, seed: { 210 })
+                }
+                .padding(.horizontal, 14)
+                .padding(.vertical, 4)
+            }
+        }
+        PSSection("Bloom and pours") {
+            PSCard {
+                VStack(spacing: 0) {
+                    PSOptionalStepperRow(label: "Bloom Water", value: $dBloomWater, step: 5, range: 5...200, unit: "g",
+                                         approximate: true,
+                                         seed: { max(5, (dDose * BrewDefaults.PourOver.bloomRatio / 5).rounded() * 5) })
+                    PSOptionalStepperRow(label: "Bloom Time", value: $dBloomTime, step: 5, range: 5...300, clock: true,
+                                         seed: { BrewDefaults.PourOver.bloomTime })
+                    PourEditor(pours: $dPours, times: .recorded, dose: dDose)
+                    PSOptionalStepperRow(label: "Total Brew Time", value: $dBrewTime, step: 5, range: 30...1200, clock: true,
+                                         last: true,
+                                         seed: {
+                                             max(BrewDefaults.PourOver.brewTime,
+                                                 (dPours.last?.endTime ?? 0) + BrewDefaults.PourOver.pourWait)
+                                         })
                 }
                 .padding(.horizontal, 14)
                 .padding(.vertical, 4)
@@ -567,11 +592,24 @@ struct ShotDetailView: View {
         dPaperFilter = shot.usedPaperFilter
         dGrind = shot.grindSetting
         dBrewerID = shot.brewer?.persistentModelID
-        dWater = shot.water
+        dStrength = shot.strength
         dBloomWater = shot.bloomWater
         dBloomTime = shot.bloomTime
-        dPourCount = shot.pourCount
         dBrewTime = shot.brewTime
+        let pours = shot.pours
+        if shot.method == .pourOver && pours.isEmpty {
+            // Logged before per-pour data: suggest pours that keep its water.
+            dPours = PourEditing.suggestedPours(
+                forLegacyBrewWithDose: shot.dose,
+                water: shot.water,
+                bloomWater: shot.bloomWater,
+                bloomTime: shot.bloomTime,
+                pourCount: shot.pourCount,
+                brewTime: shot.brewTime
+            )
+        } else {
+            dPours = pours
+        }
     }
 
     private func commitEdit(into shot: Shot) {
@@ -581,12 +619,13 @@ struct ShotDetailView: View {
         shot.dose = dDose
         shot.waterTemp = dWaterTemp
         if shot.method == .pourOver {
-            shot.water = dWater
             shot.bloomWater = dBloomWater
             shot.bloomTime = dBloomTime
-            shot.pourCount = dPourCount
+            // Also sets the pour count and the water (the last pour).
+            if !dPours.isEmpty { shot.pours = dPours }
             shot.brewTime = dBrewTime
             shot.brewer = draftBrewer
+            shot.strength = dStrength
         } else {
             shot.yield = dYield
             shot.pressure = dPressure
@@ -599,7 +638,8 @@ struct ShotDetailView: View {
         shot.rating = dRating
         shot.notes = dNotes
         shot.extraction = dExtraction
-        shot.tags = Array(dTags)
+        // Stable order, as the Log screen saves them.
+        shot.tags = TastingTag.allCases.filter(dTags.contains)
         // A shot always keeps a bean; only an explicit pick replaces it.
         if let bean = draftBean { shot.bean = bean }
         shot.grinder = draftGrinder

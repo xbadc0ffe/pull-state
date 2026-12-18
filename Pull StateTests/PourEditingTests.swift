@@ -1,0 +1,249 @@
+import Foundation
+import Testing
+@testable import Pull_State
+
+private func steps(_ weights: [Double], _ times: [Double?]? = nil) -> [PourStep] {
+    weights.enumerated().map { i, w in PourStep(weight: w, endTime: times?[i] ?? nil) }
+}
+
+struct PourFormatTests {
+    @Test func waterWeightsReadApproximate() {
+        #expect(PourFormat.grams(125) == "~125 g")
+        #expect(PourFormat.grams(40.5) == "~40.5 g")
+    }
+
+    @Test func pourRowShowsTheTimeWhenRecorded() {
+        #expect(PourFormat.pour(PourStep(weight: 125, endTime: 80)) == "~125 g · 1:20")
+        #expect(PourFormat.pour(PourStep(weight: 125, endTime: 80), target: true) == "~125 g · by 1:20")
+        #expect(PourFormat.pour(PourStep(weight: 210)) == "~210 g")
+        #expect(PourFormat.pour(PourStep(weight: 210), target: true) == "~210 g")
+    }
+
+    @Test func bloomLeavesOutWhatWasNotRecorded() {
+        #expect(PourFormat.bloom(water: 40, time: 45) == "~40 g · 0:45")
+        #expect(PourFormat.bloom(water: 40, time: nil) == "~40 g")
+        #expect(PourFormat.bloom(water: nil, time: 45) == "0:45")
+        #expect(PourFormat.bloom(water: nil, time: nil) == "—")
+    }
+
+    @Test func totalWaterAddsTheRatioOnlyWithADose() {
+        #expect(PourFormat.totalWater(300, dose: 20) == "~300 g · 1:15.0")
+        #expect(PourFormat.totalWater(250, dose: 15) == "~250 g · 1:16.7")
+        #expect(PourFormat.totalWater(300, dose: nil) == "~300 g")
+        #expect(PourFormat.totalWater(300, dose: 0) == "~300 g")
+        #expect(PourFormat.totalWater(nil, dose: 20) == "—")
+    }
+
+    @Test func drawdownRunsFromTheLastPourToTheEnd() {
+        #expect(PourFormat.drawdown(pouringEnd: 150, brewTime: 195) == 45)
+        #expect(PourFormat.drawdown(pouringEnd: nil, brewTime: 195) == nil)
+        #expect(PourFormat.drawdown(pouringEnd: 150, brewTime: nil) == nil)
+        #expect(PourFormat.drawdown(pouringEnd: 200, brewTime: 195) == nil)
+    }
+}
+
+struct PourEditingWeightTests {
+    @Test func stepsSnapToTheFiveGramGrid() {
+        #expect(PourEditing.stepped(125, by: 5, up: true) == 130)
+        #expect(PourEditing.stepped(125, by: 5, up: false) == 120)
+        #expect(PourEditing.stepped(127, by: 5, up: true) == 130)
+        #expect(PourEditing.stepped(127, by: 5, up: false) == 125)
+    }
+
+    @Test func aChangedWeightIsClampedBetweenItsNeighbours() {
+        let pours = steps([125, 210, 300])
+        #expect(PourEditing.settingWeight(400, at: 1, in: pours).map(\.weight) == [125, 300, 300])
+        #expect(PourEditing.settingWeight(100, at: 1, in: pours).map(\.weight) == [125, 125, 300])
+        #expect(PourEditing.settingWeight(-5, at: 0, in: pours).map(\.weight) == [0, 210, 300])
+        #expect(PourEditing.settingWeight(2000, at: 2, in: pours).map(\.weight) == [125, 210, 1500])
+        #expect(PourEditing.settingWeight(220, at: 1, in: pours).map(\.weight) == [125, 220, 300])
+    }
+
+    @Test func stepButtonsStopAtTheNeighbours() {
+        #expect(PourEditing.steppingWeight(at: 1, up: true, in: steps([125, 210, 300])).map(\.weight) == [125, 215, 300])
+        #expect(PourEditing.steppingWeight(at: 0, up: false, in: steps([125, 210, 300])).map(\.weight) == [120, 210, 300])
+        #expect(PourEditing.steppingWeight(at: 0, up: true, in: steps([125, 127, 300])).map(\.weight) == [127, 127, 300])
+    }
+
+    @Test func outOfOrderDataNeverBuildsAnInvertedRange() {
+        let pours = steps([210, 125, 300])
+        let bounds = PourEditing.weightBounds(at: 1, in: pours)
+        #expect(bounds.lowerBound <= bounds.upperBound)
+    }
+
+    @Test func anIndexOutsideTheListChangesNothing() {
+        let pours = steps([125, 210, 300])
+        #expect(PourEditing.settingWeight(50, at: 5, in: pours) == pours)
+        #expect(PourEditing.settingTime(50, at: -1, in: pours) == pours)
+    }
+}
+
+struct PourEditingTimeTests {
+    @Test func aTimeIsClampedBetweenTheRecordedNeighbours() {
+        let pours = steps([125, 210, 300], [80, nil, 150])
+        #expect(PourEditing.settingTime(200, at: 1, in: pours)[1].endTime == 150)
+        #expect(PourEditing.settingTime(10, at: 1, in: pours)[1].endTime == 80)
+        #expect(PourEditing.settingTime(100, at: 1, in: pours)[1].endTime == 100)
+        // Unrecorded pours in between are skipped.
+        #expect(PourEditing.timeBounds(at: 2, in: steps([1, 2, 3], [80, nil, nil])) == 80...1200)
+    }
+
+    @Test func clearingATimeMakesItUnrecorded() {
+        let pours = steps([125, 210], [80, 115])
+        #expect(PourEditing.settingTime(nil, at: 1, in: pours)[1].endTime == nil)
+        #expect(PourEditing.settingTime(nil, at: 1, in: pours)[0].endTime == 80)
+    }
+
+    @Test func timeStepsSnapAndLeaveUnrecordedPoursAlone() {
+        let pours = steps([125, 210, 300], [80.3, nil, 150])
+        #expect(PourEditing.steppingTime(at: 0, up: true, in: pours)[0].endTime == 85)
+        #expect(PourEditing.steppingTime(at: 0, up: false, in: pours)[0].endTime == 80)
+        #expect(PourEditing.steppingTime(at: 1, up: true, in: pours) == pours)
+    }
+
+    @Test func seedTimeFollowsTheDefaultPlanAfterTheLastRecordedTime() {
+        let none = steps([125, 210, 300])
+        #expect(PourEditing.seedTime(at: 0, in: none) == 80)
+        #expect(PourEditing.seedTime(at: 1, in: none) == 115)
+        #expect(PourEditing.seedTime(at: 2, in: none) == 150)
+        #expect(PourEditing.seedTime(at: 1, in: steps([125, 210, 300], [120, nil, nil])) == 125)
+        #expect(PourEditing.seedTime(at: 1, in: steps([125, 210, 300], [nil, nil, 100])) == 100)
+    }
+
+    @Test func recipeTargetTimesAreAllOrNothing() {
+        let seeded = PourEditing.seedingAllTimes(steps([125, 210, 300]))
+        #expect(seeded.map(\.endTime) == [80, 115, 150])
+        #expect(seeded.map(\.weight) == [125, 210, 300])
+        #expect(PourEditing.clearingTimes(seeded).allSatisfy { $0.endTime == nil })
+    }
+}
+
+struct PourEditingCountTests {
+    @Test func addingAPourPutsItFiveGramsAboveTheLast() {
+        let added = PourEditing.appendingPour(to: steps([125, 210, 300]), continueTimes: false)
+        #expect(added.map(\.weight) == [125, 210, 300, 305])
+        #expect(added.last?.endTime == nil)
+    }
+
+    @Test func aBrewsNewPourIsNeverGivenATime() {
+        let added = PourEditing.appendingPour(to: steps([125, 210, 300], [80, 115, 150]), continueTimes: false)
+        #expect(added.last?.endTime == nil)
+    }
+
+    @Test func aRecipesNewPourContinuesTheSpacing() {
+        let added = PourEditing.appendingPour(to: steps([125, 210, 300], [80, 115, 150]), continueTimes: true)
+        #expect(added.last == PourStep(weight: 305, endTime: 185))
+        let single = PourEditing.appendingPour(to: steps([300], [80]), continueTimes: true)
+        #expect(single.last?.endTime == 110)
+        let untimed = PourEditing.appendingPour(to: steps([125, 210]), continueTimes: true)
+        #expect(untimed.last?.endTime == nil)
+    }
+
+    @Test func countStaysBetweenOneAndSix() {
+        let six = steps([50, 100, 150, 200, 250, 300])
+        #expect(PourEditing.appendingPour(to: six, continueTimes: false) == six)
+        #expect(PourEditing.removingLastPour(from: six).count == 5)
+        #expect(PourEditing.removingLastPour(from: steps([300])) == steps([300]))
+        #expect(PourEditing.appendingPour(to: [], continueTimes: false).count == 1)
+    }
+
+    @Test func removingDropsTheLastPour() {
+        #expect(PourEditing.removingLastPour(from: steps([125, 210, 300])).map(\.weight) == [125, 210])
+    }
+}
+
+struct PourEditingBrewAndRecipeTests {
+    @Test func legacyBrewGetsPoursThatKeepItsWater() {
+        let pours = PourEditing.suggestedPours(
+            forLegacyBrewWithDose: 20, water: 300, bloomWater: nil, bloomTime: nil, pourCount: 3, brewTime: 210
+        )
+        #expect(pours.map(\.weight) == [125, 215, 300])
+        #expect(pours.allSatisfy { $0.endTime == nil })
+    }
+
+    @Test func legacyBrewWithoutACountGetsThreePours() {
+        let pours = PourEditing.suggestedPours(
+            forLegacyBrewWithDose: 15, water: 250, bloomWater: 30, bloomTime: 40, pourCount: nil, brewTime: nil
+        )
+        #expect(pours.count == 3)
+        #expect(pours.last?.weight == 250)
+        #expect(zip(pours, pours.dropFirst()).allSatisfy { $0.weight <= $1.weight })
+    }
+
+    @Test func legacyBrewKeepsItsPourCount() {
+        let pours = PourEditing.suggestedPours(
+            forLegacyBrewWithDose: 18, water: 280, bloomWater: 40, bloomTime: nil, pourCount: 4, brewTime: nil
+        )
+        #expect(pours.count == 4)
+        #expect(pours.last?.weight == 280)
+    }
+
+    @Test func savingSuggestedPoursKeepsALegacyBrewsWaterAndCount() {
+        let shot = Shot(method: .pourOver, dose: 20, water: 300, pourCount: 3)
+        #expect(shot.pours.isEmpty)
+        shot.pours = PourEditing.suggestedPours(
+            forLegacyBrewWithDose: shot.dose, water: shot.water, bloomWater: shot.bloomWater,
+            bloomTime: shot.bloomTime, pourCount: shot.pourCount, brewTime: shot.brewTime
+        )
+        #expect(shot.water == 300)
+        #expect(shot.pourCount == 3)
+        #expect(shot.pours.count == 3)
+    }
+
+    @Test func recipeArraysRoundTripAndDropPartialTimes() {
+        let pours = PourEditing.pours(weights: [125, 210, 300], times: [80, 115, 150])
+        #expect(pours == steps([125, 210, 300], [80, 115, 150]))
+        let arrays = PourEditing.recipeArrays(pours)
+        #expect(arrays.weights == [125, 210, 300])
+        #expect(arrays.times == [80, 115, 150])
+        #expect(PourEditing.recipeArrays(steps([125, 210], [80, nil])).times == nil)
+        #expect(PourEditing.pours(weights: [125, 210], times: [80]).allSatisfy { $0.endTime == nil })
+        #expect(PourEditing.pours(weights: nil, times: nil).isEmpty)
+    }
+
+    @Test func suggestPoursFillsAnEmptyRecipeFromTheDefaultPlan() {
+        let r = PourEditing.suggestingPours(for: PourOverRecipe())
+        #expect(r.pourWeights == [125, 210, 300])
+        #expect(r.pourTimes == [80, 115, 150])
+        #expect(r.pours == 3)
+        #expect(r.water == 300)
+        #expect(r.dose == 20)
+        #expect(r.bloomWater == 40)
+        #expect(r.bloomTime == 45)
+        #expect(r.brewTime == 195)
+        #expect(r.temp == nil)
+        #expect(r.grind == nil)
+    }
+
+    @Test func suggestPoursKeepsWhatTheRecipeAlreadyHas() {
+        let before = PourOverRecipe(grind: "6.5", dose: 18, water: 280, temp: 94, bloomWater: 36, pours: 4)
+        let r = PourEditing.suggestingPours(for: before)
+        #expect(r.grind == "6.5")
+        #expect(r.dose == 18)
+        #expect(r.temp == 94)
+        #expect(r.bloomWater == 36)
+        #expect(r.water == 280)
+        #expect(r.pours == 4)
+        #expect(r.pourWeights?.count == 4)
+        #expect(r.pourWeights?.last == 280)
+        #expect(r.pourTimes?.count == 4)
+    }
+}
+
+struct HistoryFilterTests {
+    @Test func noStrengthFilterLetsEverythingThrough() {
+        #expect(HistoryFilter.matchesStrength(nil, method: .espresso, strength: nil))
+        #expect(HistoryFilter.matchesStrength(nil, method: .pourOver, strength: .thin))
+    }
+
+    @Test func strengthMatchesOnlyABrewWithThatStrength() {
+        #expect(HistoryFilter.matchesStrength(.right, method: .pourOver, strength: .right))
+        #expect(!HistoryFilter.matchesStrength(.right, method: .pourOver, strength: .heavy))
+        #expect(!HistoryFilter.matchesStrength(.right, method: .pourOver, strength: nil))
+    }
+
+    @Test func strengthNeverMatchesAnEspressoShot() {
+        #expect(!HistoryFilter.matchesStrength(.thin, method: .espresso, strength: nil))
+        #expect(!HistoryFilter.matchesStrength(.thin, method: .espresso, strength: .thin))
+    }
+}

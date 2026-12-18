@@ -1,12 +1,18 @@
 import SwiftUI
 import SwiftData
 
-/// History's filter sheet. Method narrows to shots or brews; the paper filter
-/// section is espresso-only (hidden while filtering to pour over), and the
-/// Brewer section appears once a brewer exists.
+/// History's filter sheet. The rating filters come first, in the order an
+/// entry is rated (minimum stars, then extraction, strength and tasting
+/// notes), with Method between the stars and the rest because it decides
+/// which of them apply. Method narrows to shots or brews; Strength is
+/// pour over only (shown once a brew exists, hidden while filtering to
+/// espresso, and picking espresso clears it); the paper filter section is
+/// espresso-only (hidden while filtering to pour over), and the Brewer
+/// section appears once a brewer exists.
 struct FilterSheet: View {
     @Binding var filterMethod: BrewMethod?
     @Binding var filterEx: Extraction?
+    @Binding var filterStrength: BrewStrength?
     @Binding var filterRating: Int
     @Binding var filterBeanID: PersistentIdentifier?
     @Binding var filterMachineID: PersistentIdentifier?
@@ -19,6 +25,8 @@ struct FilterSheet: View {
     let machines: [Equipment]
     let brewers: [Equipment]
     let grinders: [Equipment]
+    /// Whether any pour over is logged; the Strength row needs one.
+    let hasBrews: Bool
 
     let onClose: () -> Void
 
@@ -38,7 +46,23 @@ struct FilterSheet: View {
 
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
-                    PSSectionLabel("Method").padding(.leading, 4).padding(.top, 4).padding(.bottom, 8)
+                    PSSectionLabel("Min rating").padding(.leading, 4).padding(.top, 4).padding(.bottom, 8)
+                    HStack(spacing: 6) {
+                        ForEach([0, 2, 3, 4, 5], id: \.self) { r in
+                            PSPill(
+                                label: r == 0 ? "Any" : "★\(r)+",
+                                active: filterRating == r,
+                                horizontalPadding: 8,
+                                verticalPadding: 9,
+                                fontSize: 12,
+                                action: { filterRating = r }
+                            )
+                            .frame(maxWidth: .infinity)
+                        }
+                    }
+                    .padding(.bottom, 14)
+
+                    PSSectionLabel("Method").padding(.leading, 4).padding(.bottom, 8)
                     HStack(spacing: 6) {
                         ForEach(BrewMethod.allCases) { m in
                             PSPill(
@@ -49,7 +73,9 @@ struct FilterSheet: View {
                                 fontSize: 12,
                                 action: {
                                     filterMethod = (filterMethod == m) ? nil : m
+                                    // Drop the filter the new method hides.
                                     if filterMethod == .pourOver { filterPaper = nil }
+                                    if filterMethod == .espresso { filterStrength = nil }
                                 }
                             )
                             .frame(maxWidth: .infinity)
@@ -73,6 +99,24 @@ struct FilterSheet: View {
                         }
                     }
                     .padding(.bottom, 14)
+
+                    if hasBrews && filterMethod != .espresso {
+                        PSSectionLabel("Strength").padding(.leading, 4).padding(.bottom, 8)
+                        HStack(spacing: 6) {
+                            ForEach(BrewStrength.allCases) { st in
+                                PSPill(
+                                    label: st.rawValue,
+                                    active: filterStrength == st,
+                                    horizontalPadding: 8,
+                                    verticalPadding: 9,
+                                    fontSize: 12,
+                                    action: { filterStrength = (filterStrength == st) ? nil : st }
+                                )
+                                .frame(maxWidth: .infinity)
+                            }
+                        }
+                        .padding(.bottom, 14)
+                    }
 
                     PSSectionLabel("Tasting notes").padding(.leading, 4).padding(.bottom, 8)
                     FlowLayout(spacing: 6, lineSpacing: 8) {
@@ -115,22 +159,6 @@ struct FilterSheet: View {
                     }
                     .padding(.bottom, 14)
                     }
-
-                    PSSectionLabel("Min rating").padding(.leading, 4).padding(.bottom, 8)
-                    HStack(spacing: 6) {
-                        ForEach([0, 2, 3, 4, 5], id: \.self) { r in
-                            PSPill(
-                                label: r == 0 ? "Any" : "★\(r)+",
-                                active: filterRating == r,
-                                horizontalPadding: 8,
-                                verticalPadding: 9,
-                                fontSize: 12,
-                                action: { filterRating = r }
-                            )
-                            .frame(maxWidth: .infinity)
-                        }
-                    }
-                    .padding(.bottom, 14)
 
                     PSSectionLabel("Beans").padding(.leading, 4).padding(.bottom, 8)
                     PSCard {
@@ -186,6 +214,7 @@ struct FilterSheet: View {
                         Button {
                             filterMethod = nil
                             filterEx = nil
+                            filterStrength = nil
                             filterRating = 0
                             filterBeanID = nil
                             filterMachineID = nil

@@ -515,14 +515,12 @@ struct ManualLogSheet: View {
     }
 
     /// An entry with `bean`'s suggested numbers (the defaults without one)
-    /// and nothing else filled in. The espresso pre-infusion pressure is kept
-    /// inside its slider's 0–4 bar.
+    /// and nothing else filled in. Recipe values are taken as they are, even
+    /// outside a slider's span (the slider shows them exactly).
     static func suggestedDraft(method: BrewMethod, bean: Bean? = nil) -> EntryDraft {
         switch method {
         case .espresso:
-            var draft = EntryDraft.from(plan: EspressoPlan.suggested(recipe: bean?.recipe ?? Recipe()))
-            draft.preInfPressure = min(max(draft.preInfPressure, 0), 4)
-            return draft
+            return EntryDraft.from(plan: EspressoPlan.suggested(recipe: bean?.recipe ?? Recipe()))
         case .pourOver:
             return EntryDraft.from(plan: PourOverPlan.suggested(recipe: bean?.pourOverRecipe ?? PourOverRecipe()))
         }

@@ -120,3 +120,36 @@ struct ManualLogSessionTests {
         #expect(again)
     }
 }
+
+/// A stored or recipe value outside a slider's span is never pulled into it
+/// unless the user changes it.
+@MainActor
+struct OutOfRangeValueTests {
+    @Test func manualLogKeepsARecipesOutOfRangePressure() throws {
+        let container = try ModelContainer(
+            for: Shot.self, Bean.self, Equipment.self, AppSettings.self,
+            configurations: ModelConfiguration(isStoredInMemoryOnly: true)
+        )
+        let bean = Bean(name: "Black Gold", bagNumber: 1, roaster: "Onyx", singleOrigin: true, process: .washed, roast: .light,
+                        recipe: Recipe(preInfPressure: 6, pullPressure: 13))
+        container.mainContext.insert(bean)
+        let draft = ManualLogSheet.suggestedDraft(method: .espresso, bean: bean)
+        #expect(draft.preInfPressure == 6)
+        #expect(draft.pressure == 13)
+        let shot = draft.makeShot(bean: bean, machine: nil, grinder: nil, brewer: nil)
+        #expect(shot.preInfPressure == 6)
+        #expect(shot.pressure == 13)
+    }
+
+    @Test func aSliderReadoutLeftAsShownKeepsTheExactValue() {
+        // A 6 bar shot on the 0–4 bar slider: opening the readout and
+        // leaving it writes nothing.
+        #expect(SliderField.typedValue("6.0", shown: "6.0", range: 0...4) == nil)
+        #expect(SliderField.typedValue(" 6.0 ", shown: "6.0", range: 0...4) == nil)
+        #expect(SliderField.typedValue("", shown: "6.0", range: 0...4) == nil)
+        #expect(SliderField.typedValue("abc", shown: "6.0", range: 0...4) == nil)
+        // A typed change is taken, clamped to the range.
+        #expect(SliderField.typedValue("3,5", shown: "6.0", range: 0...4) == 3.5)
+        #expect(SliderField.typedValue("9", shown: "6.0", range: 0...4) == 4)
+    }
+}

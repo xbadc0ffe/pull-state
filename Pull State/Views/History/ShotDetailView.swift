@@ -598,7 +598,9 @@ struct ShotDetailView: View {
         dYield = shot.yield
         dWaterTemp = shot.waterTemp
         dPressure = shot.pressure
-        dPreInfPressure = min(max(shot.preInfPressure, 0), 4)
+        // Loaded as stored, never re-ranged: a field the user doesn't touch
+        // saves back unchanged (the sliders show out-of-range values exactly).
+        dPreInfPressure = shot.preInfPressure
         dPre = shot.preInfusion
         dPull = shot.pull
         dRating = shot.rating

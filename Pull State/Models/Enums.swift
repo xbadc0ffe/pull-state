@@ -114,10 +114,26 @@ enum TastingTag: String, CaseIterable, Codable, Identifiable {
     case nutty
     case smoky
     case earthy
+    case berry
+    case sweet
+    case teaLike = "tealike"
 
     var id: String { rawValue }
 
-    var label: String { rawValue.capitalized }
+    var label: String {
+        self == .teaLike ? "Tea-like" : rawValue.capitalized
+    }
+}
+
+/// How strong a pour over brew tasted, single-select and optional. Separate
+/// from `Extraction` (sour / bitter) because a brew can be well extracted
+/// and still too thin or too heavy. Pour over only; see DESIGN.md §7.
+nonisolated enum BrewStrength: String, CaseIterable, Codable, Identifiable, Sendable {
+    case thin = "Thin"
+    case right = "Right"
+    case heavy = "Heavy"
+
+    var id: String { rawValue }
 }
 
 /// Sort options for the History tab.

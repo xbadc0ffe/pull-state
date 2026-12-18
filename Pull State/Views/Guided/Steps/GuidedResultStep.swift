@@ -12,16 +12,20 @@ struct GuidedResultStep: View {
         GuidedScrollPage(isAdjusting: model.isAdjusting) {
             GuidedLead("Weigh the shot and note the pressures.")
             GuidedStatStrip(stats: GuidedText.recordedPullStats(model.draft))
-            PSWeightTile(
-                label: "Yield",
-                value: $model.draft.yield,
-                range: BrewDefaults.Espresso.yieldRange,
-                step: BrewDefaults.Espresso.yieldStep,
-                decimals: 1,
-                hint: GuidedText.yieldHint(target: model.targetYield, yield: model.draft.yield, dose: model.draft.dose),
-                isAdjusting: $model.isAdjusting
-            )
-            .frame(maxWidth: 210)
+            // 210 pt wide where there is room, smaller on a short page so
+            // the gauges stay above the footer.
+            GuidedPageSized { h in
+                PSWeightTile(
+                    label: "Yield",
+                    value: $model.draft.yield,
+                    range: BrewDefaults.Espresso.yieldRange,
+                    step: BrewDefaults.Espresso.yieldStep,
+                    decimals: 1,
+                    hint: GuidedText.yieldHint(target: model.targetYield, yield: model.draft.yield, dose: model.draft.dose),
+                    isAdjusting: $model.isAdjusting
+                )
+                .frame(width: min(210, max(140, h - 320)))
+            }
             .frame(maxWidth: .infinity)
             HStack(spacing: 12) {
                 PSGaugeTile(

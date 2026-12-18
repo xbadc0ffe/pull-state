@@ -15,6 +15,13 @@ struct GuidedIllustration: View {
     /// Width over height of both drawings.
     static let aspect: CGFloat = 1.25
 
+    /// An instruction page's drawing: 150 pt where there is room, smaller
+    /// on a short page so what is under it (`rest` pt: the instructions and
+    /// any switch) stays above the footer.
+    static func height(forPage pageHeight: CGFloat, rest: CGFloat) -> CGFloat {
+        min(150, max(80, pageHeight - rest))
+    }
+
     var body: some View {
         Canvas { ctx, size in
             let lineWidth = max(1.2, size.height * 0.011)

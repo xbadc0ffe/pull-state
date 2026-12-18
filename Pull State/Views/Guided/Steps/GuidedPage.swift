@@ -4,13 +4,16 @@ import SwiftUI
 /// content column, and the footer (the round "next" arrow, or Review's and
 /// Rate's buttons) stays pinned under it so it is always in reach. Scrolling
 /// stops while an input tile is being slid, so the page can't move under
-/// the finger.
+/// the finger. The visible height goes to the content as
+/// `\.guidedPageHeight`, so a page can shrink a drawing or a tile to keep
+/// its controls above the footer on a small phone.
 struct GuidedScrollPage<Content: View, Footer: View>: View {
     let isAdjusting: Bool
     @ViewBuilder let content: () -> Content
     @ViewBuilder let footer: () -> Footer
 
     @Environment(\.psPalette) private var palette
+    @State private var visibleHeight: CGFloat = 600
 
     var body: some View {
         VStack(spacing: 0) {
@@ -22,7 +25,9 @@ struct GuidedScrollPage<Content: View, Footer: View>: View {
                 .padding(.top, 8)
                 .padding(.bottom, 20)
                 .psContentColumn()
+                .environment(\.guidedPageHeight, visibleHeight)
             }
+            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { visibleHeight = $0 }
             .scrollIndicators(.hidden)
             .scrollDisabled(isAdjusting)
             .scrollDismissesKeyboard(.interactively)
@@ -42,6 +47,20 @@ struct GuidedScrollPage<Content: View, Footer: View>: View {
                 .psContentColumn()
         }
     }
+}
+
+extension EnvironmentValues {
+    /// The visible height of the guided page's scrolling area.
+    @Entry var guidedPageHeight: CGFloat = 600
+}
+
+/// Builds its content from `\.guidedPageHeight`; it must sit inside the
+/// `GuidedScrollPage` content, where that value is set.
+struct GuidedPageSized<Content: View>: View {
+    @ViewBuilder let content: (CGFloat) -> Content
+    @Environment(\.guidedPageHeight) private var pageHeight
+
+    var body: some View { content(pageHeight) }
 }
 
 /// The prominent round "next" arrow at the foot of a non-timed page, in the

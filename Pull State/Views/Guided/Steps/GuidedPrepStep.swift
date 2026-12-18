@@ -12,9 +12,11 @@ struct GuidedPrepStep: View {
 
     var body: some View {
         GuidedScrollPage(isAdjusting: model.isAdjusting) {
-            GuidedIllustration(kind: .puck)
-                .frame(maxHeight: 150)
-                .frame(maxWidth: .infinity)
+            GuidedPageSized { h in
+                GuidedIllustration(kind: .puck)
+                    .frame(height: GuidedIllustration.height(forPage: h, rest: 390))
+            }
+            .frame(maxWidth: .infinity)
                 .padding(.top, 4)
             GuidedInstructions(heading: "Prep the puck", items: [
                 "Distribute the grounds evenly.",

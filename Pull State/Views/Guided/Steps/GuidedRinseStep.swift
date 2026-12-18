@@ -11,9 +11,11 @@ struct GuidedRinseStep: View {
 
     var body: some View {
         GuidedScrollPage(isAdjusting: model.isAdjusting) {
-            GuidedIllustration(kind: .rinse)
-                .frame(maxHeight: 150)
-                .frame(maxWidth: .infinity)
+            GuidedPageSized { h in
+                GuidedIllustration(kind: .rinse)
+                    .frame(height: GuidedIllustration.height(forPage: h, rest: 300))
+            }
+            .frame(maxWidth: .infinity)
                 .padding(.top, 4)
             GuidedInstructions(heading: "Rinse the filter", items: [
                 "Set the dripper and a paper filter on your server or mug.",

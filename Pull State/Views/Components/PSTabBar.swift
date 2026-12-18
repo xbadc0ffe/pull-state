@@ -80,50 +80,37 @@ struct BeanIcon: View {
     }
 }
 
+/// The custom tab bar. A tap selects a tab. The LOG item also opens the
+/// Espresso / Pour Over menu on a double tap or a long press
+/// (`LogTabTapDetector` holds the timing); the first tap of a double tap
+/// still selects Log at once. LOG reports its frame through
+/// `LogTabAnchorKey` so `MainTabView` can show the menu above it, and offers
+/// "Switch to …" as a VoiceOver action.
 struct PSTabBar: View {
     @Binding var selected: PSTab
+    /// What the Log tab currently logs.
+    var logMethod: BrewMethod = .espresso
+    /// Double tap or long press on LOG.
+    var onOpenLogMenu: () -> Void = {}
+    /// The VoiceOver "Switch to …" action on LOG.
+    var onPickLogMethod: (BrewMethod) -> Void = { _ in }
+
     @Environment(\.psPalette) private var palette
+    @State private var logTaps = LogTabTapDetector()
 
     var body: some View {
         HStack(spacing: 0) {
             ForEach(PSTab.allCases) { tab in
-                let isActive = tab == selected
-                Button {
-                    withAnimation(.easeOut(duration: 0.18)) {
-                        selected = tab
+                if tab == .log {
+                    logItem
+                } else {
+                    Button { select(tab) } label: {
+                        itemLabel(tab)
                     }
-                } label: {
-                    VStack(spacing: 3) {
-                        Group {
-                            if tab == .beans {
-                                BeanIcon(color: isActive ? palette.accent : palette.inkSoft)
-                            } else {
-                                Image(systemName: tab.systemImage)
-                                    .font(.system(size: 18, weight: .regular))
-                                    .foregroundStyle(isActive ? palette.accent : palette.inkSoft)
-                            }
-                        }
-                        .frame(width: 22, height: 22)
-                        Text(tab.label)
-                            .font(PSFont.body(10, weight: .semibold))
-                            .tracking(0.2)
-                            .foregroundStyle(isActive ? palette.ink : palette.inkSoft)
-                    }
-                    .frame(maxWidth: .infinity)
-                    .padding(.vertical, 8)
-                    .padding(.horizontal, 4)
-                    .background(
-                        RoundedRectangle(cornerRadius: 13, style: .continuous)
-                            .fill(isActive ? palette.card : Color.clear)
-                    )
-                    .overlay(
-                        RoundedRectangle(cornerRadius: 13, style: .continuous)
-                            .strokeBorder(isActive ? palette.line : Color.clear, lineWidth: 0.5)
-                    )
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(tab.accessibilityLabel)
+                    .accessibilityAddTraits(tab == selected ? [.isSelected] : [])
                 }
-                .buttonStyle(.plain)
-                .accessibilityLabel(tab.accessibilityLabel)
-                .accessibilityAddTraits(isActive ? [.isSelected] : [])
             }
         }
         .padding(5)
@@ -138,5 +125,68 @@ struct PSTabBar: View {
         .padding(.bottom, 6)
         .accessibilityElement(children: .contain)
         .accessibilityLabel("Tabs")
+    }
+
+    /// LOG is not a `Button`: a button would also fire when a long press is
+    /// released, selecting the tab under the menu. A tap gesture placed
+    /// before the long press keeps the two apart.
+    private var logItem: some View {
+        let other: BrewMethod = logMethod == .espresso ? .pourOver : .espresso
+        return itemLabel(.log)
+            .contentShape(Rectangle())
+            .onTapGesture {
+                let now = ProcessInfo.processInfo.systemUptime
+                switch logTaps.tap(at: now) {
+                case .select: select(.log)
+                case .openMenu: onOpenLogMenu()
+                }
+            }
+            .onLongPressGesture(minimumDuration: LogTabTapDetector.longPressDuration) {
+                onOpenLogMenu()
+            }
+            .anchorPreference(key: LogTabAnchorKey.self, value: .bounds) { $0 }
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(PSTab.log.accessibilityLabel)
+            .accessibilityValue(logMethod.label)
+            .accessibilityAddTraits(selected == .log ? [.isButton, .isSelected] : .isButton)
+            .accessibilityAction { select(.log) }
+            .accessibilityAction(named: "Switch to \(other.label)") { onPickLogMethod(other) }
+    }
+
+    private func select(_ tab: PSTab) {
+        withAnimation(.easeOut(duration: 0.18)) {
+            selected = tab
+        }
+    }
+
+    private func itemLabel(_ tab: PSTab) -> some View {
+        let isActive = tab == selected
+        return VStack(spacing: 3) {
+            Group {
+                if tab == .beans {
+                    BeanIcon(color: isActive ? palette.accent : palette.inkSoft)
+                } else {
+                    Image(systemName: tab.systemImage)
+                        .font(.system(size: 18, weight: .regular))
+                        .foregroundStyle(isActive ? palette.accent : palette.inkSoft)
+                }
+            }
+            .frame(width: 22, height: 22)
+            Text(tab.label)
+                .font(PSFont.body(10, weight: .semibold))
+                .tracking(0.2)
+                .foregroundStyle(isActive ? palette.ink : palette.inkSoft)
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.vertical, 8)
+        .padding(.horizontal, 4)
+        .background(
+            RoundedRectangle(cornerRadius: 13, style: .continuous)
+                .fill(isActive ? palette.card : Color.clear)
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: 13, style: .continuous)
+                .strokeBorder(isActive ? palette.line : Color.clear, lineWidth: 0.5)
+        )
     }
 }

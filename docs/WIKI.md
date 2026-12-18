@@ -8,13 +8,13 @@ The working reference for anyone (human or agent) touching this repo. DESIGN.md 
 
 | | |
 |---|---|
-| App | Pull State — local-only espresso shot logbook (pour over brews too, since 26.2) |
+| App | Pull State — local-only espresso shot logbook, with pour over brews too |
 | Platforms | iPhone + iPad (iOS / iPadOS 26.0+), single SwiftUI target + unit-test target |
 | Stack | SwiftUI, SwiftData, StoreKit 2, PhotosUI, Swift 6 language mode. No third-party dependencies |
 | Bundle ID | `com.badc0ffe.pullstate` |
 | Team | ZWS3TP3W3Z |
 | Repo | github.com/xbadc0ffe/pull-state (MIT) |
-| Current release | 1.4 (App Store) → 26.1.5 on TestFlight; 26.2.0 (pour over) next (version scheme: §5) |
+| Current release | App Store: 26.1.5. Newest TestFlight build: 26.2.0 (202611180911, 18 Nov 2026). Update this row with each upload (version scheme: §5) |
 | Tip-jar IAP | `com.badc0ffe.pullstate.tip`, non-consumable, nothing gated |
 
 ---
@@ -27,12 +27,11 @@ pull-state/
 ├── README.md / SECURITY.md / LICENSE
 ├── Pull State.xcodeproj/     single target "Pull State", shared scheme "Pull State"
 ├── Pull State/               app sources (see §3)
-├── Pull StateTests/          Swift Testing unit tests (recipe prompt rules, codable, formatters)
+├── Pull StateTests/          Swift Testing unit tests (espresso and pour over prompt rules, models and formatters, CSV, re-filing and Wipe Data, live deletes)
 ├── docs/
 │   ├── DESIGN.md             full design + behaviour spec (screens, data model, timer, IAP)
 │   ├── WIKI.md               this file
-│   ├── AUDIT-YYYY-MM-DD.md   dated audit reports; newest is the open backlog
-│   ├── PLAN-*.md             feature plans (status at the top; PLAN-pour-over.md is built)
+│   ├── TODO.md               pending work, the project's one TODO list
 │   └── privacy.html          privacy policy published via GitHub Pages
 ├── branding/                 app icon sources (light/dark) and the badc0ffe logo
 └── design/                   the original Claude Design prototype (one handoff zip: HTML + JSX)
@@ -104,33 +103,20 @@ xcodebuild test -scheme "Pull State" -destination 'platform=iOS Simulator,name=i
 
 - Releases are archived, signed with an App Store Connect API key and uploaded to TestFlight by the maintainer's release script, which is not part of this repo.
 - Build number (`CURRENT_PROJECT_VERSION`) is a `YYYYMMDDHHMM` timestamp set by the release script.
-- Marketing version is passed to the release script **and** should be bumped in `project.pbxproj` so the repo matches TestFlight.
-- Marketing versions are `<YY>.<major>.<minor>` from 26.1.5 on (1.0–1.4 were plain `1.x`). `YY` is the last two digits of the year the release ships. `major` goes up only for major updates and never resets, not even on a new year. `minor` goes up by one on every TestFlight or App Store upload and goes back to 0 when `major` goes up: 26.1.5 → 26.1.6 → 26.2.0 → 27.2.1. The App Store compares versions number by number (26.1.10 is above 26.1.9) and only needs each release to be higher than the live one, which this scheme always is; once a 26.x release is live, no 1.x version can be submitted again. Bump `minor` in `project.pbxproj` in the commit being shipped and pass the same version to the release script; only a `major` bump needs the user's go-ahead. 26.1.5 was uploaded twice (builds 202611041742 and 202611041806) before this rule, so 26.1.6 is next. Since every build has its own version, an App Store submission uses the version of the build picked for it. TestFlight has only the internal group, so a new version needs no beta review.
+- Marketing versions are `<YY>.<major>.<minor>` (1.0–1.4 were plain `1.x`). `YY` is the last two digits of the current year. `major` goes up only for major updates, with the maintainer's go-ahead, and never resets, not even on a new year. `minor` goes up with each meaningful change (usually each commit that changes the app, not a docs-only one) and goes back to 0 when `major` goes up: 26.2.0 → 26.2.1 → 26.3.0 → 27.3.1.
+- The version lives in `MARKETING_VERSION` in `project.pbxproj` (app target), and the release script is passed the same version. A version already on TestFlight is not uploaded again.
+- The App Store compares versions number by number (26.1.10 is above 26.1.9) and only needs each release to be higher than the live one, which this scheme always is; no 1.x version can be submitted again. An App Store submission uses the version of the build picked for it. TestFlight has only the internal group, so a new version needs no beta review.
 
 The shared scheme already selects `PullState.storekit` (Run → Options → StoreKit Configuration), so the tip jar works in the Simulator.
 
 ---
 
-## 6. Release history
-
-| Version | Highlights |
-|---|---|
-| 1.0 | Initial App Store release: Log / History / Beans / Hardware, SwiftData, tip jar |
-| 1.1 | Photos, recipe sheet, temperature unit, smarter recipe prompts, scrollable rating chart |
-| 1.2 | Full-width scroll, editable photo headers, paper-filter filter, light/dark icons |
-| 1.3 | Data protection entitlement, pre-infusion pressure, recipe-prompt toggle, slider scroll passthrough |
-| 1.4 | Pre-infusion pressure slider range, pull pressure label, Restore Purchases, version read from bundle |
-| 26.2.0 | **Pour over** (major bump, approved): Espresso / Pour Over switch on Log, brewers as hardware (Fellow Stagg [XF] and other drippers in the catalog), a pour over recipe per bag with its own Save / Adjust prompts, optional bloom water / pours / timer (bloom and total time), brews in History (POUR OVER tag, Method and Brewer filters, Brewer row in bulk edit, brew detail and edit), split rating charts per method on the bean page, "What do you brew?" in onboarding, Method and pour over columns appended to the CSV. DESIGN.md §3.8 |
-| 26.1.5 | First release on the `<YY>.<major>.<minor>` scheme; its first TestFlight builds (202610302343, 202611012216) were labelled 1.5. Documentation pass (audit, wiki, CLAUDE.md), then the audit cleanup: Log state survives tab switches, °F recipe fix, notes no longer select-all, downscaled + cached photos, StoreKit transaction listener, Dynamic Type, accessibility, iOS-only build config, Swift 6, unit tests. Then (30 Oct) logging without setup: Source rows always shown and pulsing until set up, "+ New …" in every picker, hardware optional, bean named at save time (blank = "Unknown"); re-filing shots later (Shot edit with None / + New / grind, History Select → bulk edit, backfill offer when hardware is added, empty "Unknown" bean tidied away); About → Export shots (CSV) and Wipe Data (three scopes, double confirmation). Then (1 Nov, TestFlight feedback on build 202610302343): Export Shots became a row under Recipe Suggestions that asks first and shares a real `.csv` file, Wipe Data moved right under it; the Wipe Data crash (deleted hardware's photo read during a redraw) fixed via the display-safe `photo`; sub-page top bars 1.5× larger, with Cancel replacing Back while editing. Then (4 Nov): renamed 1.5 → 26.1.5; About gained a **Website** row (badc0ffe.net) between Built by and Contact. Then (4 Nov, the audit's open decisions): deleting a bean keeps its shots under "Unknown" (bean→shots is now `.nullify`); dates follow the phone's region and 12/24-hour setting; the tab screens' "…", "+", Select and "+ Add" buttons are 1.5× larger; the App Store screenshots and duplicate design files left the repo |
-
----
-
-## 7. Where to look when…
+## 6. Where to look when…
 
 | Task | Start at |
 |---|---|
 | Change what happens after Save Shot | `Utilities/RecipePromptEvaluator.swift` (rules in DESIGN.md §3.1, tests in `Pull StateTests`) |
-| Pour over (anything) | DESIGN.md §3.8; `Shot.method`, `PourOverRecipe`, `PourOverPromptEvaluator` (tests in `PourOverPromptEvaluatorTests`), `LogScreen.commitPourOver` / `pourOverSettings`, `TimerStyle` in `DualTrackTimer.swift` |
+| Pour over (anything) | DESIGN.md §3.8; `Shot.method`, `PourOverRecipe`, `PourOverPromptEvaluator` (in `RecipePromptEvaluator.swift`; tests in `PourOverPromptEvaluatorTests`), `LogScreen.commitPourOver` / `pourOverSettings`, `TimerStyle` in `DualTrackTimer.swift` |
 | Add a field to a shot | `Models/Shot.swift` (inline default!), `LogScreen` state + `commitEspresso` / `commitPourOver`, `ShotDetailView` draft/commit, `ShotCSV`, DESIGN.md §4.2 |
 | Add a recipe field | `Models/Recipe.swift` (CodingKeys + decodeIfPresent), `RecipeBlock` + `RecipeSheet` (rows from `RecipeRows.swift`), preload in `LogScreen.preloadFromBean` |
 | Tweak colours or type | `Resources/Theme.swift` |
@@ -148,10 +134,10 @@ The shared scheme already selects `PullState.storekit` (Run → Options → Stor
 | Hardware autocomplete list | `Utilities/HardwareCatalog.swift` |
 | IAP | `Utilities/StoreManager.swift`, `AboutSheet`, `PullState.storekit` |
 | Privacy / App Store compliance | `PrivacyInfo.xcprivacy`, entitlements, `INFOPLIST_KEY_*` in pbxproj, `docs/privacy.html` |
-| Open bugs and cleanup backlog | newest `docs/AUDIT-*.md` |
+| Pending work | `docs/TODO.md` |
 
 ---
 
-## 8. Deferred (V2) — do not build without scoping
+## 7. Deferred (V2) — do not build without scoping
 
-Barcode scanning, AI shot diagnosis, iCloud sync, Home Screen widget, share-as-image, cross-bean charts. See DESIGN.md §17. (CSV export shipped in 26.1.5.)
+Barcode scanning, AI shot diagnosis, iCloud sync, Home Screen widget, share-as-image, cross-bean charts, other brew methods, Bluetooth devices. See DESIGN.md §17.

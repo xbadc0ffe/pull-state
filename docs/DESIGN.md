@@ -862,6 +862,8 @@ Per `CLAUDE.md`, **not** in v1 — do not implement until explicitly scoped:
 - Home Screen widget
 - Share-shot-as-image card
 - Rating trend charts beyond the per-bean sparkline
+- Brew methods other than espresso and pour over (AeroPress, French press, cold brew); `Shot.method` leaves room for them
+- Talking to a brewer or scale over Bluetooth (the app makes no network or device connections)
 
 These are deliberate omissions, not unbuilt features. The data model and architecture leave room for each: `Bean.ratingTrend` is the seed for richer charts; the on-device-only model is what makes iCloud sync a v2 add rather than a refactor. (CSV export of shot history was on this list until it was requested for 26.1.5; it now lives on the About sheet, §10.3.)
 

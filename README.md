@@ -9,11 +9,12 @@ See the [App Store listing](https://apps.apple.com/app/id6765922700).
 ## Features
 
 - Shot logging with a dual-track pre-infusion + pull timer — no setup required: hardware is optional and a missing bean is named when you save
+- Pour over brews from the same Log screen (Espresso | Pour Over switch): dose, water and a live ratio, with optional bloom water, pour count and a two-tap bloom / total timer, and a separate pour over recipe per bean
 - Fix shots up later: change a shot's bean, machine or grinder, bulk-edit a selection in History, or apply newly added hardware to past shots
 - Per-bean recipes (grind, dose, yield, water temperature, pre-infusion and pull times and pressures), preloaded onto the Log screen and updated through smart "Save recipe?" / "Adjust recipe?" prompts
-- Equipment library for espresso machines and grinders, with autocomplete catalog and live shot counts
+- Equipment library for espresso machines, grinders and pour over brewers, with autocomplete catalog and live shot counts
 - Bean library with bag numbering, photos, processing details, the bag's claimed tasting notes, and a per-bean rating trend chart
-- Filterable and sortable shot history (extraction, tasting tags, rating, bean, machine, grinder, with/without paper filter)
+- Filterable and sortable shot history (method, extraction, tasting tags, rating, bean, machine, brewer, grinder, with/without paper filter)
 - CSV export of the whole shot history via the share sheet, and a Wipe Data option (shots only, all logged data, or a full reset)
 - Tip-jar in-app purchase — no features are gated behind it
 - Light / dark / system appearance and Celsius / Fahrenheit, selectable from Onboarding and About
@@ -37,8 +38,10 @@ The shared **Pull State** scheme references `Pull State/Resources/PullState.stor
 Unit tests (Swift Testing) live in `Pull StateTests` and run with ⌘U or:
 
 ```
-xcodebuild test -scheme "Pull State" -destination 'platform=iOS Simulator,name=iPhone 17'
+xcodebuild test -scheme "Pull State" -destination 'platform=iOS Simulator,name=iPhone 17' -collect-test-diagnostics never
 ```
+
+`-collect-test-diagnostics never` stops a crashing test from hanging the run.
 
 ## Architecture
 

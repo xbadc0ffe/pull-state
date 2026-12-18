@@ -1,12 +1,12 @@
 # Pull State — project instructions
 
-iOS/iPadOS espresso logbook. SwiftUI + SwiftData, single target, no dependencies, local-only data. Read `docs/WIKI.md` first (layout, conventions, ship flow); `docs/DESIGN.md` is the behaviour spec; the newest `docs/AUDIT-*.md` is the open backlog.
+iOS/iPadOS espresso logbook. SwiftUI + SwiftData, single target, no dependencies, local-only data. Read `docs/WIKI.md` first (layout, conventions, ship flow); `docs/DESIGN.md` is the behaviour spec; `docs/TODO.md` is the TODO list.
 
 ## Working here
 - Machine-specific notes (build machine, ship script, local paths) go in the git-ignored `CLAUDE.local.md`, never in this file or the docs.
-- Compile check (needs Xcode on macOS): `xcodebuild build -scheme "Pull State" -destination 'generic/platform=iOS' CODE_SIGNING_ALLOWED=NO`
-- Versions are `<YY>.<major>.<minor>` (WIKI.md §5). Every TestFlight/App Store upload gets the next minor version: bump `MARKETING_VERSION` in `Pull State.xcodeproj/project.pbxproj` (e.g. 26.1.5 → 26.1.6) in the commit being shipped and upload that same version. Major bumps are the user's call.
-- Commit messages follow the existing style: `v<version> <short summary>` for release passes (e.g. `v26.1.5 …`; older commits say `v1.x`), imperative otherwise.
+- Gate, before every commit: the compile check passes with no new warnings (needs Xcode on macOS): `xcodebuild build -scheme "Pull State" -destination 'generic/platform=iOS' CODE_SIGNING_ALLOWED=NO`. Before an upload, and when a change touches logic the unit tests cover, also run the unit tests (WIKI.md §5).
+- Versions are `<YY>.<major>.<minor>` (WIKI.md §5): the minor goes up with each meaningful change, not with each upload. The version lives in `MARKETING_VERSION` in `Pull State.xcodeproj/project.pbxproj` (app target); an upload uses the committed version. Major bumps are the user's call.
+- Commit messages follow the existing style: `v<version> <short summary>` for commits that raise the version (e.g. `v26.2.1 …`; older commits say `v1.x`), imperative otherwise.
 
 ## Code rules
 - SwiftUI only. UIKit is allowed solely as a small, documented utility (`Utilities/`, `SliderField`); explain *why* in the file header.
@@ -24,5 +24,5 @@ iOS/iPadOS espresso logbook. SwiftUI + SwiftData, single target, no dependencies
 - Features on the V2 list (DESIGN.md §17) are out of scope unless explicitly requested.
 
 ## Before reporting done
-- Compile check passes with no new warnings.
+- The gate passes.
 - DESIGN.md / WIKI.md updated if behaviour, data model, or build process changed.

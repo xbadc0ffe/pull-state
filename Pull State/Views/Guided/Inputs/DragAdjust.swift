@@ -74,13 +74,11 @@ nonisolated struct DragAdjuster: Sendable {
         let dt = time - previousTime
         if dt > 0 {
             let instant = abs(rise) / dt
-            if rise * lastRise < 0 {
-                // A reversal means the finger just stopped: start precise.
-                speed = instant
-            } else {
-                let blend = 1 - exp(-dt / DragAdjustTuning.speedTimeConstant)
-                speed += (instant - speed) * blend
-            }
+            let blend = 1 - exp(-dt / DragAdjustTuning.speedTimeConstant)
+            // A reversal means the finger just stopped: the smoothing
+            // restarts from rest, so turning back is precise.
+            let from = rise * lastRise < 0 ? 0 : speed
+            speed = from + (instant - from) * blend
         }
         if rise != 0 { lastRise = rise }
 
@@ -143,7 +141,8 @@ private struct PSDragAdjustActiveKey: EnvironmentKey {
 extension EnvironmentValues {
     /// True inside a `psDragAdjust` view while its value is being slid, so
     /// the view's own drawing can show the active state (the tiles turn
-    /// their outline and readout accent).
+    /// their outline and readout accent). Setting it from outside also
+    /// shows the active look, for previews and screenshots.
     var psDragAdjustActive: Bool {
         get { self[PSDragAdjustActiveKey.self] }
         set { self[PSDragAdjustActiveKey.self] = newValue }
@@ -204,8 +203,9 @@ private struct DragAdjustModifier: ViewModifier {
     private var active: Bool { adjuster != nil }
 
     func body(content: Content) -> some View {
-        content
-            .environment(\.psDragAdjustActive, active)
+        let active = active
+        return content
+            .transformEnvironment(\.psDragAdjustActive) { $0 = $0 || active }
             .scaleEffect(active && !reduceMotion ? 1.03 : 1)
             .animation(.snappy(duration: 0.18), value: active)
             .contentShape(Rectangle())

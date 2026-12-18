@@ -51,7 +51,8 @@ nonisolated enum StopwatchGuide {
 /// Guidance on the rim gives the hands a job: an accent arc from the
 /// seconds hand to `pourUntil` (keep pouring until the hand reaches its
 /// end), then a gap (wait), then a green arc over `target` (tap while the
-/// hand is in it). Only the next minute is drawn. Inside `target` the rim
+/// hand is in it). Only the next minute is drawn, and nothing once stopped
+/// (the idle face does show them, as a preview). Inside `target` the rim
 /// and the digits turn `palette.good`, as the Log timer's green window does
 /// (DESIGN.md §6), and one success haptic plays when a running timer enters
 /// it. The hands keep moving under Reduce Motion: they carry information.
@@ -104,6 +105,7 @@ struct PSStopwatch: View {
                 StopwatchFace(
                     elapsed: elapsed(at: context.date),
                     running: running,
+                    stopped: frozenElapsed != nil,
                     pourUntil: pourUntil,
                     target: target,
                     title: title,
@@ -123,6 +125,7 @@ struct PSStopwatch: View {
 private struct StopwatchFace: View {
     let elapsed: Double
     let running: Bool
+    let stopped: Bool
     let pourUntil: Double?
     let target: ClosedRange<Double>?
     let title: String
@@ -146,7 +149,7 @@ private struct StopwatchFace: View {
                     .psShadow(strong: true)
                 dial(diameter: d)
                 Circle()
-                    .strokeBorder(inTarget ? palette.good : palette.lineStrong, lineWidth: inTarget ? d * 0.014 : 1)
+                    .strokeBorder(inTarget ? palette.good : palette.lineStrong, lineWidth: inTarget ? d * 0.011 : 1)
 
                 VStack(spacing: d * 0.012) {
                     Text(title.uppercased())
@@ -192,33 +195,35 @@ private struct StopwatchFace: View {
             for i in 0..<60 {
                 let a = Double(i) / 60 * 2 * .pi - .pi / 2
                 if i % 5 == 0 {
-                    major.move(to: point(a, r * 0.90))
-                    major.addLine(to: point(a, r * 0.80))
+                    major.move(to: point(a, r * 0.87))
+                    major.addLine(to: point(a, r * 0.77))
                 } else {
-                    minor.move(to: point(a, r * 0.90))
-                    minor.addLine(to: point(a, r * 0.855))
+                    minor.move(to: point(a, r * 0.87))
+                    minor.addLine(to: point(a, r * 0.825))
                 }
             }
             ctx.stroke(minor, with: .color(palette.inkMuted.opacity(0.45)), style: StrokeStyle(lineWidth: d * 0.005, lineCap: .round))
             ctx.stroke(major, with: .color(palette.inkMuted.opacity(0.8)), style: StrokeStyle(lineWidth: d * 0.009, lineCap: .round))
 
-            // Guidance arcs on the rim, sampled so direction is never in doubt.
+            // Guidance arcs on the rim, sampled so direction is never in
+            // doubt. Not when stopped: there is nothing left to guide.
             func arc(_ span: ClosedRange<Double>) -> Path {
+                let radius = r * 0.925
                 var p = Path()
-                p.move(to: point(angle(span.lowerBound), r * 0.945))
+                p.move(to: point(angle(span.lowerBound), radius))
                 var t = span.lowerBound + 0.25
                 while t < span.upperBound {
-                    p.addLine(to: point(angle(t), r * 0.945))
+                    p.addLine(to: point(angle(t), radius))
                     t += 0.25
                 }
-                p.addLine(to: point(angle(span.upperBound), r * 0.945))
+                p.addLine(to: point(angle(span.upperBound), radius))
                 return p
             }
             let arcStyle = StrokeStyle(lineWidth: d * 0.026, lineCap: .round)
-            if let pourUntil, let span = StopwatchGuide.visibleSpan(from: elapsed, to: pourUntil, now: elapsed) {
+            if !stopped, let pourUntil, let span = StopwatchGuide.visibleSpan(from: elapsed, to: pourUntil, now: elapsed) {
                 ctx.stroke(arc(span), with: .color(palette.accent.opacity(0.85)), style: arcStyle)
             }
-            if let target, let span = StopwatchGuide.visibleSpan(from: target.lowerBound, to: target.upperBound, now: elapsed) {
+            if !stopped, let target, let span = StopwatchGuide.visibleSpan(from: target.lowerBound, to: target.upperBound, now: elapsed) {
                 ctx.stroke(arc(span), with: .color(palette.good), style: arcStyle)
             }
 
@@ -234,8 +239,8 @@ private struct StopwatchFace: View {
             secondHand.move(to: point(secondAngle + .pi, r * 0.16))
             secondHand.addLine(to: point(secondAngle, r * 0.86))
             ctx.stroke(secondHand, with: .color(palette.accent.opacity(0.4)), style: StrokeStyle(lineWidth: d * 0.008, lineCap: .round))
-            let hub = d * 0.022
-            ctx.fill(Path(ellipseIn: CGRect(x: c.x - hub, y: c.y - hub, width: hub * 2, height: hub * 2)), with: .color(palette.accent.opacity(0.45)))
+            let hub = d * 0.013
+            ctx.fill(Path(ellipseIn: CGRect(x: c.x - hub, y: c.y - hub, width: hub * 2, height: hub * 2)), with: .color(palette.accent.opacity(0.3)))
         }
         .accessibilityHidden(true)
     }

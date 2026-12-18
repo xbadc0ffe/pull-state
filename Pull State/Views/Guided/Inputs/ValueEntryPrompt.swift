@@ -58,6 +58,9 @@ extension View {
 }
 
 /// Owns the draft text for `psValueEntry`, so each tile needs only a Bool.
+/// The alert runs on its own `showing` flag, raised one update after the
+/// draft is filled: an alert presented in the same update as the draft
+/// change opens with an empty field.
 private struct ValueEntryPrompt: ViewModifier {
     @Binding var isPresented: Bool
     let title: String
@@ -67,13 +70,22 @@ private struct ValueEntryPrompt: ViewModifier {
     let decimals: Int
 
     @State private var draft = ""
+    @State private var showing = false
 
     func body(content: Content) -> some View {
         content
-            .onChange(of: isPresented, initial: true) { _, shown in
-                if shown { draft = ValueEntryParser.format(value, decimals: decimals) }
+            .onChange(of: isPresented, initial: true) { _, wanted in
+                if wanted, !showing {
+                    draft = ValueEntryParser.format(value, decimals: decimals)
+                    showing = true
+                } else if !wanted, showing {
+                    showing = false
+                }
             }
-            .alert(title, isPresented: $isPresented) {
+            .onChange(of: showing) { _, now in
+                if !now { isPresented = false }
+            }
+            .alert(title, isPresented: $showing) {
                 TextField(unit, text: $draft)
                     .keyboardType(.decimalPad)
                 Button("Set") {

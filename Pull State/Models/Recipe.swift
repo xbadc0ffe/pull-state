@@ -67,18 +67,24 @@ nonisolated struct Recipe: Codable, Equatable, Sendable {
 /// suggests: the cumulative scale reading at the end of each pour (bloom
 /// included) and when each pour's step should end. `pours` and `water` stay
 /// as the summary (count and total). Write per-pour data through `setPours`,
-/// which keeps the summary in step. The reverse is kept too: setting `water`
-/// or `pours` to something the per-pour data no longer matches drops that
-/// data (it described a different recipe), so stale pours can never win
-/// over a value the user changed by hand.
+/// which keeps the summary in step. The reverse is kept too, so stale pours
+/// can never win over a value the user changed by hand: setting `water` to a
+/// total the last pour weight doesn't match drops the weights and the times
+/// together (they described a different recipe; with no weights, any change
+/// of `water` drops leftover times), and setting `pours` drops each list
+/// that no longer has one entry per pour.
 nonisolated struct PourOverRecipe: Codable, Equatable, Sendable {
     var grind: String?
     var dose: Double?
     var water: Double? {
         didSet {
-            guard let last = pourWeights?.last else { return }
-            if let water, abs(last - water) <= Self.weightMatchTolerance { return }
+            if let last = pourWeights?.last {
+                if let water, abs(last - water) <= Self.weightMatchTolerance { return }
+            } else if water == oldValue {
+                return
+            }
             pourWeights = nil
+            pourTimes = nil
         }
     }
     var temp: Double?

@@ -15,6 +15,8 @@ struct OptionalStepperRow: View {
     var decimals: Int = 0
     /// Show the value as m:ss (seconds) instead of a number + unit.
     var clock: Bool = false
+    /// Show "~" in front: pour over water weights are approximate.
+    var approximate: Bool = false
     var last: Bool = false
     /// Value used the first time + is tapped.
     let seed: () -> Double
@@ -24,7 +26,7 @@ struct OptionalStepperRow: View {
     private var valueText: String {
         guard let value else { return "Not recorded" }
         if clock { return PSFmt.clock(value) }
-        let n = String(format: "%.\(decimals)f", value)
+        let n = (approximate ? "~" : "") + String(format: "%.\(decimals)f", value)
         return unit.isEmpty ? n : "\(n) \(unit)"
     }
 
@@ -56,7 +58,7 @@ struct OptionalStepperRow: View {
             }
         }
         .accessibilityElement(children: .contain)
-        .accessibilityValue(value == nil ? "Not recorded" : valueText)
+        .accessibilityValue(value == nil ? "Not recorded" : valueText.replacingOccurrences(of: "~", with: "about "))
     }
 
     private func nudge(_ delta: Double) {

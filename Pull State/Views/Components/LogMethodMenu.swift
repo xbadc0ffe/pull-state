@@ -108,6 +108,47 @@ struct LogMethodMenu: View {
     }
 }
 
+/// The open `LogMethodMenu` over a clear layer that closes it on any tap,
+/// placed from the LOG item's frame (`LogTabAnchorKey`): the menu's
+/// bottom-left corner sits `gap` above the tab bar's top-left corner. Put it
+/// in an `overlayPreferenceValue(LogTabAnchorKey.self)` over the view that
+/// holds the tab bar.
+struct LogMethodMenuLayer: View {
+    let isPresented: Bool
+    let anchor: Anchor<CGRect>?
+    let current: BrewMethod
+    let onPick: (BrewMethod) -> Void
+    let onDismiss: () -> Void
+
+    /// The LOG item's inset inside the tab bar (`PSTabBar`'s padding).
+    static let itemInset: CGFloat = 5
+    /// Space between the menu and the tab bar.
+    static let gap: CGFloat = 8
+
+    var body: some View {
+        GeometryReader { proxy in
+            if isPresented, let anchor {
+                let item = proxy[anchor]
+                ZStack {
+                    Color.clear
+                        .contentShape(Rectangle())
+                        .ignoresSafeArea()
+                        .onTapGesture(perform: onDismiss)
+                        .accessibilityHidden(true)
+                    // The frame pins the menu's bottom edge (its `.top`
+                    // guide here) to y = 0; the offset then lifts it into place.
+                    LogMethodMenu(current: current, onPick: onPick, onDismiss: onDismiss)
+                        .alignmentGuide(.top) { $0[.bottom] }
+                        .offset(x: item.minX - Self.itemInset, y: item.minY - Self.itemInset - Self.gap)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+                }
+                .transition(.opacity)
+            }
+        }
+        .animation(.easeOut(duration: 0.15), value: isPresented)
+    }
+}
+
 private extension BrewMethod {
     var menuSymbol: String {
         switch self {

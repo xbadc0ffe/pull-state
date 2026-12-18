@@ -80,6 +80,13 @@ struct LogScreen: View {
                         startPoint: .top,
                         endPoint: .bottom
                     ))
+                    // Lit from above: a soft highlight at the top, a shade at
+                    // the bottom, so the disc reads as raised.
+                    .overlay(Circle().fill(LinearGradient(
+                        colors: [Color.white.opacity(0.12), .clear, Color.black.opacity(0.12)],
+                        startPoint: .top,
+                        endPoint: .bottom
+                    )))
                     .overlay(Circle().strokeBorder(Color.white.opacity(0.22), lineWidth: 1))
                     .psShadow(strong: true)
                 VStack(spacing: 6) {

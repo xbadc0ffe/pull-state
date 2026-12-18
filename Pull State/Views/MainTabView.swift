@@ -113,40 +113,15 @@ struct MainTabView: View {
         }
     }
 
-    /// The open method menu over a clear layer that closes it on any tap.
-    /// The menu's bottom-left corner sits 8 pt above the tab bar's top-left
-    /// corner (the LOG item is inset 5 pt inside the bar).
-    @ViewBuilder
     private func logMenuLayer(anchor: Anchor<CGRect>?) -> some View {
-        GeometryReader { proxy in
-            if showLogMenu, let anchor {
-                let item = proxy[anchor]
-                ZStack {
-                    Color.clear
-                        .contentShape(Rectangle())
-                        .ignoresSafeArea()
-                        .onTapGesture { closeLogMenu() }
-                        .accessibilityHidden(true)
-                    // The frame pins the menu's bottom edge (its `.top`
-                    // guide here) to y = 0; the offset then lifts it into place.
-                    LogMethodMenu(
-                        current: settings.logMethod,
-                        onPick: pickLogMethod,
-                        onDismiss: closeLogMenu
-                    )
-                    .alignmentGuide(.top) { $0[.bottom] }
-                    .offset(x: item.minX - Self.logMenuInset, y: item.minY - Self.logMenuInset - Self.logMenuGap)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-                }
-                .transition(.opacity)
-            }
-        }
-        .animation(.easeOut(duration: 0.15), value: showLogMenu)
+        LogMethodMenuLayer(
+            isPresented: showLogMenu,
+            anchor: anchor,
+            current: settings.logMethod,
+            onPick: pickLogMethod,
+            onDismiss: closeLogMenu
+        )
     }
-
-    /// The LOG item's inset inside the tab bar, and the gap above the bar.
-    private static let logMenuInset: CGFloat = 5
-    private static let logMenuGap: CGFloat = 8
 
     private func pickLogMethod(_ method: BrewMethod) {
         if settings.logMethod != method {

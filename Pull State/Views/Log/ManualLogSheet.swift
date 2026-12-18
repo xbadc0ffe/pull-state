@@ -187,6 +187,7 @@ struct ManualLogSheet: View {
                 step: 5,
                 range: 5...200,
                 unit: "g",
+                approximate: true,
                 seed: { max(5, (draft.dose * BrewDefaults.PourOver.bloomRatio / 5).rounded() * 5) }
             )
             StepperValueRow(

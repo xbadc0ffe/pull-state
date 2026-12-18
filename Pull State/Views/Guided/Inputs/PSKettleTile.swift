@@ -3,8 +3,8 @@ import SwiftUI
 /// The water-temperature input for the guided flow: the same tile as
 /// `PSWeightTile` with a gooseneck-kettle outline. The binding is always
 /// Celsius (the stored unit); the readout, typing and stepping use the
-/// user's unit from `\.psTempUnit`, 0.5 °C or 1 °F per step, like the Log
-/// screen's temperature slider.
+/// user's unit from `\.psTempUnit`, one `TemperatureUnit.inputStep` (0.5 °C
+/// or 1 °F) per step, like the Manual Log temperature slider.
 struct PSKettleTile: View {
     let label: String
     @Binding var celsius: Double
@@ -29,11 +29,8 @@ struct PSKettleTile: View {
         self.hint = hint
     }
 
-    private var step: Double { unit == .celsius ? 0.5 : 1 }
     private var decimals: Int { unit == .celsius ? 1 : 0 }
-    private var range: ClosedRange<Double> {
-        unit.display(celsius: rangeCelsius.lowerBound)...unit.display(celsius: rangeCelsius.upperBound)
-    }
+    private var range: ClosedRange<Double> { unit.display(celsiusRange: rangeCelsius) }
     /// The value in the user's unit; writes convert back to Celsius.
     private var shown: Binding<Double> {
         Binding(
@@ -55,7 +52,7 @@ struct PSKettleTile: View {
         ) { stroke, lineWidth in
             KettleOutline(stroke: stroke, lineWidth: lineWidth)
         }
-        .psDragAdjust(value: shown, range: range, step: step, isAdjusting: $isAdjusting) {
+        .psDragAdjust(value: shown, range: range, step: unit.inputStep, isAdjusting: $isAdjusting) {
             typing = true
         }
         .accessibilityLabel(label)

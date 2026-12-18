@@ -399,20 +399,27 @@ struct ShotDetailView: View {
             PSCard {
                 VStack(spacing: 0) {
                     GrindSettingField(text: $dGrind)
-                    SliderField(label: "Dose", value: $dDose, range: 7...25, step: 0.1, unit: "g", decimals: 1)
-                    SliderField(label: "Yield", value: $dYield, range: 7...75, step: 0.1, unit: "g", decimals: 1)
+                    SliderField(label: "Dose", value: $dDose, range: BrewDefaults.Espresso.doseSliderRange,
+                                step: BrewDefaults.Espresso.doseStep, unit: "g", decimals: 1, entryRange: BrewDefaults.Espresso.doseRange)
+                    SliderField(label: "Yield", value: $dYield, range: BrewDefaults.Espresso.yieldSliderRange,
+                                step: BrewDefaults.Espresso.yieldStep, unit: "g", decimals: 1, entryRange: BrewDefaults.Espresso.yieldRange)
                     SliderField(
                         label: "Water Temp",
                         value: tempBinding(celsius: $dWaterTemp),
-                        range: tempUnit == .celsius ? 70...105 : 158...221,
-                        step: tempUnit == .celsius ? 0.5 : 1,
+                        range: tempUnit.display(celsiusRange: BrewDefaults.tempSliderRange),
+                        step: tempUnit.inputStep,
                         unit: tempUnit.label,
-                        decimals: tempUnit == .celsius ? 1 : 0
+                        decimals: tempUnit == .celsius ? 1 : 0,
+                        entryRange: tempUnit.display(celsiusRange: BrewDefaults.tempRange)
                     )
-                    SliderField(label: "Pre-Infusion Pressure", value: $dPreInfPressure, range: 0...4, step: 0.1, unit: "bar", decimals: 1)
-                    SliderField(label: "Pull Pressure", value: $dPressure, range: 4...12, step: 0.1, unit: "bar", decimals: 1)
-                    SliderField(label: "Pre-infusion", value: $dPre, range: 0...60, step: 0.1, unit: "s", decimals: 1)
-                    SliderField(label: "Pull", value: $dPull, range: 0...120, step: 0.1, unit: "s", decimals: 1)
+                    SliderField(label: "Pre-Infusion Pressure", value: $dPreInfPressure, range: BrewDefaults.Espresso.preInfPressureSliderRange,
+                                step: BrewDefaults.pressureStep, unit: "bar", decimals: 1, entryRange: BrewDefaults.pressureRange)
+                    SliderField(label: "Pull Pressure", value: $dPressure, range: BrewDefaults.Espresso.pullPressureSliderRange,
+                                step: BrewDefaults.pressureStep, unit: "bar", decimals: 1, entryRange: BrewDefaults.pressureRange)
+                    SliderField(label: "Pre-infusion", value: $dPre, range: BrewDefaults.Espresso.preInfTimeSliderRange,
+                                step: BrewDefaults.Espresso.timeStep, unit: "s", decimals: 1, entryRange: 0...BrewDefaults.typedTimeLimit)
+                    SliderField(label: "Pull", value: $dPull, range: BrewDefaults.Espresso.pullTimeSliderRange,
+                                step: BrewDefaults.Espresso.timeStep, unit: "s", decimals: 1, entryRange: 0...BrewDefaults.typedTimeLimit)
                     HStack {
                         Text("Paper Filter")
                             .font(PSFont.body(13, weight: .medium))
@@ -472,15 +479,17 @@ struct ShotDetailView: View {
             PSCard {
                 VStack(spacing: 0) {
                     GrindSettingField(text: $dGrind)
-                    SliderField(label: "Dose / Coffee", value: $dDose, range: 10...40, step: 0.1, unit: "g", decimals: 1)
+                    SliderField(label: "Dose / Coffee", value: $dDose, range: BrewDefaults.PourOver.doseSliderRange,
+                                step: BrewDefaults.PourOver.doseStep, unit: "g", decimals: 1, entryRange: BrewDefaults.PourOver.doseRange)
                     SliderField(
                         label: "Water Temp",
                         value: tempBinding(celsius: $dWaterTemp),
-                        range: tempUnit == .celsius ? 70...105 : 158...221,
-                        step: tempUnit == .celsius ? 0.5 : 1,
+                        range: tempUnit.display(celsiusRange: BrewDefaults.tempSliderRange),
+                        step: tempUnit.inputStep,
                         unit: tempUnit.label,
                         decimals: tempUnit == .celsius ? 1 : 0,
-                        last: true
+                        last: true,
+                        entryRange: tempUnit.display(celsiusRange: BrewDefaults.tempRange)
                     )
                 }
                 .padding(.horizontal, 14)
@@ -490,13 +499,15 @@ struct ShotDetailView: View {
         PSSection("Bloom and pours") {
             PSCard {
                 VStack(spacing: 0) {
-                    PSOptionalStepperRow(label: "Bloom Water", value: $dBloomWater, step: 5, range: 5...200, unit: "g",
-                                         approximate: true,
-                                         seed: { max(5, (dDose * BrewDefaults.PourOver.bloomRatio / 5).rounded() * 5) })
-                    PSOptionalStepperRow(label: "Bloom Time", value: $dBloomTime, step: 5, range: 5...300, clock: true,
+                    PSOptionalStepperRow(label: "Bloom Water", value: $dBloomWater, step: BrewDefaults.PourOver.weightStepperStep,
+                                         range: BrewDefaults.PourOver.bloomWaterRange, unit: "g", approximate: true,
+                                         seed: { PourEditing.seedBloomWater(dose: dDose) })
+                    PSOptionalStepperRow(label: "Bloom Time", value: $dBloomTime, step: BrewDefaults.PourOver.timeStepperStep,
+                                         range: BrewDefaults.PourOver.bloomTimeRange, clock: true,
                                          seed: { BrewDefaults.PourOver.bloomTime })
                     PourEditor(pours: $dPours, times: .recorded, dose: dDose)
-                    PSOptionalStepperRow(label: "Total Brew Time", value: $dBrewTime, step: 5, range: 30...1200, clock: true,
+                    PSOptionalStepperRow(label: "Total Brew Time", value: $dBrewTime, step: BrewDefaults.PourOver.timeStepperStep,
+                                         range: BrewDefaults.PourOver.brewTimeRange, clock: true,
                                          last: true,
                                          seed: {
                                              max(BrewDefaults.PourOver.brewTime,

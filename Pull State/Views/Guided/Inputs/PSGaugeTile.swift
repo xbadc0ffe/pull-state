@@ -2,7 +2,7 @@ import SwiftUI
 
 /// The pressure input for the guided espresso flow: the same tile as
 /// `PSWeightTile` with a round pressure-gauge outline whose needle follows
-/// the value. 0.1 bar per step.
+/// the value. `BrewDefaults.pressureStep` per step.
 struct PSGaugeTile: View {
     let label: String
     @Binding var value: Double
@@ -11,8 +11,6 @@ struct PSGaugeTile: View {
     var hint: String? = nil
 
     @State private var typing = false
-
-    static let step: Double = 0.1
 
     init(
         label: String,
@@ -47,7 +45,7 @@ struct PSGaugeTile: View {
         ) { stroke, lineWidth in
             GaugeOutline(stroke: stroke, lineWidth: lineWidth, fraction: fraction, span: range.upperBound - range.lowerBound)
         }
-        .psDragAdjust(value: $value, range: range, step: Self.step, isAdjusting: $isAdjusting) {
+        .psDragAdjust(value: $value, range: range, step: BrewDefaults.pressureStep, isAdjusting: $isAdjusting) {
             typing = true
         }
         .accessibilityLabel(label)

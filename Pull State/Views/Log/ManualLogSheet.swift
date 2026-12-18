@@ -190,11 +190,15 @@ struct ManualLogSheet: View {
     private var espressoSettings: some View {
         VStack(spacing: 0) {
             GrindSettingField(text: $draft.grind)
-            SliderField(label: "Dose / Weight In", value: $draft.dose, range: 7...25, step: 0.1, unit: "g", decimals: 1)
-            SliderField(label: "Yield / Weight Out", value: $draft.yield, range: 7...75, step: 0.1, unit: "g", decimals: 1)
+            SliderField(label: "Dose / Weight In", value: $draft.dose, range: BrewDefaults.Espresso.doseSliderRange,
+                        step: BrewDefaults.Espresso.doseStep, unit: "g", decimals: 1, entryRange: BrewDefaults.Espresso.doseRange)
+            SliderField(label: "Yield / Weight Out", value: $draft.yield, range: BrewDefaults.Espresso.yieldSliderRange,
+                        step: BrewDefaults.Espresso.yieldStep, unit: "g", decimals: 1, entryRange: BrewDefaults.Espresso.yieldRange)
             temperatureSlider
-            SliderField(label: "Pre-Infusion Pressure", value: $draft.preInfPressure, range: 0...4, step: 0.1, unit: "bar", decimals: 1)
-            SliderField(label: "Pull Pressure", value: $draft.pressure, range: 4...12, step: 0.1, unit: "bar", decimals: 1)
+            SliderField(label: "Pre-Infusion Pressure", value: $draft.preInfPressure, range: BrewDefaults.Espresso.preInfPressureSliderRange,
+                        step: BrewDefaults.pressureStep, unit: "bar", decimals: 1, entryRange: BrewDefaults.pressureRange)
+            SliderField(label: "Pull Pressure", value: $draft.pressure, range: BrewDefaults.Espresso.pullPressureSliderRange,
+                        step: BrewDefaults.pressureStep, unit: "bar", decimals: 1, entryRange: BrewDefaults.pressureRange)
             HStack {
                 Text("Paper Filter")
                     .font(PSFont.body(13, weight: .medium))
@@ -213,7 +217,8 @@ struct ManualLogSheet: View {
     private var pourOverSettings: some View {
         VStack(spacing: 0) {
             GrindSettingField(text: $draft.grind, placeholder: "e.g. \(BrewDefaults.PourOver.grindPlaceholder)")
-            SliderField(label: "Dose / Coffee", value: $draft.dose, range: 10...40, step: 0.1, unit: "g", decimals: 1)
+            SliderField(label: "Dose / Coffee", value: $draft.dose, range: BrewDefaults.PourOver.doseSliderRange,
+                        step: BrewDefaults.PourOver.doseStep, unit: "g", decimals: 1, entryRange: BrewDefaults.PourOver.doseRange)
             temperatureSlider
             OptionalStepperRow(
                 label: "Bloom Water",
@@ -225,11 +230,11 @@ struct ManualLogSheet: View {
                         amountsEdited = true
                     }
                 ),
-                step: 5,
-                range: 5...200,
+                step: BrewDefaults.PourOver.weightStepperStep,
+                range: BrewDefaults.PourOver.bloomWaterRange,
                 unit: "g",
                 approximate: true,
-                seed: { max(5, (draft.dose * BrewDefaults.PourOver.bloomRatio / 5).rounded() * 5) }
+                seed: { PourEditing.seedBloomWater(dose: draft.dose) }
             )
             StepperValueRow(
                 label: "Pours",
@@ -244,7 +249,7 @@ struct ManualLogSheet: View {
                     label: "Pour \(i + 1)",
                     sublabel: "Scale reading",
                     value: pourWeightBinding(i),
-                    step: BrewDefaults.PourOver.weightRounding,
+                    step: BrewDefaults.PourOver.weightStepperStep,
                     range: BrewDefaults.PourOver.pourWeightRange,
                     unit: "g",
                     spokenUnit: "grams",
@@ -265,10 +270,11 @@ struct ManualLogSheet: View {
                 get: { tempUnit.display(celsius: draft.temp) },
                 set: { draft.temp = tempUnit.toCelsius($0) }
             ),
-            range: tempUnit == .celsius ? 70...105 : 158...221,
-            step: tempUnit == .celsius ? 0.5 : 1,
+            range: tempUnit.display(celsiusRange: BrewDefaults.tempSliderRange),
+            step: tempUnit.inputStep,
             unit: tempUnit.label,
-            decimals: tempUnit == .celsius ? 1 : 0
+            decimals: tempUnit == .celsius ? 1 : 0,
+            entryRange: tempUnit.display(celsiusRange: BrewDefaults.tempRange)
         )
     }
 

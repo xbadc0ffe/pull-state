@@ -47,6 +47,14 @@ enum TemperatureUnit: String, Codable, CaseIterable, Identifiable {
     func toCelsius(_ value: Double) -> Double {
         self == .celsius ? value : (value - 32.0) * 5.0/9.0
     }
+
+    /// One step of a temperature input in this unit (`BrewDefaults`).
+    var inputStep: Double { self == .celsius ? BrewDefaults.tempStep : BrewDefaults.tempStepFahrenheit }
+
+    /// A Celsius range (`BrewDefaults.tempRange`, `tempSliderRange`) in this unit.
+    func display(celsiusRange r: ClosedRange<Double>) -> ClosedRange<Double> {
+        display(celsius: r.lowerBound)...display(celsius: r.upperBound)
+    }
 }
 
 /// Singleton row holding app-wide preferences: appearance, temperature unit,

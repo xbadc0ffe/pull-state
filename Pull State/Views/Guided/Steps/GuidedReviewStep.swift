@@ -83,7 +83,7 @@ struct GuidedReviewStep: View {
                 PSCard {
                     VStack(spacing: 0) {
                         GrindSettingField(text: $model.draft.grind, placeholder: "e.g. \(BrewDefaults.PourOver.grindPlaceholder)")
-                        doseRow(step: 0.5, range: BrewDefaults.PourOver.doseRange)
+                        doseRow(step: BrewDefaults.PourOver.doseStep, range: BrewDefaults.PourOver.doseRange)
                         temperatureRow
                     }
                     .padding(.horizontal, 14)
@@ -95,7 +95,7 @@ struct GuidedReviewStep: View {
                         StepperValueRow(
                             label: "Bloom Water",
                             value: bloomWater,
-                            step: BrewDefaults.PourOver.bloomWaterStep,
+                            step: BrewDefaults.PourOver.weightStepperStep,
                             range: BrewDefaults.PourOver.bloomWaterRange,
                             unit: "g",
                             spokenUnit: "grams",
@@ -107,7 +107,7 @@ struct GuidedReviewStep: View {
                                 label: "Pour \(i + 1)",
                                 sublabel: "Scale reading",
                                 value: pourWeight(i),
-                                step: BrewDefaults.PourOver.pourWeightStep,
+                                step: BrewDefaults.PourOver.weightStepperStep,
                                 range: BrewDefaults.PourOver.pourWeightRange,
                                 unit: "g",
                                 spokenUnit: "grams",
@@ -182,19 +182,17 @@ struct GuidedReviewStep: View {
 
     /// In the user's unit; stored as Celsius.
     private var temperatureRow: some View {
-        let celsius = tempUnit == .celsius
-        let range = BrewDefaults.tempRange
-        return StepperValueRow(
+        StepperValueRow(
             label: "Water Temp",
             value: Binding(
                 get: { tempUnit.display(celsius: model.draft.temp) },
                 set: { model.draft.temp = tempUnit.toCelsius($0) }
             ),
-            step: celsius ? 0.5 : 1,
-            range: tempUnit.display(celsius: range.lowerBound)...tempUnit.display(celsius: range.upperBound),
+            step: tempUnit.inputStep,
+            range: tempUnit.display(celsiusRange: BrewDefaults.tempRange),
             unit: tempUnit.label,
             spokenUnit: "degrees \(tempUnit.pickerLabel)",
-            decimals: celsius ? 1 : 0
+            decimals: tempUnit == .celsius ? 1 : 0
         )
     }
 

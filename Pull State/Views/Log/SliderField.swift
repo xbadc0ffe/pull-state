@@ -12,7 +12,10 @@ import UIKit
 /// The readout always shows the *actual* bound value, even when it lies
 /// outside `range` (a 75 s pull edited on a 0–120 s slider, a recipe
 /// temperature typed outside the slider span); only the thumb is pinned to
-/// the track's end. Dragging or typing then clamps into range; opening the
+/// the track's end. Dragging clamps into `range` (the track, e.g.
+/// `BrewDefaults.Espresso.preInfPressureSliderRange`); typing clamps into
+/// `entryRange` (the input's full range, e.g. `BrewDefaults.pressureRange`),
+/// so anything the guided flow accepts can be typed here too. Opening the
 /// readout and leaving its text as shown keeps the exact value, so a value
 /// the user doesn't change is saved back unchanged.
 ///
@@ -26,6 +29,8 @@ struct SliderField: View {
     let unit: String
     var decimals: Int = 1
     var last: Bool = false
+    /// What typing accepts; `range` when nil.
+    var entryRange: ClosedRange<Double>? = nil
 
     @Environment(\.psPalette) private var palette
     @State private var editing = false
@@ -183,7 +188,7 @@ struct SliderField: View {
 
     private func commit() {
         defer { editing = false }
-        if let n = Self.typedValue(draft, shown: formatted, range: range) {
+        if let n = Self.typedValue(draft, shown: formatted, range: entryRange ?? range) {
             value = n
         }
     }

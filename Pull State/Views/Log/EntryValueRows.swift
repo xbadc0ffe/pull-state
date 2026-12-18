@@ -132,9 +132,6 @@ struct TimeEntryRow: View {
     var clock: Bool = false
     var last: Bool = false
 
-    /// Longest time accepted, seconds.
-    static let maxSeconds: Double = 5999
-
     @Environment(\.psPalette) private var palette
     @State private var text = ""
     @FocusState private var focused: Bool
@@ -182,7 +179,7 @@ struct TimeEntryRow: View {
             if trimmed.isEmpty {
                 seconds = nil
             } else if let parsed = PSFmt.parseDuration(trimmed) {
-                seconds = min(parsed, Self.maxSeconds)
+                seconds = min(parsed, BrewDefaults.typedTimeLimit)
             }
         }
         .onChange(of: focused) { _, now in

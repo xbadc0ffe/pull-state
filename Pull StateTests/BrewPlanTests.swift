@@ -165,3 +165,49 @@ struct EspressoPlanTests {
         #expect(EspressoPlan.suggested(recipe: Recipe(dose: 17.3)).yield == 34.6)
     }
 }
+
+/// `BrewDefaults` is the one home for the entry controls' ranges and steps.
+struct BrewDefaultsTests {
+    private func contains(_ outer: ClosedRange<Double>, _ inner: ClosedRange<Double>) -> Bool {
+        outer.lowerBound <= inner.lowerBound && inner.upperBound <= outer.upperBound
+    }
+
+    @Test func everySliderTrackLiesInsideItsInputRange() {
+        #expect(contains(BrewDefaults.tempRange, BrewDefaults.tempSliderRange))
+        #expect(contains(BrewDefaults.Espresso.doseRange, BrewDefaults.Espresso.doseSliderRange))
+        #expect(contains(BrewDefaults.Espresso.yieldRange, BrewDefaults.Espresso.yieldSliderRange))
+        #expect(contains(BrewDefaults.pressureRange, BrewDefaults.Espresso.preInfPressureSliderRange))
+        #expect(contains(BrewDefaults.pressureRange, BrewDefaults.Espresso.pullPressureSliderRange))
+        #expect(contains(BrewDefaults.PourOver.doseRange, BrewDefaults.PourOver.doseSliderRange))
+        #expect(contains(0...BrewDefaults.typedTimeLimit, BrewDefaults.Espresso.pullTimeSliderRange))
+    }
+
+    @Test func temperatureStepsAndRangesFollowTheUnit() {
+        #expect(TemperatureUnit.celsius.inputStep == BrewDefaults.tempStep)
+        #expect(TemperatureUnit.fahrenheit.inputStep == BrewDefaults.tempStepFahrenheit)
+        #expect(TemperatureUnit.celsius.display(celsiusRange: BrewDefaults.tempSliderRange) == 70...105)
+        #expect(TemperatureUnit.fahrenheit.display(celsiusRange: BrewDefaults.tempSliderRange) == 158...221)
+    }
+
+    @Test func thePourEditorUsesTheSameNumbers() {
+        #expect(PourEditing.weightStep == BrewDefaults.PourOver.weightStepperStep)
+        #expect(PourEditing.timeStep == BrewDefaults.PourOver.timeStepperStep)
+        #expect(PourEditing.weightRange == BrewDefaults.PourOver.pourWeightRange)
+        #expect(PourEditing.timeRange == BrewDefaults.PourOver.pourTimeRange)
+        #expect(PourEditing.countRange == BrewDefaults.PourOver.pourCountRange)
+    }
+
+    @Test func anUnrecordedBloomWaterStartsAtTheBloomRatioOnTheStepperGrid() {
+        #expect(PourEditing.seedBloomWater(dose: 20) == 40)
+        #expect(PourEditing.seedBloomWater(dose: 18.2) == 35)
+        #expect(PourEditing.seedBloomWater(dose: 0) == BrewDefaults.PourOver.weightStepperStep)
+    }
+
+    @Test func aSliderRowTakesTypedValuesBeyondItsTrack() {
+        // Manual Log's pre-infusion row: a 0–4 bar track, typed up to 15 bar
+        // like the guided gauge.
+        let typed = SliderField.typedValue("6.5", shown: "2.0", range: BrewDefaults.pressureRange)
+        #expect(typed == 6.5)
+        #expect(SliderField.typedValue("20", shown: "2.0", range: BrewDefaults.pressureRange) == 15)
+    }
+}

@@ -17,14 +17,15 @@ import Foundation
 /// function returns a new list and leaves the input alone; an index outside
 /// the list changes nothing.
 enum PourEditing {
+    // The numbers live in `BrewDefaults`; these are short names for them.
     /// − / + on a pour's weight, grams; values snap to this grid.
-    static let weightStep: Double = 5
+    static let weightStep = BrewDefaults.PourOver.weightStepperStep
     /// − / + on a pour's end time, seconds; values snap to this grid.
-    static let timeStep: Double = 5
-    static let weightRange: ClosedRange<Double> = BrewDefaults.PourOver.pourWeightRange
-    /// End times, seconds from the start: up to 20 minutes, like Total Brew Time.
-    static let timeRange: ClosedRange<Double> = 0...1200
-    static let countRange: ClosedRange<Int> = BrewDefaults.PourOver.pourCountRange
+    static let timeStep = BrewDefaults.PourOver.timeStepperStep
+    static let weightRange = BrewDefaults.PourOver.pourWeightRange
+    /// End times, seconds from the start.
+    static let timeRange = BrewDefaults.PourOver.pourTimeRange
+    static let countRange = BrewDefaults.PourOver.pourCountRange
     /// Gap after the last target time for a pour added to a recipe that has
     /// only one timed pour, so no spacing to copy.
     static let fallbackTimeGap: Double = 30
@@ -38,6 +39,13 @@ enum PourEditing {
     static func settingWeight(_ weight: Double, at index: Int, in pours: [PourStep]) -> [PourStep] {
         guard pours.indices.contains(index) else { return pours }
         return PourWeights.setting(pour: index, to: clamp(weight, weightRange), bloomWater: nil, pours: pours).pours
+    }
+
+    /// The first value + gives an unrecorded bloom water (Manual Log, brew
+    /// edit): dose × `BrewDefaults.PourOver.bloomRatio` on the − / + grid,
+    /// at least one step.
+    static func seedBloomWater(dose: Double) -> Double {
+        max(weightStep, (dose * BrewDefaults.PourOver.bloomRatio / weightStep).rounded() * weightStep)
     }
 
     /// − / + on pour `index`: to the next 5 g mark below or above, the

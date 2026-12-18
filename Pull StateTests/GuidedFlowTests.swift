@@ -289,10 +289,11 @@ struct GuidedFlowTests {
     }
 
     @Test func lateScheduleMovesTheDrawdownTargetPastTheDefaultWindow() {
-        // Six pours after a 2:00 bloom: the last ends at 3:30, brew time 3:45.
+        // Six pours after a 2:00 bloom, 30 s each: the last ends at 5:00,
+        // brew time 5:15.
         let plan = PourOverPlan.suggested(recipe: PourOverRecipe(bloomTime: 120), pourCount: 6)
-        #expect(plan.brewTime == 225)
-        #expect(PourOverSchedule(plan: plan, recipeBrewTime: nil).drawdownTarget == 210...240)
+        #expect(plan.brewTime == 315)
+        #expect(PourOverSchedule(plan: plan, recipeBrewTime: nil).drawdownTarget == 300...330)
     }
 
     // MARK: - Espresso cues

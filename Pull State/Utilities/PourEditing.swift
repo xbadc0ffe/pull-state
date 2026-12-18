@@ -27,8 +27,9 @@ enum PourEditing {
     static let timeRange = BrewDefaults.PourOver.pourTimeRange
     static let countRange = BrewDefaults.PourOver.pourCountRange
     /// Gap after the last target time for a pour added to a recipe that has
-    /// only one timed pour, so no spacing to copy.
-    static let fallbackTimeGap: Double = 30
+    /// only one timed pour, so no spacing to copy: one pour's shortest slot
+    /// in a suggested plan (`minPourTime` + `pourWait`, 30 s).
+    static let fallbackTimeGap = BrewDefaults.PourOver.minPourTime + BrewDefaults.PourOver.pourWait
 
     // MARK: Weights
 

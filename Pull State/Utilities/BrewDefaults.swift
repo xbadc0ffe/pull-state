@@ -39,8 +39,9 @@ nonisolated enum BrewDefaults {
 
     /// The default pour over recipe: 20 g at 96 °C, 1:2 bloom for 45 s, then
     /// three pours to about 125 g, 210 g and 300 g, each poured slowly and
-    /// followed by about 15 s of waiting; pouring is finished around 2:30 and
-    /// the bed has drained by 3:00–3:30.
+    /// followed by about 15 s of waiting; pouring is finished around 2:30
+    /// (later for more pours or a long bloom, see `minPourTime`) and the bed
+    /// has drained by 3:00–3:30.
     nonisolated enum PourOver {
         static let temp: Double = 96
         static let dose: Double = 20
@@ -61,6 +62,10 @@ nonisolated enum BrewDefaults {
         static let pouringEndTime: Double = 150
         /// How long to wait after each pour before tapping on.
         static let pourWait: Double = 15
+        /// The shortest time a suggested pour gets for the pouring itself,
+        /// before its `pourWait`: a long bloom or many pours push the end of
+        /// pouring past `pouringEndTime` rather than squeeze the pours.
+        static let minPourTime: Double = 15
         /// When the bed should have drained, seconds from the start.
         static let brewTimeWindow: ClosedRange<Double> = 180...210
         /// The suggested total brew time: the middle of `brewTimeWindow`.

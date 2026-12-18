@@ -509,10 +509,7 @@ struct ShotDetailView: View {
                     PSOptionalStepperRow(label: "Total Brew Time", value: $dBrewTime, step: BrewDefaults.PourOver.timeStepperStep,
                                          range: BrewDefaults.PourOver.brewTimeRange, clock: true,
                                          last: true,
-                                         seed: {
-                                             max(BrewDefaults.PourOver.brewTime,
-                                                 (dPours.last?.endTime ?? 0) + BrewDefaults.PourOver.pourWait)
-                                         })
+                                         seed: { PourOverPlan.defaultBrewTime(lastPourEnd: dPours.last?.endTime) })
                 }
                 .padding(.horizontal, 14)
                 .padding(.vertical, 4)

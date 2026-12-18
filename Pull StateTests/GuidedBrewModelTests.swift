@@ -99,7 +99,7 @@ struct GuidedBrewModelTests {
         #expect(m.flow.pourCount == 4)
         #expect(m.flow.steps.contains(.pour(3)))
         #expect(m.draft.pours.map(\.weight) == [105, 170, 235, 300])
-        #expect(m.schedule.pours.map(\.endTime) == [71, 98, 124, 150])
+        #expect(m.schedule.pours.map(\.endTime) == [75, 105, 135, 165])
         // Pour weights stay with the user's dose.
         m.setDose(25)
         #expect(m.draft.pours.count == 4)

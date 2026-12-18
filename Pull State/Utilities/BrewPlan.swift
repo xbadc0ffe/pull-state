@@ -45,7 +45,12 @@ nonisolated struct PourOverPlan: Equatable, Sendable {
     ///
     /// Pour end times: the recipe's when it has one per pour; else evenly
     /// spaced from the end of the bloom so the last pour ends at 2:30
-    /// (later if that would leave under 15 s per pour), whole seconds.
+    /// (`pouringEndTime`), whole seconds. Each pour gets at least
+    /// `minPourTime` to pour plus `pourWait` to wait (15 + 15 s), so a long
+    /// bloom or many pours end later: 4 pours after a 45 s bloom end at 2:45,
+    /// 6 at 3:45.
+    ///
+    /// Brew time: the recipe's, else `defaultBrewTime(lastPourEnd:)`.
     static func suggested(recipe: PourOverRecipe, dose: Double? = nil, pourCount: Int? = nil) -> PourOverPlan {
         let recipeDose = recipe.dose ?? BrewDefaults.PourOver.dose
         let dose = max(0, dose ?? recipeDose)
@@ -95,18 +100,14 @@ nonisolated struct PourOverPlan: Equatable, Sendable {
         if let recipeTimes = recipe.pourTimes, recipeTimes.count == count {
             times = recipeTimes
         } else {
-            let end = max(
-                BrewDefaults.PourOver.pouringEndTime,
-                bloomTime + Double(count) * BrewDefaults.PourOver.pourWait
-            )
+            let slot = BrewDefaults.PourOver.minPourTime + BrewDefaults.PourOver.pourWait
+            let end = max(BrewDefaults.PourOver.pouringEndTime, bloomTime + Double(count) * slot)
             times = (1...count).map { i in
                 (bloomTime + (end - bloomTime) * Double(i) / Double(count)).rounded()
             }
         }
 
-        // The default drawdown never ends before the last pour has had its wait.
-        let brewTime = recipe.brewTime
-            ?? max(BrewDefaults.PourOver.brewTime, (times.last ?? 0) + BrewDefaults.PourOver.pourWait)
+        let brewTime = recipe.brewTime ?? defaultBrewTime(lastPourEnd: times.last)
 
         return PourOverPlan(
             dose: dose,
@@ -117,6 +118,14 @@ nonisolated struct PourOverPlan: Equatable, Sendable {
             pours: zip(weights, times).map { PourStep(weight: $0, endTime: $1) },
             brewTime: brewTime
         )
+    }
+
+    /// The suggested total brew time when the recipe has none:
+    /// `BrewDefaults.PourOver.brewTime` (3:15), but never before the last
+    /// pour has had its `pourWait` after it ends. Also the first value
+    /// brew edit's Total Brew Time + gives.
+    static func defaultBrewTime(lastPourEnd: Double?) -> Double {
+        max(BrewDefaults.PourOver.brewTime, (lastPourEnd ?? 0) + BrewDefaults.PourOver.pourWait)
     }
 
     /// Doses closer than this count as unchanged (no rescaling).

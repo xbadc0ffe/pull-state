@@ -90,14 +90,14 @@ struct PourOverPlanTests {
     @Test func otherPourCountsSpreadEvenly() {
         let four = PourOverPlan.suggested(recipe: PourOverRecipe(), pourCount: 4)
         #expect(weights(four) == [105, 170, 235, 300])
-        #expect(times(four) == [71, 98, 124, 150])
+        #expect(times(four) == [75, 105, 135, 165])   // 30 s a pour
 
         let one = PourOverPlan.suggested(recipe: PourOverRecipe(), pourCount: 1)
         #expect(one.pours == [PourStep(weight: 300, endTime: 150)])
 
         let six = PourOverPlan.suggested(recipe: PourOverRecipe(), pourCount: 6)
         #expect(weights(six) == [85, 125, 170, 215, 255, 300])
-        #expect(times(six) == [63, 80, 98, 115, 133, 150])
+        #expect(times(six) == [75, 105, 135, 165, 195, 225])
     }
 
     @Test func pourCountIsClamped() {
@@ -124,7 +124,7 @@ struct PourOverPlanTests {
         recipe.setPours(weights: [125, 210, 300], times: [80, 115, 150])
         let plan = PourOverPlan.suggested(recipe: recipe, pourCount: 4)
         #expect(weights(plan) == [105, 170, 235, 300])
-        #expect(times(plan) == [71, 98, 124, 150])
+        #expect(times(plan) == [75, 105, 135, 165])
     }
 
     @Test func threePoursWithRecipeWaterSpreadInsteadOfReference() {
@@ -134,13 +134,39 @@ struct PourOverPlanTests {
 
     @Test func aLongBloomStillLeavesTimeForEachPour() {
         let plan = PourOverPlan.suggested(recipe: PourOverRecipe(bloomTime: 140), pourCount: 2)
-        // 2:30 would leave 5 s per pour; each gets the 15 s wait instead.
-        #expect(times(plan) == [155, 170])
-        #expect(plan.brewTime == 195)
+        // 2:30 would leave 5 s per pour; each gets 15 s to pour and 15 s to
+        // wait instead.
+        #expect(times(plan) == [170, 200])
+        #expect(plan.brewTime == 215)
 
         let late = PourOverPlan.suggested(recipe: PourOverRecipe(bloomTime: 170), pourCount: 2)
-        #expect(times(late) == [185, 200])
-        #expect(late.brewTime == 215)
+        #expect(times(late) == [200, 230])
+        #expect(late.brewTime == 245)
+    }
+
+    /// The default 45 s bloom: up to 3 pours fit before 2:30; more pours
+    /// push the end of pouring, and the brew time follows.
+    @Test(arguments: [
+        (1, [150.0], 195.0),
+        (3, [80, 115, 150], 195),
+        (4, [75, 105, 135, 165], 195),
+        (5, [75, 105, 135, 165, 195], 210),
+        (6, [75, 105, 135, 165, 195, 225], 240),
+    ])
+    func everyPourGetsTimeToPourAndWait(count: Int, expected: [Double], brewTime: Double) {
+        let plan = PourOverPlan.suggested(recipe: PourOverRecipe(), pourCount: count)
+        #expect(times(plan) == expected)
+        #expect(plan.brewTime == brewTime)
+        // Every pour's slot is at least the shortest pour plus the wait.
+        let ends = [plan.bloomTime] + expected
+        let slot = BrewDefaults.PourOver.minPourTime + BrewDefaults.PourOver.pourWait
+        #expect(zip(ends, ends.dropFirst()).allSatisfy { $1 - $0 >= slot })
+    }
+
+    @Test func aRecipesBrewTimeWinsOverTheDefault() {
+        #expect(PourOverPlan.suggested(recipe: PourOverRecipe(brewTime: 170), pourCount: 6).brewTime == 170)
+        #expect(PourOverPlan.defaultBrewTime(lastPourEnd: nil) == 195)
+        #expect(PourOverPlan.defaultBrewTime(lastPourEnd: 225) == 240)
     }
 }
 

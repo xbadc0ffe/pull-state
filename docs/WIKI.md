@@ -9,7 +9,7 @@ The working reference for anyone (human or agent) touching this repo. DESIGN.md 
 | | |
 |---|---|
 | App | Pull State — local-only espresso shot logbook, with pour over brews too |
-| Platforms | iPhone + iPad (iOS / iPadOS 26.0+), single SwiftUI target + unit-test target |
+| Platforms | iPhone (portrait only) + iPad (iOS / iPadOS 26.0+), single SwiftUI target + unit-test target |
 | Stack | SwiftUI, SwiftData, StoreKit 2, PhotosUI, Swift 6 language mode. No third-party dependencies |
 | Bundle ID | `com.badc0ffe.pullstate` |
 | Team | ZWS3TP3W3Z |
@@ -27,9 +27,9 @@ pull-state/
 ├── README.md / SECURITY.md / LICENSE
 ├── Pull State.xcodeproj/     single target "Pull State", shared scheme "Pull State"
 ├── Pull State/               app sources (see §3)
-├── Pull StateTests/          Swift Testing unit tests (espresso and pour over prompt rules, models and formatters, CSV, re-filing and Wipe Data, live deletes)
+├── Pull StateTests/          Swift Testing unit tests (one file per area, §5)
 ├── docs/
-│   ├── DESIGN.md             full design + behaviour spec (screens, data model, timer, IAP)
+│   ├── DESIGN.md             full design + behaviour spec (screens, logging flow, data model, guided timer, IAP)
 │   ├── WIKI.md               this file
 │   ├── TODO.md               pending work, the project's one TODO list
 │   └── privacy.html          privacy policy published via GitHub Pages
@@ -44,13 +44,14 @@ Notes about a particular machine (build server, ship script, local paths) go in 
 | Folder | Contents |
 |---|---|
 | `Pull_StateApp.swift` | `@main`; builds the `ModelContainer`, installs `SelectAllOnFocus` |
-| `Models/` | SwiftData `@Model`s: `Shot` (espresso shot or pour over brew, by `method`), `Bean`, `Equipment`, `AppSettings`; value types `Recipe`, `PourOverRecipe`, `BeanRatingPoint`; enums (incl. `BrewMethod`); `PersistentModel.isDetached` (behind the display-safe `photo`) |
+| `Models/` | SwiftData `@Model`s: `Shot` (espresso shot or pour over brew, by `method`), `Bean`, `Equipment`, `AppSettings`; value types `Recipe`, `PourOverRecipe`, `PourStep`, `BeanRatingPoint`; enums (incl. `BrewMethod`, `BrewStrength`); `PersistentModel.isDetached` (behind the display-safe `photo`) |
 | `Resources/` | `Theme.swift` (palette, fonts, formatters, env keys), `PullState.storekit` |
-| `Utilities/` | `StoreManager` (StoreKit 2), `RecipePromptEvaluator` (pure prompt rules), `ShotReassignment` (re-filing shots, "Unknown" clean-up, hardware backfill), `ShotCSV` (CSV export + file), `ShareSheet` (share sheet for that file), `DataWiper` (Wipe Data scopes), `PSThumbnailCache`, `SeedData`, `HardwareCatalog`, `SwipeBackFix`, `SelectAllOnFocus` |
+| `Utilities/` | Logging rules as plain values: `BrewDefaults` (every tunable logging number), `BrewPlan` (suggested values), `GuidedBrew` (page order, one-button timeline), `GuidedFlow` (navigation, stopwatch cues, pour schedule), `GuidedText` (the guided flow's wording), `EntryDraft` (entry → `Shot`), `PourEditing` (pour editor rules, `PourFormat`), `RecipePromptEvaluator` (prompt rules). Also `StoreManager` (StoreKit 2), `ShotReassignment` (re-filing shots, "Unknown" clean-up, hardware backfill), `ShotCSV` (CSV export + file), `DataWiper` (Wipe Data scopes), `PSThumbnailCache`, `SeedData`, `HardwareCatalog`, and the UIKit utilities (§3) |
 | `Views/RootView.swift` | onboarding ↔ main switch, applies colour scheme |
-| `Views/MainTabView.swift` | the single `NavigationStack`, `NavRoute`, tab switch, About/Add sheets |
-| `Views/Components/` | `PS*` design-system views (card, field, pill, stars, nav bar, tab bar, photo picker/crop/thumb, toggle, attention glow, layout) |
-| `Views/Log/` | Log tab: `LogScreen` (espresso and pour over modes), `DualTrackTimer` + `TimerStyle`, `SliderField`, `PickerRow`, `GrindSettingField`, `BrewMethodSwitch`, `OptionalStepperRow` |
+| `Views/MainTabView.swift` | the single `NavigationStack`, `NavRoute`, tab switch, About/Add sheets, the LOG tab's method menu |
+| `Views/Components/` | `PS*` design-system views (card, field, pill, stars, nav bar, tab bar, photo picker/crop/thumb, toggle, attention glow, layout); `EntryRatingFields` (rating block), `PourEditor`, `PSOptionalStepperRow`, `LogMethodMenu` (LOG tab menu + tap timing) |
+| `Views/Log/` | Log tab: `LogScreen` (Start and Manual Log buttons), `ManualLogSheet`, `EntrySaver` (two-stage save + alerts), `SourcePickerCard` (+ `SourceSelection`), `EntryValueRows` (`StepperValueRow`, `TimeEntryRow`), `OptionalStepperRow`, `PickerRow`, `GrindSettingField`, `SliderField` |
+| `Views/Guided/` | the guided flow: `GuidedBrewSheet`, `GuidedBrewModel`; `Inputs/` (stopwatch, weight / kettle / gauge tiles, hold-and-slide gesture, typed-value prompt); `Steps/` (one view per page, shared page pieces, line drawings) |
 | `Views/History/` | History tab (with Select mode), `ShotCard`, `ShotDetailView`, `ShotBulkEditSheet`, filter + sort sheets |
 | `Views/Beans/` | Beans tab, `BeanDetailView`, `BeanAddForm`, `RecipeRows` (shared), `RecipeBlock`, `RecipeSheet`, `RatingChart` |
 | `Views/Hardware/` | Hardware tab, detail, add form |
@@ -61,13 +62,13 @@ Notes about a particular machine (build server, ship script, local paths) go in 
 
 ## 3. Architecture in five lines
 
-1. **One `NavigationStack`** in `MainTabView`; all four tab screens stay mounted (opacity-switched) so Log state survives tab changes; detail screens push via `NavRoute(PersistentIdentifier)` and render their own `PSNavBar`.
+1. **One `NavigationStack`** in `MainTabView`; all four tab screens stay mounted (opacity-switched) so each keeps its state across tab changes; detail screens push via `NavRoute(PersistentIdentifier)` and render their own `PSNavBar`. Logging runs in sheets from the Log tab: the guided flow (`GuidedBrewSheet`) or Manual Log.
 2. **Design system via environment.** `\.psPalette` (resolved from `colorScheme`) and `\.psTempUnit` are injected once in `MainTabView`. Sheets do not inherit environment: every `.sheet { }` re-applies both.
 3. **SwiftData, local only.** Four models; bean→shots and equipment→shots are both nullify, and deleting a bean files its shots under "Unknown" (`ShotReassignment.deleteBean`). Photos use `@Attribute(.externalStorage)`. `AppSettings` is a singleton row created by `SeedData`.
 4. **`Recipe` and `PourOverRecipe` are Codable values** stored as JSON on `Bean` (one each per bag); every field optional, nil means "not specified". Temperatures are stored in Celsius everywhere and converted only at the UI edge.
-5. **Four deliberate UIKit exceptions** live in `Utilities/` (swipe-back, select-all-on-focus, share sheet) and `SliderField` (pan recognizer). Everything else is SwiftUI.
+5. **Six deliberate UIKit exceptions**: five in `Utilities/` (swipe-back, select-all-on-focus, share sheet, the guided sheet's dismiss guard and keep-awake, keyboard dismissal; DESIGN.md §15) and `SliderField` (pan recognizer). Everything else is SwiftUI.
 
-Read DESIGN.md §2–§6 before changing navigation, the data model, the recipe-prompt rules or the timer.
+Read DESIGN.md §2–§6 before changing navigation, the logging flow, the data model, the recipe-prompt rules or the guided timer.
 
 ---
 
@@ -82,7 +83,11 @@ Read DESIGN.md §2–§6 before changing navigation, the data model, the recipe-
 - Fonts go through `PSFont` (Dynamic Type scaled, capped 1.5×); every `PSIconBtn` needs an accessibility label; `PSToggle` takes one too.
 - Sub-page top bars use the compact `PSNavBar` with `PSNavBackButton` / `PSNavTextButton` / `PSNavSaveButton` (`PSNavMetrics` sizes: 48 pt buttons, 22 pt title, 21 pt actions); don't hand-roll small header buttons.
 - Views **show** photos through the models' `photo`, never `photoData`: once a model is deleted and saved, loading its external-storage photo is a fatal SwiftData error, and SwiftUI may redraw a card for it one last time (DESIGN.md §4.1, §10.3).
-- Pure logic (recipe prompt rules, conversions, formatters) gets a unit test in `Pull StateTests`.
+- New entries are built and saved only through `EntryDraft` + `EntrySaver` (both logging sheets use them), so a field can never be stored two ways.
+- Entries are rated through `EntryRatingFields` (Manual Log, guided Rate, Shot edit), so the three never drift.
+- Tunable logging numbers (starter recipes, input ranges and steps, the tap debounce, the stopwatch's green windows) live in `BrewDefaults`, never inline. They are suggestions only: never write them into a recipe.
+- Pour over water weights (bloom water, pour readings, total water) display with "~" (`PourFormat`, the `approximate:` option of tiles and rows); the dose and espresso numbers never do.
+- Pure logic (recipe prompt rules, logging plans, the timeline and page flow, pour editing, gesture math, conversions, formatters) gets a unit test in `Pull StateTests`.
 - Doc comments on every type explain *why* it exists; keep them current when behaviour changes.
 - When a screen's behaviour changes, update the matching DESIGN.md section in the same commit.
 
@@ -101,6 +106,26 @@ xcodebuild build -scheme "Pull State" -destination 'generic/platform=iOS' CODE_S
 xcodebuild test -scheme "Pull State" -destination 'platform=iOS Simulator,name=iPhone 17' -collect-test-diagnostics never
 ```
 
+The unit tests (Swift Testing, `Pull StateTests/`) cover the rules, one file per area:
+
+| File | Covers |
+|---|---|
+| `BrewPlanTests` | suggested values: recipe first, starter values for the gaps, dose scaling, pour weights and times |
+| `GuidedBrewTests` | page order per method and pour count; the one-button timeline (taps, debounce, undo, recorded times) |
+| `GuidedFlowTests` | page navigation, back / next / undo rules, stopwatch cues and windows, the pour schedule, keeping pour weights in order, `GuidedText` wording |
+| `GuidedBrewModelTests` | the guided sheet's model: suggestions per bean, the wall clock, closing rules, full espresso and pour over runs to a saved entry |
+| `GuidedInputTests` | hold-and-slide math (`DragAdjuster`), typed-value parsing, the stopwatch's time format and arcs |
+| `EntryDraftTests` | draft → `Shot` for both methods, timeline times to 0.1 s, `applyRating`, recipe-prompt payloads |
+| `EntrySaverTests` | the two-stage save, the bean-name prompt, when recipe prompts ask; Manual Log's starting values |
+| `SourceSelectionTests` | Source card pre-selection and resolving |
+| `PourEditingTests` | `PourFormat`, pour editor rules, legacy brews, Suggest pours, the History strength filter |
+| `LogTabTapDetectorTests` | the LOG tab's tap, double tap and hold timing |
+| `RecipePromptEvaluatorTests`, `PourOverPromptEvaluatorTests` | Save / Adjust recipe rules and what they write |
+| `ModelAndFormatTests` | `Recipe` Codable, temperature conversion, hardware catalog, formatters, shot pour data, model helpers |
+| `ShotCSVTests` | CSV export format and file |
+| `ReassignmentAndWipeTests` | re-filing shots, "Unknown" clean-up, backfill, bean delete, every wipe scope (in-memory store) |
+| `LiveDeleteTests` | wipes and deletes under the real `RootView` in a window over an on-disk store with photos |
+
 - Releases are archived, signed with an App Store Connect API key and uploaded to TestFlight by the maintainer's release script, which is not part of this repo.
 - Build number (`CURRENT_PROJECT_VERSION`) is a `YYYYMMDDHHMM` timestamp set by the release script.
 - Marketing versions are `<YY>.<major>.<minor>` (1.0–1.4 were plain `1.x`). `YY` is the last two digits of the current year. `major` goes up only for major updates, with the maintainer's go-ahead, and never resets, not even on a new year. `minor` goes up with each meaningful change (usually each commit that changes the app, not a docs-only one) and goes back to 0 when `major` goes up: 26.2.0 → 26.2.1 → 26.3.0 → 27.3.1.
@@ -115,13 +140,21 @@ The shared scheme already selects `PullState.storekit` (Run → Options → Stor
 
 | Task | Start at |
 |---|---|
-| Change what happens after Save Shot | `Utilities/RecipePromptEvaluator.swift` (rules in DESIGN.md §3.1, tests in `Pull StateTests`) |
-| Pour over (anything) | DESIGN.md §3.8; `Shot.method`, `PourOverRecipe`, `PourOverPromptEvaluator` (in `RecipePromptEvaluator.swift`; tests in `PourOverPromptEvaluatorTests`), `LogScreen.commitPourOver` / `pourOverSettings`, `TimerStyle` in `DualTrackTimer.swift` |
-| Add a field to a shot | `Models/Shot.swift` (inline default!), `LogScreen` state + `commitEspresso` / `commitPourOver`, `ShotDetailView` draft/commit, `ShotCSV`, DESIGN.md §4.2 |
-| Add a recipe field | `Models/Recipe.swift` (CodingKeys + decodeIfPresent), `RecipeBlock` + `RecipeSheet` (rows from `RecipeRows.swift`), preload in `LogScreen.preloadFromBean` |
+| Change what happens after Save Shot / Save Brew | `Views/Log/EntrySaver.swift` (the two-stage save and its alerts), `Utilities/RecipePromptEvaluator.swift` (prompt rules; DESIGN.md §3.1.5, tests in `RecipePromptEvaluatorTests`, `PourOverPromptEvaluatorTests`, `EntrySaverTests`) |
+| The guided flow (pages, order, back / next, closing) | `Views/Guided/GuidedBrewSheet.swift`, `GuidedBrewModel.swift`, `Steps/`; rules in `Utilities/GuidedBrew.swift` (`GuidedStep`, `BrewTimeline`) and `GuidedFlow.swift` (`GuidedFlow`); wording in `GuidedText.swift` (DESIGN.md §3.1.1) |
+| Timer / stopwatch guidance (taps, windows, cue texts, arcs) | `BrewTimeline` in `Utilities/GuidedBrew.swift`, `GuidedCues` + `PourOverSchedule` in `Utilities/GuidedFlow.swift`, the face in `Views/Guided/Inputs/PSStopwatch.swift`, windows in `BrewDefaults` (DESIGN.md §6) |
+| Hold-and-slide tiles, typed values | `Views/Guided/Inputs/DragAdjust.swift` (`DragAdjustTuning` for the feel), `PSInputTileChrome` + the weight / kettle / gauge tiles, `ValueEntryPrompt.swift` (tests in `GuidedInputTests`; DESIGN.md §5.3) |
+| Starter values and suggested numbers | `Utilities/BrewDefaults.swift` (every tunable number), `Utilities/BrewPlan.swift` (how recipe and starter values combine; DESIGN.md §3.1.4, tests in `BrewPlanTests`) |
+| Manual Log | `Views/Log/ManualLogSheet.swift`, rows in `EntryValueRows.swift` (DESIGN.md §3.1.2) |
+| LOG tab menu (Espresso / Pour Over) | `Views/Components/LogMethodMenu.swift` (menu, layer, `LogTabTapDetector`), the LOG item in `PSTabBar.swift`, wiring in `MainTabView` (DESIGN.md §2, tests in `LogTabTapDetectorTests`) |
+| Source card, which gear and bean are pre-picked | `Views/Log/SourcePickerCard.swift` (`SourceSelection`; DESIGN.md §3.1.3, tests in `SourceSelectionTests`) |
+| Pour over (anything) | DESIGN.md §3.8; `Shot.method` / `pours`, `PourStep`, `PourOverRecipe` (pour targets), `PourOverPlan`, `PourOverPromptEvaluator` (in `RecipePromptEvaluator.swift`) |
+| Editing pours (brew edit, recipe targets) | `Views/Components/PourEditor.swift`, rules and display in `Utilities/PourEditing.swift` (`PourEditing`, `PourFormat`; tests in `PourEditingTests`; DESIGN.md §3.8) |
+| Add a field to a shot | `Models/Shot.swift` (inline default!), `Utilities/EntryDraft.swift` (`makeShot`, and `applyRating` if it is rated), the input in Manual Log and the guided page or Review, `ShotDetailView` draft/commit, `ShotCSV`, DESIGN.md §4.2 |
+| Add a recipe field | `Models/Recipe.swift` (CodingKeys + decodeIfPresent), `RecipeBlock` + `RecipeSheet` (rows from `RecipeRows.swift`), how it suggests a value in `Utilities/BrewPlan.swift`, the prompts in `RecipePromptEvaluator.swift` |
+| The rating block (stars, extraction, strength, tags) | `Views/Components/EntryRatingFields.swift` (DESIGN.md §7) |
 | Tweak colours or type | `Resources/Theme.swift` |
-| Timer behaviour | `LogScreen` state machine + `DualTrackTimer` (DESIGN.md §6) |
-| Saving with no setup, the bean-name prompt | `LogScreen.save` / `saveWithQuickBean`, `Bean.quickAdd` (DESIGN.md §3.1) |
+| Saving with no setup, the bean-name prompt | `EntrySaver.insert` and `.entrySaverAlerts` in `Views/Log/EntrySaver.swift`, `Bean.quickAdd` (DESIGN.md §3.1.5) |
 | Deleting a bean (shots move to "Unknown") | `ShotReassignment.deleteBean`, `BeanDetailView.deleteMessage` (DESIGN.md §3.3, §4) |
 | Date formats | `PSFmt` in `Resources/Theme.swift` (tests in `ModelAndFormatTests`; DESIGN.md §5.2) |
 | Moving shots between beans / hardware | `Utilities/ShotReassignment.swift`, `ShotDetailView` edit mode, `ShotBulkEditSheet`, `HardwareAddForm` backfill (DESIGN.md §3.2, §3.4) |

@@ -229,7 +229,7 @@ struct PourEditor: View {
             .contentShape(Rectangle())
     }
 
-    /// The round − / + / ✕ button of `OptionalStepperRow`, dimmed when it
+    /// The round − / + / ✕ button of `PSOptionalStepperRow`, dimmed when it
     /// can't step further.
     private func stepButton(_ symbol: String, label: String, enabled: Bool = true, action: @escaping () -> Void) -> some View {
         Button(action: action) {

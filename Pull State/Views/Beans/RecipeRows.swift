@@ -79,6 +79,17 @@ struct RecipeNumberRow: View {
     }
 }
 
+extension Binding where Value == Double? {
+    /// Bridges an optional Int (the pour over recipe's pour count) to
+    /// `RecipeNumberRow`; a typed value is rounded to a whole number.
+    init(int source: Binding<Int?>) {
+        self.init(
+            get: { source.wrappedValue.map(Double.init) },
+            set: { source.wrappedValue = $0.map { Int($0.rounded()) } }
+        )
+    }
+}
+
 /// A read-only row whose value is already formatted, for the pour over rows
 /// that combine numbers ("~40 g · 0:45", "~125 g · by 1:20").
 struct RecipeTextRow: View {

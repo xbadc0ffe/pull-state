@@ -542,26 +542,7 @@ struct ShotDetailView: View {
 
     @ViewBuilder
     private var notesEditor: some View {
-        PSSection("Notes") {
-            PSCard {
-                ZStack(alignment: .topLeading) {
-                    if dNotes.isEmpty {
-                        Text("How does it taste? What changed?")
-                            .font(PSFont.body(13.5))
-                            .foregroundStyle(palette.inkMuted)
-                            .padding(.horizontal, 4)
-                            .padding(.top, 8)
-                            .allowsHitTesting(false)
-                    }
-                    TextEditor(text: $dNotes)
-                        .font(PSFont.body(13.5))
-                        .foregroundStyle(palette.ink)
-                        .scrollContentBackground(.hidden)
-                        .frame(minHeight: 78)
-                }
-                .padding(8)
-            }
-        }
+        PSSection("Notes") { PSNotesEditor(text: $dNotes) }
     }
 
     @ViewBuilder

@@ -221,7 +221,7 @@ struct ManualLogSheet: View {
             SliderField(label: "Dose / Coffee", value: $draft.dose, range: BrewDefaults.PourOver.doseSliderRange,
                         step: BrewDefaults.PourOver.doseStep, unit: "g", decimals: 1, entryRange: BrewDefaults.PourOver.doseRange)
             temperatureSlider
-            OptionalStepperRow(
+            PSOptionalStepperRow(
                 label: "Bloom Water",
                 value: Binding(
                     get: { draft.bloomWater },
@@ -344,50 +344,7 @@ struct ManualLogSheet: View {
     private var photoAndDateCard: some View {
         PSCard {
             VStack(spacing: 0) {
-                HStack(spacing: 12) {
-                    PSPhotoThumb(data: draft.photoData, label: "PHOTO", radius: 8)
-                        .frame(width: 56, height: 56)
-                    VStack(alignment: .leading, spacing: 1) {
-                        Text("Photo")
-                            .font(PSFont.body(13, weight: .medium))
-                            .foregroundStyle(palette.inkSoft)
-                        Text(draft.photoData == nil ? "Optional" : "Attached")
-                            .font(PSFont.body(11))
-                            .foregroundStyle(palette.inkMuted)
-                    }
-                    Spacer()
-                    HStack(spacing: 6) {
-                        if draft.photoData != nil {
-                            Button {
-                                draft.photoData = nil
-                            } label: {
-                                Image(systemName: "xmark")
-                                    .font(.system(size: 12, weight: .bold))
-                                    .foregroundStyle(palette.inkSoft)
-                                    .frame(width: 28, height: 28)
-                                    .background(palette.surface, in: Circle())
-                                    .overlay(Circle().strokeBorder(palette.line, lineWidth: 0.5))
-                            }
-                            .buttonStyle(.plain)
-                            .accessibilityLabel("Remove photo")
-                        }
-                        PSPhotoSourceMenu(data: $draft.photoData) {
-                            HStack(spacing: 6) {
-                                Image(systemName: "camera")
-                                    .font(.system(size: 12, weight: .regular))
-                                Text(draft.photoData == nil ? "Add" : "Change")
-                                    .font(PSFont.body(12, weight: .semibold))
-                            }
-                            .padding(.horizontal, 12)
-                            .padding(.vertical, 7)
-                            .foregroundStyle(draft.photoData == nil ? palette.ink : Color.white)
-                            .background(draft.photoData == nil ? palette.surface : palette.accent, in: Capsule())
-                            .overlay(Capsule().strokeBorder(palette.line, lineWidth: 0.5))
-                        }
-                    }
-                }
-                .padding(.horizontal, 14)
-                .padding(.vertical, 10)
+                PSPhotoRow(data: $draft.photoData)
 
                 Rectangle().fill(palette.line).frame(height: 0.5)
 
@@ -409,26 +366,7 @@ struct ManualLogSheet: View {
     }
 
     private var notesSection: some View {
-        PSSection("Notes") {
-            PSCard {
-                ZStack(alignment: .topLeading) {
-                    if draft.notes.isEmpty {
-                        Text("How does it taste? What changed?")
-                            .font(PSFont.body(13.5))
-                            .foregroundStyle(palette.inkMuted)
-                            .padding(.horizontal, 4)
-                            .padding(.top, 8)
-                            .allowsHitTesting(false)
-                    }
-                    TextEditor(text: $draft.notes)
-                        .font(PSFont.body(13.5))
-                        .foregroundStyle(palette.ink)
-                        .scrollContentBackground(.hidden)
-                        .frame(minHeight: 78)
-                }
-                .padding(8)
-            }
-        }
+        PSSection("Notes") { PSNotesEditor(text: $draft.notes) }
     }
 
     /// Enabled until tapped: gear is optional, and a missing bean is asked

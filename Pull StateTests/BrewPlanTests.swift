@@ -229,6 +229,17 @@ struct BrewDefaultsTests {
         #expect(PourEditing.seedBloomWater(dose: 0) == BrewDefaults.PourOver.weightStepperStep)
     }
 
+    /// Bloom water's − / + snaps to the 5 g grid on every row: the optional
+    /// row (Manual Log, brew edit) steps like Review's `StepperValueRow`.
+    @Test func bloomWaterStepsOnOneGridEverywhere() {
+        let step = BrewDefaults.PourOver.weightStepperStep
+        let range = BrewDefaults.PourOver.bloomWaterRange
+        #expect(DragAdjuster.stepped(37, by: 1, step: step, range: range) == 40)
+        #expect(DragAdjuster.stepped(37, by: -1, step: step, range: range) == 35)
+        #expect(DragAdjuster.stepped(40, by: 1, step: step, range: range) == 45)
+        #expect(DragAdjuster.stepped(298, by: 1, step: step, range: range) == 300)
+    }
+
     @Test func aSliderRowTakesTypedValuesBeyondItsTrack() {
         // Manual Log's pre-infusion row: a 0–4 bar track, typed up to 15 bar
         // like the guided gauge.

@@ -18,8 +18,9 @@ import SwiftData
 /// end (`EntrySaver.finish`) changes one.
 ///
 /// Saving has two stages (`EntrySaver`): Review's Save inserts the entry,
-/// then the Rate page writes the rating onto it (or not) and `finish` asks
-/// the recipe prompt before the sheet closes.
+/// then `finish` writes whatever the Rate page holds onto it (from Rate's
+/// Save or from closing the sheet) and asks the recipe prompt before the
+/// sheet closes.
 @Observable
 final class GuidedBrewModel {
     let method: BrewMethod
@@ -273,16 +274,17 @@ final class GuidedBrewModel {
         }
     }
 
-    /// Ends logging after the save: writes the rating onto the saved entry
-    /// when `rated` (Rate's Save), then the saver asks the recipe prompt if
-    /// one is due, then `completion` runs (the sheet closes). Runs once.
-    func finish(rated: Bool, context: ModelContext, settings: AppSettings?, completion: @escaping @MainActor () -> Void) {
+    /// Ends logging after the save: writes the Rate page's values (rating,
+    /// extraction, strength, tasting notes, notes, photo) onto the saved
+    /// entry, then the saver asks the recipe prompt if one is due, then
+    /// `completion` runs (the sheet closes). Rate's Save and closing the
+    /// sheet both end here, so nothing entered on Rate is lost; an untouched
+    /// Rate page leaves the entry unrated. Runs once.
+    func finish(context: ModelContext, settings: AppSettings?, completion: @escaping @MainActor () -> Void) {
         guard let shot = savedShot, !finishing else { return }
         finishing = true
-        if rated {
-            draft.applyRating(to: shot)
-            try? context.save()
-        }
+        draft.applyRating(to: shot)
+        try? context.save()
         saver.finish(shot: shot, draft: draft, context: context, settings: settings, completion: completion)
     }
 
@@ -295,12 +297,12 @@ final class GuidedBrewModel {
 
     /// The ✕ button or a blocked swipe: closes at once before the clock has
     /// started, asks "Discard this brew?" while it runs and nothing is saved,
-    /// and finishes the saved entry unrated after the save. Ignored while a
-    /// tile is being slid.
+    /// and after the save finishes the entry with whatever Rate holds, the
+    /// same as Rate's Save. Ignored while a tile is being slid.
     func requestClose(context: ModelContext, settings: AppSettings?, onClose: @escaping @MainActor () -> Void) {
         if isAdjusting { return }
         if savedShot != nil {
-            finish(rated: false, context: context, settings: settings, completion: onClose)
+            finish(context: context, settings: settings, completion: onClose)
         } else if flow.timeline.started {
             showsDiscardConfirm = true
         } else {

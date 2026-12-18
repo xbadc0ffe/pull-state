@@ -15,8 +15,9 @@ import SwiftData
 /// Closing: before the timer starts, a swipe down or ✕ closes and discards at
 /// once. Once it has started and nothing is saved, swipe-to-dismiss is off
 /// and an attempt (`SheetDismissGuard`) or ✕ asks "Discard this brew?".
-/// After the save an attempt finishes the entry unrated (the recipe prompt
-/// can still show) and closes. The screen stays awake while the sheet is up.
+/// After the save an attempt keeps whatever the Rate page holds, the same as
+/// its Save (the recipe prompt can still show), and closes. The screen stays
+/// awake while the sheet is up.
 struct GuidedBrewSheet: View {
     let onClose: () -> Void
 
@@ -114,7 +115,7 @@ struct GuidedBrewSheet: View {
         case .review:
             GuidedReviewStep(model: model, onSave: save)
         case .rate:
-            GuidedRateStep(model: model, onSave: finishRated)
+            GuidedRateStep(model: model, onSave: finish)
         }
     }
 
@@ -172,9 +173,9 @@ struct GuidedBrewSheet: View {
         go(forward: true) { model.save(context: context, settings: settings) }
     }
 
-    private func finishRated() {
+    private func finish() {
         dismissKeyboard()
-        model.finish(rated: true, context: context, settings: settings) { onClose() }
+        model.finish(context: context, settings: settings) { onClose() }
     }
 
     private func requestClose() {

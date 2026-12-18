@@ -214,23 +214,52 @@ struct GuidedBrewModelTests {
         #expect(!closed)
     }
 
-    @Test func closingAfterTheSaveLeavesTheEntryUnrated() throws {
-        bean()
+    /// Saved and on Rate: closes the sheet the way ✕ or a swipe would.
+    private func closeOnRate(_ method: BrewMethod, rate: (GuidedBrewModel) -> Void) throws -> Shot {
         let s = settings()
-        let m = model(.espresso)
+        let m = model(method)
         toTimer(m)
-        for x in [0, 8, 36.0] { m.tapTimer(now: at(x)) }
-        m.next()
+        let taps: [Double] = method == .espresso ? [0, 8, 36] : [0, 45, 80, 115, 150, 200]
+        for x in taps { m.tapTimer(now: at(x)) }
+        if method == .espresso { m.next() }
         m.save(context: context, settings: s)
         #expect(m.flow.step == .rate)
         #expect(m.dismissLocked)
 
-        m.draft.rating = 5
+        rate(m)
         var closed = false
         m.requestClose(context: context, settings: s) { closed = true }
         #expect(closed)
-        let shot = try #require(try context.fetch(FetchDescriptor<Shot>()).first)
+        return try #require(try context.fetch(FetchDescriptor<Shot>()).first)
+    }
+
+    @Test func closingAfterTheSaveKeepsWhatRateHolds() throws {
+        bean()
+        let photo = Data([1, 2, 3])
+        let shot = try closeOnRate(.pourOver) { m in
+            m.draft.rating = 5
+            m.draft.extraction = .perfect
+            m.draft.strength = .heavy
+            m.draft.tags = [.fruity]
+            m.draft.notes = "Bright"
+            m.draft.photoData = photo
+        }
+        #expect(shot.rating == 5)
+        #expect(shot.extraction == .perfect)
+        #expect(shot.strength == .heavy)
+        #expect(shot.tags == [.fruity])
+        #expect(shot.notes == "Bright")
+        #expect(shot.photoData == photo)
+    }
+
+    @Test func closingAnUntouchedRatePageLeavesTheEntryUnrated() throws {
+        bean()
+        let shot = try closeOnRate(.espresso) { _ in }
         #expect(shot.rating == 0)
+        #expect(shot.extraction == nil)
+        #expect(shot.tags.isEmpty)
+        #expect(shot.notes.isEmpty)
+        #expect(shot.photoData == nil)
     }
 
     // MARK: - Whole runs
@@ -274,7 +303,7 @@ struct GuidedBrewModelTests {
         m.draft.tags = [.chocolate]
         m.draft.notes = "Sweet"
         var closed = false
-        m.finish(rated: true, context: context, settings: s) { closed = true }
+        m.finish(context: context, settings: s) { closed = true }
         #expect(closed)
 
         let shots = try context.fetch(FetchDescriptor<Shot>())
@@ -348,7 +377,7 @@ struct GuidedBrewModelTests {
         m.draft.extraction = .sour
         m.draft.strength = .heavy  // not kept for espresso
         var closed = false
-        m.finish(rated: true, context: context, settings: s) { closed = true }
+        m.finish(context: context, settings: s) { closed = true }
         // The sheet closes once the bean-name alert has had time to go.
         try await Task.sleep(for: EntrySaver.alertSpacing + .milliseconds(200))
         #expect(closed)
@@ -380,7 +409,7 @@ struct GuidedBrewModelTests {
         m.next()
         m.save(context: context, settings: s)
         var count = 0
-        m.finish(rated: true, context: context, settings: s) { count += 1 }
+        m.finish(context: context, settings: s) { count += 1 }
         m.requestClose(context: context, settings: s) { count += 1 }
         #expect(count == 1)
     }

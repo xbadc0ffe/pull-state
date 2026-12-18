@@ -3,8 +3,9 @@ import SwiftUI
 /// The last page, after Review saved the entry: a "Saved to History" note,
 /// the rating block (`EntryRatingFields`, stars first), an optional photo and
 /// notes, and Save, which writes them onto the saved entry
-/// (`GuidedBrewModel.finish(rated: true)`). Nothing here is required:
-/// closing the sheet instead leaves the entry unrated.
+/// (`GuidedBrewModel.finish`). Nothing here is required, and closing the
+/// sheet (✕ or a swipe down) keeps whatever was entered, the same as Save;
+/// an untouched page leaves the entry unrated.
 struct GuidedRateStep: View {
     @Bindable var model: GuidedBrewModel
     let onSave: () -> Void
@@ -41,7 +42,7 @@ struct GuidedRateStep: View {
             .padding(.vertical, 7)
             .background(palette.good.opacity(0.12), in: Capsule())
             .overlay(Capsule().strokeBorder(palette.good.opacity(0.3), lineWidth: 0.5))
-            Text("Rate it now, or close to leave it unrated.")
+            Text("Everything here is optional. Closing keeps what you enter.")
                 .font(PSFont.body(12))
                 .foregroundStyle(palette.inkMuted)
         }

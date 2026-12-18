@@ -50,25 +50,34 @@ struct PourEditingWeightTests {
         #expect(PourEditing.stepped(127, by: 5, up: false) == 125)
     }
 
-    @Test func aChangedWeightIsClampedBetweenItsNeighbours() {
+    @Test func aChangedWeightKeepsTheReadingsInOrder() {
         let pours = steps([125, 210, 300])
-        #expect(PourEditing.settingWeight(400, at: 1, in: pours).map(\.weight) == [125, 300, 300])
-        #expect(PourEditing.settingWeight(100, at: 1, in: pours).map(\.weight) == [125, 125, 300])
+        #expect(PourEditing.settingWeight(400, at: 1, in: pours).map(\.weight) == [125, 400, 400])
+        #expect(PourEditing.settingWeight(100, at: 1, in: pours).map(\.weight) == [100, 100, 300])
         #expect(PourEditing.settingWeight(-5, at: 0, in: pours).map(\.weight) == [0, 210, 300])
         #expect(PourEditing.settingWeight(2000, at: 2, in: pours).map(\.weight) == [125, 210, 1500])
         #expect(PourEditing.settingWeight(220, at: 1, in: pours).map(\.weight) == [125, 220, 300])
     }
 
-    @Test func stepButtonsStopAtTheNeighbours() {
-        #expect(PourEditing.steppingWeight(at: 1, up: true, in: steps([125, 210, 300])).map(\.weight) == [125, 215, 300])
-        #expect(PourEditing.steppingWeight(at: 0, up: false, in: steps([125, 210, 300])).map(\.weight) == [120, 210, 300])
-        #expect(PourEditing.steppingWeight(at: 0, up: true, in: steps([125, 127, 300])).map(\.weight) == [127, 127, 300])
+    @Test func theEditorUsesTheGuidedFlowsOrderingRule() {
+        let pours = steps([125, 210, 300], [80, 115, 150])
+        for (index, value) in [(0, 260.0), (1, 90), (2, 100), (1, 215)] {
+            let editor = PourEditing.settingWeight(value, at: index, in: pours)
+            let guided = PourWeights.setting(pour: index, to: value, bloomWater: nil, pours: pours).pours
+            #expect(editor == guided)
+        }
     }
 
-    @Test func outOfOrderDataNeverBuildsAnInvertedRange() {
-        let pours = steps([210, 125, 300])
-        let bounds = PourEditing.weightBounds(at: 1, in: pours)
-        #expect(bounds.lowerBound <= bounds.upperBound)
+    @Test func stepButtonsPushTheNeighbours() {
+        #expect(PourEditing.steppingWeight(at: 1, up: true, in: steps([125, 210, 300])).map(\.weight) == [125, 215, 300])
+        #expect(PourEditing.steppingWeight(at: 0, up: false, in: steps([125, 210, 300])).map(\.weight) == [120, 210, 300])
+        #expect(PourEditing.steppingWeight(at: 0, up: true, in: steps([125, 127, 300])).map(\.weight) == [130, 130, 300])
+        #expect(PourEditing.steppingWeight(at: 2, up: false, in: steps([125, 300, 300])).map(\.weight) == [125, 295, 295])
+    }
+
+    @Test func anEditPutsOutOfOrderDataBackInOrder() {
+        let fixed = PourEditing.settingWeight(130, at: 1, in: steps([210, 125, 300])).map(\.weight)
+        #expect(fixed == [130, 130, 300])
     }
 
     @Test func anIndexOutsideTheListChangesNothing() {
@@ -178,16 +187,60 @@ struct PourEditingBrewAndRecipeTests {
         #expect(pours.last?.weight == 280)
     }
 
-    @Test func savingSuggestedPoursKeepsALegacyBrewsWaterAndCount() {
+    /// Shot edit's load → save of the pours, as `ShotDetailView` does it.
+    private func editPours(of shot: Shot, change: ([PourStep]) -> [PourStep] = { $0 }) {
+        let stored = shot.pours
+        let suggested = stored.isEmpty
+            ? PourEditing.suggestedPours(
+                forLegacyBrewWithDose: shot.dose, water: shot.water, bloomWater: shot.bloomWater,
+                bloomTime: shot.bloomTime, pourCount: shot.pourCount, brewTime: shot.brewTime
+            )
+            : []
+        let edited = change(stored.isEmpty ? suggested : stored)
+        if let pours = PourEditing.poursToSave(edited: edited, stored: stored, suggested: suggested) {
+            shot.pours = pours
+        }
+    }
+
+    @Test func savingALegacyBrewWithUntouchedPoursChangesNothing() {
         let shot = Shot(method: .pourOver, dose: 20, water: 300, pourCount: 3)
+        editPours(of: shot)
         #expect(shot.pours.isEmpty)
-        shot.pours = PourEditing.suggestedPours(
-            forLegacyBrewWithDose: shot.dose, water: shot.water, bloomWater: shot.bloomWater,
-            bloomTime: shot.bloomTime, pourCount: shot.pourCount, brewTime: shot.brewTime
-        )
+        #expect(shot.poursData == nil)
         #expect(shot.water == 300)
         #expect(shot.pourCount == 3)
-        #expect(shot.pours.count == 3)
+
+        // More pours than the editor allows, and no count at all.
+        let many = Shot(method: .pourOver, dose: 20, water: 310, pourCount: 12)
+        editPours(of: many)
+        #expect(many.pourCount == 12)
+        #expect(many.water == 310)
+        #expect(many.poursData == nil)
+        let uncounted = Shot(method: .pourOver, dose: 20, water: 290)
+        editPours(of: uncounted)
+        #expect(uncounted.pourCount == nil)
+        #expect(uncounted.poursData == nil)
+    }
+
+    @Test func changingALegacyBrewsPoursGivesItPours() {
+        let shot = Shot(method: .pourOver, dose: 20, water: 300, pourCount: 12)
+        editPours(of: shot) { PourEditing.settingWeight(320, at: $0.count - 1, in: $0) }
+        #expect(shot.pours.count == 6)
+        #expect(shot.pourCount == 6)
+        #expect(shot.water == 320)
+
+        let timed = Shot(method: .pourOver, dose: 20, water: 300, pourCount: 3)
+        editPours(of: timed) { PourEditing.settingTime(80, at: 0, in: $0) }
+        #expect(timed.pours.first?.endTime == 80)
+        #expect(timed.water == 300)
+    }
+
+    @Test func aBrewWithPoursAlwaysSavesTheEditedList() {
+        let stored = steps([125, 210, 300], [80, nil, 150])
+        #expect(PourEditing.poursToSave(edited: stored, stored: stored, suggested: []) == stored)
+        let edited = steps([125, 215, 300], [80, nil, 150])
+        #expect(PourEditing.poursToSave(edited: edited, stored: stored, suggested: []) == edited)
+        #expect(PourEditing.poursToSave(edited: [], stored: stored, suggested: []) == nil)
     }
 
     @Test func recipeArraysRoundTripAndDropPartialTimes() {

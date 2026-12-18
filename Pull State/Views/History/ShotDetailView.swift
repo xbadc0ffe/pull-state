@@ -15,7 +15,8 @@ import SwiftData
 /// that keeps the old rows (water, bloom water / time, pour count, total
 /// time). Water weights carry "~" (`PourFormat`). Editing a brew uses
 /// `PourEditor`; an old brew opens it with pours suggested from its water and
-/// pour count, and only gets them if the user saves.
+/// pour count, and gets them only if the user changes them before saving
+/// (`PourEditing.poursToSave`); otherwise its water and pour count stay.
 /// Moving a shot off an auto-created "Unknown" bean deletes that bean once it
 /// has no shots left (`ShotReassignment.removeEmptyPlaceholders`).
 struct ShotDetailView: View {
@@ -61,6 +62,10 @@ struct ShotDetailView: View {
     @State private var dBloomTime: Double? = nil
     /// Never empty while editing a brew: an old brew starts with suggested pours.
     @State private var dPours: [PourStep] = []
+    /// The pours suggested for a brew logged before per-pour data; empty
+    /// otherwise. Saving leaves such a brew's water and pour count alone
+    /// unless the pours were changed away from this (`PourEditing.poursToSave`).
+    @State private var dSuggestedPours: [PourStep] = []
     @State private var dBrewTime: Double? = nil
 
     init(shotID: PersistentIdentifier) {
@@ -394,20 +399,27 @@ struct ShotDetailView: View {
             PSCard {
                 VStack(spacing: 0) {
                     GrindSettingField(text: $dGrind)
-                    SliderField(label: "Dose", value: $dDose, range: 7...25, step: 0.1, unit: "g", decimals: 1)
-                    SliderField(label: "Yield", value: $dYield, range: 7...75, step: 0.1, unit: "g", decimals: 1)
+                    SliderField(label: "Dose", value: $dDose, range: BrewDefaults.Espresso.doseSliderRange,
+                                step: BrewDefaults.Espresso.doseStep, unit: "g", decimals: 1, entryRange: BrewDefaults.Espresso.doseRange)
+                    SliderField(label: "Yield", value: $dYield, range: BrewDefaults.Espresso.yieldSliderRange,
+                                step: BrewDefaults.Espresso.yieldStep, unit: "g", decimals: 1, entryRange: BrewDefaults.Espresso.yieldRange)
                     SliderField(
                         label: "Water Temp",
                         value: tempBinding(celsius: $dWaterTemp),
-                        range: tempUnit == .celsius ? 70...105 : 158...221,
-                        step: tempUnit == .celsius ? 0.5 : 1,
+                        range: tempUnit.display(celsiusRange: BrewDefaults.tempSliderRange),
+                        step: tempUnit.inputStep,
                         unit: tempUnit.label,
-                        decimals: tempUnit == .celsius ? 1 : 0
+                        decimals: tempUnit == .celsius ? 1 : 0,
+                        entryRange: tempUnit.display(celsiusRange: BrewDefaults.tempRange)
                     )
-                    SliderField(label: "Pre-Infusion Pressure", value: $dPreInfPressure, range: 0...4, step: 0.1, unit: "bar", decimals: 1)
-                    SliderField(label: "Pull Pressure", value: $dPressure, range: 4...12, step: 0.1, unit: "bar", decimals: 1)
-                    SliderField(label: "Pre-infusion", value: $dPre, range: 0...60, step: 0.1, unit: "s", decimals: 1)
-                    SliderField(label: "Pull", value: $dPull, range: 0...120, step: 0.1, unit: "s", decimals: 1)
+                    SliderField(label: "Pre-Infusion Pressure", value: $dPreInfPressure, range: BrewDefaults.Espresso.preInfPressureSliderRange,
+                                step: BrewDefaults.pressureStep, unit: "bar", decimals: 1, entryRange: BrewDefaults.pressureRange)
+                    SliderField(label: "Pull Pressure", value: $dPressure, range: BrewDefaults.Espresso.pullPressureSliderRange,
+                                step: BrewDefaults.pressureStep, unit: "bar", decimals: 1, entryRange: BrewDefaults.pressureRange)
+                    SliderField(label: "Pre-infusion", value: $dPre, range: BrewDefaults.Espresso.preInfTimeSliderRange,
+                                step: BrewDefaults.Espresso.timeStep, unit: "s", decimals: 1, entryRange: 0...BrewDefaults.typedTimeLimit)
+                    SliderField(label: "Pull", value: $dPull, range: BrewDefaults.Espresso.pullTimeSliderRange,
+                                step: BrewDefaults.Espresso.timeStep, unit: "s", decimals: 1, entryRange: 0...BrewDefaults.typedTimeLimit)
                     HStack {
                         Text("Paper Filter")
                             .font(PSFont.body(13, weight: .medium))
@@ -467,15 +479,17 @@ struct ShotDetailView: View {
             PSCard {
                 VStack(spacing: 0) {
                     GrindSettingField(text: $dGrind)
-                    SliderField(label: "Dose / Coffee", value: $dDose, range: 10...40, step: 0.1, unit: "g", decimals: 1)
+                    SliderField(label: "Dose / Coffee", value: $dDose, range: BrewDefaults.PourOver.doseSliderRange,
+                                step: BrewDefaults.PourOver.doseStep, unit: "g", decimals: 1, entryRange: BrewDefaults.PourOver.doseRange)
                     SliderField(
                         label: "Water Temp",
                         value: tempBinding(celsius: $dWaterTemp),
-                        range: tempUnit == .celsius ? 70...105 : 158...221,
-                        step: tempUnit == .celsius ? 0.5 : 1,
+                        range: tempUnit.display(celsiusRange: BrewDefaults.tempSliderRange),
+                        step: tempUnit.inputStep,
                         unit: tempUnit.label,
                         decimals: tempUnit == .celsius ? 1 : 0,
-                        last: true
+                        last: true,
+                        entryRange: tempUnit.display(celsiusRange: BrewDefaults.tempRange)
                     )
                 }
                 .padding(.horizontal, 14)
@@ -485,21 +499,26 @@ struct ShotDetailView: View {
         PSSection("Bloom and pours") {
             PSCard {
                 VStack(spacing: 0) {
-                    PSOptionalStepperRow(label: "Bloom Water", value: $dBloomWater, step: 5, range: 5...200, unit: "g",
-                                         approximate: true,
-                                         seed: { max(5, (dDose * BrewDefaults.PourOver.bloomRatio / 5).rounded() * 5) })
-                    PSOptionalStepperRow(label: "Bloom Time", value: $dBloomTime, step: 5, range: 5...300, clock: true,
+                    PSOptionalStepperRow(label: "Bloom Water", value: $dBloomWater, step: BrewDefaults.PourOver.weightStepperStep,
+                                         range: BrewDefaults.PourOver.bloomWaterRange, unit: "g", approximate: true,
+                                         seed: { PourEditing.seedBloomWater(dose: dDose) })
+                    PSOptionalStepperRow(label: "Bloom Time", value: $dBloomTime, step: BrewDefaults.PourOver.timeStepperStep,
+                                         range: BrewDefaults.PourOver.bloomTimeRange, clock: true,
                                          seed: { BrewDefaults.PourOver.bloomTime })
                     PourEditor(pours: $dPours, times: .recorded, dose: dDose)
-                    PSOptionalStepperRow(label: "Total Brew Time", value: $dBrewTime, step: 5, range: 30...1200, clock: true,
+                    PSOptionalStepperRow(label: "Total Brew Time", value: $dBrewTime, step: BrewDefaults.PourOver.timeStepperStep,
+                                         range: BrewDefaults.PourOver.brewTimeRange, clock: true,
                                          last: true,
-                                         seed: {
-                                             max(BrewDefaults.PourOver.brewTime,
-                                                 (dPours.last?.endTime ?? 0) + BrewDefaults.PourOver.pourWait)
-                                         })
+                                         seed: { PourOverPlan.defaultBrewTime(lastPourEnd: dPours.last?.endTime) })
                 }
                 .padding(.horizontal, 14)
                 .padding(.vertical, 4)
+            }
+            if !dSuggestedPours.isEmpty {
+                Text("This brew has no pour data. The pours shown are a suggestion, kept only if you change them.")
+                    .font(PSFont.body(11))
+                    .foregroundStyle(palette.inkMuted)
+                    .padding(.horizontal, 4)
             }
         }
     }
@@ -523,26 +542,7 @@ struct ShotDetailView: View {
 
     @ViewBuilder
     private var notesEditor: some View {
-        PSSection("Notes") {
-            PSCard {
-                ZStack(alignment: .topLeading) {
-                    if dNotes.isEmpty {
-                        Text("How does it taste? What changed?")
-                            .font(PSFont.body(13.5))
-                            .foregroundStyle(palette.inkMuted)
-                            .padding(.horizontal, 4)
-                            .padding(.top, 8)
-                            .allowsHitTesting(false)
-                    }
-                    TextEditor(text: $dNotes)
-                        .font(PSFont.body(13.5))
-                        .foregroundStyle(palette.ink)
-                        .scrollContentBackground(.hidden)
-                        .frame(minHeight: 78)
-                }
-                .padding(8)
-            }
-        }
+        PSSection("Notes") { PSNotesEditor(text: $dNotes) }
     }
 
     @ViewBuilder
@@ -587,7 +587,9 @@ struct ShotDetailView: View {
         dYield = shot.yield
         dWaterTemp = shot.waterTemp
         dPressure = shot.pressure
-        dPreInfPressure = min(max(shot.preInfPressure, 0), 4)
+        // Loaded as stored, never re-ranged: a field the user doesn't touch
+        // saves back unchanged (the sliders show out-of-range values exactly).
+        dPreInfPressure = shot.preInfPressure
         dPre = shot.preInfusion
         dPull = shot.pull
         dRating = shot.rating
@@ -608,7 +610,7 @@ struct ShotDetailView: View {
         let pours = shot.pours
         if shot.method == .pourOver && pours.isEmpty {
             // Logged before per-pour data: suggest pours that keep its water.
-            dPours = PourEditing.suggestedPours(
+            dSuggestedPours = PourEditing.suggestedPours(
                 forLegacyBrewWithDose: shot.dose,
                 water: shot.water,
                 bloomWater: shot.bloomWater,
@@ -616,7 +618,9 @@ struct ShotDetailView: View {
                 pourCount: shot.pourCount,
                 brewTime: shot.brewTime
             )
+            dPours = dSuggestedPours
         } else {
+            dSuggestedPours = []
             dPours = pours
         }
     }
@@ -630,8 +634,11 @@ struct ShotDetailView: View {
         if shot.method == .pourOver {
             shot.bloomWater = dBloomWater
             shot.bloomTime = dBloomTime
-            // Also sets the pour count and the water (the last pour).
-            if !dPours.isEmpty { shot.pours = dPours }
+            // Also sets the pour count and the water (the last pour); an old
+            // brew whose suggested pours were left alone keeps both as they were.
+            if let pours = PourEditing.poursToSave(edited: dPours, stored: shot.pours, suggested: dSuggestedPours) {
+                shot.pours = pours
+            }
             shot.brewTime = dBrewTime
             shot.brewer = draftBrewer
             shot.strength = dStrength

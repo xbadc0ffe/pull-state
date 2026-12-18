@@ -12,7 +12,12 @@ import UIKit
 /// The readout always shows the *actual* bound value, even when it lies
 /// outside `range` (a 75 s pull edited on a 0–120 s slider, a recipe
 /// temperature typed outside the slider span); only the thumb is pinned to
-/// the track's end. Dragging or typing then clamps into range.
+/// the track's end. Dragging clamps into `range` (the track, e.g.
+/// `BrewDefaults.Espresso.preInfPressureSliderRange`); typing clamps into
+/// `entryRange` (the input's full range, e.g. `BrewDefaults.pressureRange`),
+/// so anything the guided flow accepts can be typed here too. Opening the
+/// readout and leaving its text as shown keeps the exact value, so a value
+/// the user doesn't change is saved back unchanged.
 ///
 /// VoiceOver: the track is one adjustable element (swipe up/down steps the
 /// value); the readout button remains a separate "edit" action.
@@ -24,6 +29,8 @@ struct SliderField: View {
     let unit: String
     var decimals: Int = 1
     var last: Bool = false
+    /// What typing accepts; `range` when nil.
+    var entryRange: ClosedRange<Double>? = nil
 
     @Environment(\.psPalette) private var palette
     @State private var editing = false
@@ -181,9 +188,22 @@ struct SliderField: View {
 
     private func commit() {
         defer { editing = false }
-        let trimmed = draft.trimmingCharacters(in: .whitespaces)
-        guard !trimmed.isEmpty, let n = Double(trimmed.replacingOccurrences(of: ",", with: ".")) else { return }
-        value = min(max(n, range.lowerBound), range.upperBound)
+        if let n = Self.typedValue(draft, shown: formatted, range: entryRange ?? range) {
+            value = n
+        }
+    }
+
+    /// What typing `text` into the readout sets: nil (keep the value as it
+    /// is) when the text is still as shown, empty or not a number; otherwise
+    /// the number ("," or "." as the separator) clamped to `range`.
+    /// Unchanged text never writes: the shown value is rounded and may lie
+    /// outside the track, so writing it back would alter a value nobody edited.
+    static func typedValue(_ text: String, shown: String, range: ClosedRange<Double>) -> Double? {
+        let trimmed = text.trimmingCharacters(in: .whitespaces)
+        guard trimmed != shown, !trimmed.isEmpty,
+              let n = Double(trimmed.replacingOccurrences(of: ",", with: "."))
+        else { return nil }
+        return min(max(n, range.lowerBound), range.upperBound)
     }
 }
 

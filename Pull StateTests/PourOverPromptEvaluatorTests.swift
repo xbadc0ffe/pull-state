@@ -38,6 +38,13 @@ struct PourOverPromptEvaluatorTests {
         #expect(eval(complete, values(water: 300), rating: 3, best: 4) == nil)
     }
 
+    @Test func unratedBrewNeverPromptsAdjust() {
+        #expect(eval(complete, values(water: 300), rating: 0, best: 0) == nil)
+        #expect(eval(complete, values(water: 300), rating: 1, best: 1) == .adjust)
+        // "Save recipe?" for an incomplete recipe doesn't need a rating.
+        #expect(eval(PourOverRecipe(dose: 15), values(water: 300), rating: 0, best: 0) == .save)
+    }
+
     @Test func weightsUseTenPercent() {
         #expect(eval(complete, values(water: 270)) == nil)
         #expect(eval(complete, values(water: 280)) == .adjust)
@@ -219,8 +226,8 @@ struct PourOverPromptEvaluatorTests {
     }
 
     /// A brew without per-pour data that changes the total or the count makes
-    /// the recipe's pour weights stale, so they are dropped rather than left
-    /// to contradict the new total.
+    /// the recipe's pours stale, so they are dropped (weights and times)
+    /// rather than left to contradict the new total.
     @Test func overwritingWithoutPourWeightsDropsStaleOnes() {
         let sameTotal = PourOverPromptValues(
             dose: 20, water: 300, temp: 96, grind: "", bloomWater: nil, bloomTime: nil, pours: nil, brewTime: nil
@@ -232,7 +239,7 @@ struct PourOverPromptEvaluatorTests {
         let r = PourOverPromptEvaluator.overwriting(perPourRecipe, with: newTotal)
         #expect(r.water == 280)
         #expect(r.pourWeights == nil)
-        #expect(r.pourTimes == [80, 115, 150]) // the count still holds
+        #expect(r.pourTimes == nil)
     }
 
     // MARK: - PourOverRecipe per-pour fields
@@ -273,9 +280,22 @@ struct PourOverPromptEvaluatorTests {
         var r = perPourRecipe
         r.water = 300 // unchanged
         #expect(r.pourWeights == [125, 210, 300])
+        #expect(r.pourTimes == [80, 115, 150])
         r.water = 280
         #expect(r.pourWeights == nil)
-        #expect(r.pourTimes == [80, 115, 150])
+        #expect(r.pourTimes == nil) // the times were the other total's too
+        // The plan then spreads the new total on its own times.
+        let plan = PourOverPlan.suggested(recipe: r)
+        #expect(plan.pours.map(\.endTime) == [80, 115, 150])
+        #expect(plan.totalWater == 280)
+
+        // Times left over without weights (stored before this rule) go
+        // with the next change of the total, not with an unchanged one.
+        var leftover = PourOverRecipe(water: 300, pours: 3, pourTimes: [70, 100, 130])
+        leftover.water = 300
+        #expect(leftover.pourTimes == [70, 100, 130])
+        leftover.water = 320
+        #expect(leftover.pourTimes == nil)
 
         var c = perPourRecipe
         c.pours = 4

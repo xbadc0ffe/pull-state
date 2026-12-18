@@ -307,7 +307,9 @@ enum GuidedCues {
 /// Keeps a brew's scale readings in order when one is corrected: they are
 /// cumulative (bloom water, then each pour on top), so each is at least the
 /// one before it. A raised reading lifts the later ones that would fall
-/// below it; a lowered one brings down the earlier ones above it.
+/// below it; a lowered one brings down the earlier ones above it. The one
+/// ordering rule for pour weights: the guided flow, Manual Log and the pour
+/// editor (`PourEditing.settingWeight`) all use it.
 nonisolated enum PourWeights {
     static func setting(pour index: Int, to value: Double, bloomWater: Double?, pours: [PourStep]) -> (bloomWater: Double?, pours: [PourStep]) {
         guard pours.indices.contains(index) else { return (bloomWater, pours) }

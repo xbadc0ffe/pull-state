@@ -11,43 +11,46 @@
 import Foundation
 
 /// How the pour editor changes a list of pours. Weights are cumulative
-/// (bloom included) and stay non-decreasing; recorded end times stay
-/// non-decreasing too. Every function returns a new list and leaves the
-/// input alone; an index outside the list changes nothing.
+/// (bloom included) and stay non-decreasing by the same rule as the guided
+/// flow and Manual Log (`PourWeights`); recorded end times stay
+/// non-decreasing too, clamped between their recorded neighbours. Every
+/// function returns a new list and leaves the input alone; an index outside
+/// the list changes nothing.
 enum PourEditing {
+    // The numbers live in `BrewDefaults`; these are short names for them.
     /// − / + on a pour's weight, grams; values snap to this grid.
-    static let weightStep: Double = 5
+    static let weightStep = BrewDefaults.PourOver.weightStepperStep
     /// − / + on a pour's end time, seconds; values snap to this grid.
-    static let timeStep: Double = 5
-    static let weightRange: ClosedRange<Double> = BrewDefaults.PourOver.pourWeightRange
-    /// End times, seconds from the start: up to 20 minutes, like Total Brew Time.
-    static let timeRange: ClosedRange<Double> = 0...1200
-    static let countRange: ClosedRange<Int> = BrewDefaults.PourOver.pourCountRange
+    static let timeStep = BrewDefaults.PourOver.timeStepperStep
+    static let weightRange = BrewDefaults.PourOver.pourWeightRange
+    /// End times, seconds from the start.
+    static let timeRange = BrewDefaults.PourOver.pourTimeRange
+    static let countRange = BrewDefaults.PourOver.pourCountRange
     /// Gap after the last target time for a pour added to a recipe that has
-    /// only one timed pour, so no spacing to copy.
-    static let fallbackTimeGap: Double = 30
+    /// only one timed pour, so no spacing to copy: one pour's shortest slot
+    /// in a suggested plan (`minPourTime` + `pourWait`, 30 s).
+    static let fallbackTimeGap = BrewDefaults.PourOver.minPourTime + BrewDefaults.PourOver.pourWait
 
     // MARK: Weights
 
-    /// What pour `index` may weigh: from the pour before it (or 0) up to the
-    /// pour after it (or the range's top).
-    static func weightBounds(at index: Int, in pours: [PourStep]) -> ClosedRange<Double> {
-        let lower = pours.indices.contains(index - 1) ? pours[index - 1].weight : weightRange.lowerBound
-        let upper = pours.indices.contains(index + 1) ? pours[index + 1].weight : weightRange.upperBound
-        // Out-of-order stored data must not build an inverted range (a crash).
-        return min(lower, upper)...max(lower, upper)
-    }
-
-    /// Sets pour `index` to `weight`, clamped between its neighbours.
+    /// Sets pour `index` to `weight` (kept inside `weightRange`), with the
+    /// other readings kept in order by the guided flow's rule
+    /// (`PourWeights`): later pours below it rise to it, earlier ones above
+    /// it come down to it.
     static func settingWeight(_ weight: Double, at index: Int, in pours: [PourStep]) -> [PourStep] {
         guard pours.indices.contains(index) else { return pours }
-        var out = pours
-        out[index].weight = clamp(weight, weightBounds(at: index, in: pours))
-        return out
+        return PourWeights.setting(pour: index, to: clamp(weight, weightRange), bloomWater: nil, pours: pours).pours
     }
 
-    /// − / + on pour `index`: to the next 5 g mark below or above, clamped
-    /// between its neighbours.
+    /// The first value + gives an unrecorded bloom water (Manual Log, brew
+    /// edit): dose × `BrewDefaults.PourOver.bloomRatio` on the − / + grid,
+    /// at least one step.
+    static func seedBloomWater(dose: Double) -> Double {
+        max(weightStep, (dose * BrewDefaults.PourOver.bloomRatio / weightStep).rounded() * weightStep)
+    }
+
+    /// − / + on pour `index`: to the next 5 g mark below or above, the
+    /// others following as in `settingWeight`.
     static func steppingWeight(at index: Int, up: Bool, in pours: [PourStep]) -> [PourStep] {
         guard pours.indices.contains(index) else { return pours }
         return settingWeight(stepped(pours[index].weight, by: weightStep, up: up), at: index, in: pours)
@@ -144,7 +147,7 @@ enum PourEditing {
     /// data: `PourOverPlan` over a recipe made of the brew's own values,
     /// spread up to its water (which stays the last pour, so the total and
     /// the ratio don't move), with no times. Shown as a suggestion only; the
-    /// brew gets them when the user saves.
+    /// brew gets pours only if the user changes them (`poursToSave`).
     static func suggestedPours(
         forLegacyBrewWithDose dose: Double,
         water: Double,
@@ -168,6 +171,19 @@ enum PourEditing {
             pours[pours.count - 1].weight = water
         }
         return pours
+    }
+
+    /// What saving a brew edit writes to `Shot.pours`; nil means write
+    /// nothing, so the brew's `water`, `pourCount` and per-pour data stay
+    /// exactly as they were. A brew that already had pours (`stored`) gets
+    /// the edited list. A brew logged before per-pour data was opened with
+    /// `suggested` (`suggestedPours`): it gets pours only when the user
+    /// changed them away from that suggestion, so saving a rating change
+    /// never invents pours or rounds its water and pour count into them.
+    static func poursToSave(edited: [PourStep], stored: [PourStep], suggested: [PourStep]) -> [PourStep]? {
+        guard !edited.isEmpty else { return nil }
+        if stored.isEmpty, edited == suggested { return nil }
+        return edited
     }
 
     /// A recipe's per-pour targets as pours (times only when there is one

@@ -99,7 +99,7 @@ struct GuidedBrewModelTests {
         #expect(m.flow.pourCount == 4)
         #expect(m.flow.steps.contains(.pour(3)))
         #expect(m.draft.pours.map(\.weight) == [105, 170, 235, 300])
-        #expect(m.schedule.pours.map(\.endTime) == [71, 98, 124, 150])
+        #expect(m.schedule.pours.map(\.endTime) == [75, 105, 135, 165])
         // Pour weights stay with the user's dose.
         m.setDose(25)
         #expect(m.draft.pours.count == 4)
@@ -144,6 +144,55 @@ struct GuidedBrewModelTests {
         m.setPourCount(5)
         #expect(m.flow.pourCount == 3)
         #expect(m.draft.pours.map(\.weight) == PourOverPlan.suggested(recipe: PourOverRecipe(dose: 15)).pours.map(\.weight))
+    }
+
+    @Test func aRecipeEditedWhileLoggingReloadsTheSuggestions() {
+        let b = bean(pourOver: blackGoldPourOver)
+        let m = model(.pourOver)
+        #expect(m.draft.temp == 94)
+        m.draft.notes = "Kept"
+        m.draft.rating = 4
+
+        // View Recipe → edit → close: the card reports the same bean again.
+        b.pourOverRecipe = PourOverRecipe(dose: 18, water: 290, temp: 92, bloomWater: 36, pours: 4)
+        m.beanChanged(b)
+        #expect(m.draft.dose == 18)
+        #expect(m.draft.temp == 92)
+        #expect(m.draft.bloomWater == 36)
+        #expect(m.draft.pours.count == 4)
+        #expect(m.draft.pours.last?.weight == 290)
+        #expect(m.flow.pourCount == 4)
+        #expect(m.recipeLine == "Using Black Gold's pour over recipe")
+        // Never the rating part.
+        #expect(m.draft.notes == "Kept")
+        #expect(m.draft.rating == 4)
+
+        // Reported again unchanged: the user's own changes stay.
+        m.setDose(17)
+        m.beanChanged(b)
+        #expect(m.draft.dose == 17)
+
+        // Once the clock runs, a recipe edit changes nothing.
+        toTimer(m)
+        m.tapTimer(now: t0)
+        b.pourOverRecipe = PourOverRecipe(dose: 25)
+        m.beanChanged(b)
+        #expect(m.draft.dose == 17)
+    }
+
+    @Test func anEspressoRecipeEditReloadsTheShotsNumbers() {
+        let b = bean(recipe: Recipe(dose: 18, yield: 36))
+        let m = model(.espresso)
+        b.recipe = Recipe(dose: 20, yield: 45, preInfPressure: 3)
+        m.beanChanged(b)
+        #expect(m.draft.dose == 20)
+        #expect(m.draft.yield == 45)
+        #expect(m.draft.preInfPressure == 3)
+        // The pour over recipe isn't this flow's: editing it reloads nothing.
+        m.draft.dose = 19
+        b.pourOverRecipe = PourOverRecipe(dose: 15)
+        m.beanChanged(b)
+        #expect(m.draft.dose == 19)
     }
 
     // MARK: - Clock
@@ -214,23 +263,52 @@ struct GuidedBrewModelTests {
         #expect(!closed)
     }
 
-    @Test func closingAfterTheSaveLeavesTheEntryUnrated() throws {
-        bean()
+    /// Saved and on Rate: closes the sheet the way ✕ or a swipe would.
+    private func closeOnRate(_ method: BrewMethod, rate: (GuidedBrewModel) -> Void) throws -> Shot {
         let s = settings()
-        let m = model(.espresso)
+        let m = model(method)
         toTimer(m)
-        for x in [0, 8, 36.0] { m.tapTimer(now: at(x)) }
-        m.next()
+        let taps: [Double] = method == .espresso ? [0, 8, 36] : [0, 45, 80, 115, 150, 200]
+        for x in taps { m.tapTimer(now: at(x)) }
+        if method == .espresso { m.next() }
         m.save(context: context, settings: s)
         #expect(m.flow.step == .rate)
         #expect(m.dismissLocked)
 
-        m.draft.rating = 5
+        rate(m)
         var closed = false
         m.requestClose(context: context, settings: s) { closed = true }
         #expect(closed)
-        let shot = try #require(try context.fetch(FetchDescriptor<Shot>()).first)
+        return try #require(try context.fetch(FetchDescriptor<Shot>()).first)
+    }
+
+    @Test func closingAfterTheSaveKeepsWhatRateHolds() throws {
+        bean()
+        let photo = Data([1, 2, 3])
+        let shot = try closeOnRate(.pourOver) { m in
+            m.draft.rating = 5
+            m.draft.extraction = .perfect
+            m.draft.strength = .heavy
+            m.draft.tags = [.fruity]
+            m.draft.notes = "Bright"
+            m.draft.photoData = photo
+        }
+        #expect(shot.rating == 5)
+        #expect(shot.extraction == .perfect)
+        #expect(shot.strength == .heavy)
+        #expect(shot.tags == [.fruity])
+        #expect(shot.notes == "Bright")
+        #expect(shot.photoData == photo)
+    }
+
+    @Test func closingAnUntouchedRatePageLeavesTheEntryUnrated() throws {
+        bean()
+        let shot = try closeOnRate(.espresso) { _ in }
         #expect(shot.rating == 0)
+        #expect(shot.extraction == nil)
+        #expect(shot.tags.isEmpty)
+        #expect(shot.notes.isEmpty)
+        #expect(shot.photoData == nil)
     }
 
     // MARK: - Whole runs
@@ -274,7 +352,7 @@ struct GuidedBrewModelTests {
         m.draft.tags = [.chocolate]
         m.draft.notes = "Sweet"
         var closed = false
-        m.finish(rated: true, context: context, settings: s) { closed = true }
+        m.finish(context: context, settings: s) { closed = true }
         #expect(closed)
 
         let shots = try context.fetch(FetchDescriptor<Shot>())
@@ -348,7 +426,7 @@ struct GuidedBrewModelTests {
         m.draft.extraction = .sour
         m.draft.strength = .heavy  // not kept for espresso
         var closed = false
-        m.finish(rated: true, context: context, settings: s) { closed = true }
+        m.finish(context: context, settings: s) { closed = true }
         // The sheet closes once the bean-name alert has had time to go.
         try await Task.sleep(for: EntrySaver.alertSpacing + .milliseconds(200))
         #expect(closed)
@@ -380,7 +458,7 @@ struct GuidedBrewModelTests {
         m.next()
         m.save(context: context, settings: s)
         var count = 0
-        m.finish(rated: true, context: context, settings: s) { count += 1 }
+        m.finish(context: context, settings: s) { count += 1 }
         m.requestClose(context: context, settings: s) { count += 1 }
         #expect(count == 1)
     }

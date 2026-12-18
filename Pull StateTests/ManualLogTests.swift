@@ -1,0 +1,166 @@
+import Foundation
+import SwiftData
+import Testing
+@testable import Pull_State
+
+/// `ManualLogSession`: Manual Log asks before throwing away anything entered,
+/// closes at once when nothing was, and saves once.
+@MainActor
+struct ManualLogSessionTests {
+    private let container: ModelContainer
+    private let start = ManualLogSheet.suggestedDraft(method: .pourOver)
+    private let selection = SourceSelection()
+
+    init() throws {
+        container = try ModelContainer(
+            for: Shot.self, Bean.self, Equipment.self, AppSettings.self,
+            configurations: ModelConfiguration(isStoredInMemoryOnly: true)
+        )
+    }
+
+    private func opened(_ draft: EntryDraft? = nil) -> ManualLogSession {
+        var s = ManualLogSession()
+        s.suggestionsLoaded(draft: draft ?? start, selection: selection, wasDirty: false)
+        return s
+    }
+
+    @Test func anUntouchedFormClosesAtOnce() {
+        let s = opened()
+        #expect(!s.isDirty(draft: start, selection: selection))
+        #expect(!s.locksDismiss(draft: start, selection: selection))
+        #expect(s.closeAction(draft: start, selection: selection) == .close)
+        // Before the first suggestions load there is nothing to lose either.
+        var changed = start
+        changed.notes = "x"
+        #expect(ManualLogSession().closeAction(draft: changed, selection: selection) == .close)
+    }
+
+    @Test func everyKindOfInputMakesTheFormAsk() {
+        let s = opened()
+        let changes: [(inout EntryDraft) -> Void] = [
+            { $0.grind = "2.0.0" },
+            { $0.dose = 18 },
+            { $0.temp = 94 },
+            { $0.setBloomWater(45) },
+            { $0.setPourWeight(220, at: 1) },
+            { $0.bloomTime = 45 },
+            { $0.pours[0].endTime = 80 },
+            { $0.brewTime = 200 },
+            { $0.rating = 4 },
+            { $0.extraction = .perfect },
+            { $0.strength = .right },
+            { $0.tags = [.berry] },
+            { $0.notes = "Juicy" },
+            { $0.photoData = Data([1, 2]) },
+            { $0.date = $0.date.addingTimeInterval(-3600) },
+        ]
+        for change in changes {
+            var d = start
+            change(&d)
+            #expect(s.isDirty(draft: d, selection: selection))
+            #expect(s.locksDismiss(draft: d, selection: selection))
+            #expect(s.closeAction(draft: d, selection: selection) == .confirm)
+        }
+
+        let espressoStart = ManualLogSheet.suggestedDraft(method: .espresso)
+        let e = opened(espressoStart)
+        let espressoChanges: [(inout EntryDraft) -> Void] = [
+            { $0.yield = 40 },
+            { $0.pressure = 8 },
+            { $0.preInfPressure = 3 },
+            { $0.usedPaperFilter = true },
+            { $0.preInfusion = 6 },
+            { $0.pullTime = 27 },
+        ]
+        for change in espressoChanges {
+            var d = espressoStart
+            change(&d)
+            #expect(e.closeAction(draft: d, selection: selection) == .confirm)
+        }
+    }
+
+    @Test func aChangedSourceMakesTheFormAsk() {
+        let grinder = Equipment(name: "J-Ultra", brand: "", kind: .grinder)
+        container.mainContext.insert(grinder)
+        let s = opened()
+        var picked = selection
+        picked.grinderID = grinder.persistentModelID
+        #expect(s.closeAction(draft: start, selection: picked) == .confirm)
+    }
+
+    @Test func undoingAChangeMakesTheFormCleanAgain() {
+        let s = opened()
+        var d = start
+        d.dose = 18
+        d.dose = start.dose
+        #expect(s.closeAction(draft: d, selection: selection) == .close)
+    }
+
+    @Test func aReloadMovesTheStartingPointOnlyWhileNothingWasEntered() {
+        // A recipe edited from View Recipe on an untouched form: the
+        // reloaded numbers are the new starting point.
+        var s = opened()
+        var reloaded = start
+        reloaded.dose = 15
+        s.suggestionsLoaded(draft: reloaded, selection: selection, wasDirty: s.isDirty(draft: start, selection: selection))
+        #expect(s.startDraft == reloaded)
+        #expect(s.closeAction(draft: reloaded, selection: selection) == .close)
+
+        // After input the starting point stays, so closing still asks.
+        var typed = reloaded
+        typed.notes = "Juicy"
+        var again = typed
+        again.dose = 16
+        s.suggestionsLoaded(draft: again, selection: selection, wasDirty: s.isDirty(draft: typed, selection: selection))
+        #expect(s.startDraft == reloaded)
+        #expect(s.closeAction(draft: again, selection: selection) == .confirm)
+    }
+
+    @Test func saveRunsOnceAndACancelledBeanNameAllowsItAgain() {
+        var s = opened()
+        let first = s.beginSave()
+        let second = s.beginSave()
+        #expect(first)
+        #expect(!second)
+        // While it saves, closing is ignored and the sheet can't be swiped away.
+        #expect(s.closeAction(draft: start, selection: selection) == .ignore)
+        #expect(s.locksDismiss(draft: start, selection: selection))
+        s.saveCancelled()
+        #expect(!s.isSaving)
+        let again = s.beginSave()
+        #expect(again)
+    }
+}
+
+/// A stored or recipe value outside a slider's span is never pulled into it
+/// unless the user changes it.
+@MainActor
+struct OutOfRangeValueTests {
+    @Test func manualLogKeepsARecipesOutOfRangePressure() throws {
+        let container = try ModelContainer(
+            for: Shot.self, Bean.self, Equipment.self, AppSettings.self,
+            configurations: ModelConfiguration(isStoredInMemoryOnly: true)
+        )
+        let bean = Bean(name: "Black Gold", bagNumber: 1, roaster: "Onyx", singleOrigin: true, process: .washed, roast: .light,
+                        recipe: Recipe(preInfPressure: 6, pullPressure: 13))
+        container.mainContext.insert(bean)
+        let draft = ManualLogSheet.suggestedDraft(method: .espresso, bean: bean)
+        #expect(draft.preInfPressure == 6)
+        #expect(draft.pressure == 13)
+        let shot = draft.makeShot(bean: bean, machine: nil, grinder: nil, brewer: nil)
+        #expect(shot.preInfPressure == 6)
+        #expect(shot.pressure == 13)
+    }
+
+    @Test func aSliderReadoutLeftAsShownKeepsTheExactValue() {
+        // A 6 bar shot on the 0–4 bar slider: opening the readout and
+        // leaving it writes nothing.
+        #expect(SliderField.typedValue("6.0", shown: "6.0", range: 0...4) == nil)
+        #expect(SliderField.typedValue(" 6.0 ", shown: "6.0", range: 0...4) == nil)
+        #expect(SliderField.typedValue("", shown: "6.0", range: 0...4) == nil)
+        #expect(SliderField.typedValue("abc", shown: "6.0", range: 0...4) == nil)
+        // A typed change is taken, clamped to the range.
+        #expect(SliderField.typedValue("3,5", shown: "6.0", range: 0...4) == 3.5)
+        #expect(SliderField.typedValue("9", shown: "6.0", range: 0...4) == 4)
+    }
+}

@@ -90,14 +90,14 @@ struct PourOverPlanTests {
     @Test func otherPourCountsSpreadEvenly() {
         let four = PourOverPlan.suggested(recipe: PourOverRecipe(), pourCount: 4)
         #expect(weights(four) == [105, 170, 235, 300])
-        #expect(times(four) == [71, 98, 124, 150])
+        #expect(times(four) == [75, 105, 135, 165])   // 30 s a pour
 
         let one = PourOverPlan.suggested(recipe: PourOverRecipe(), pourCount: 1)
         #expect(one.pours == [PourStep(weight: 300, endTime: 150)])
 
         let six = PourOverPlan.suggested(recipe: PourOverRecipe(), pourCount: 6)
         #expect(weights(six) == [85, 125, 170, 215, 255, 300])
-        #expect(times(six) == [63, 80, 98, 115, 133, 150])
+        #expect(times(six) == [75, 105, 135, 165, 195, 225])
     }
 
     @Test func pourCountIsClamped() {
@@ -124,7 +124,7 @@ struct PourOverPlanTests {
         recipe.setPours(weights: [125, 210, 300], times: [80, 115, 150])
         let plan = PourOverPlan.suggested(recipe: recipe, pourCount: 4)
         #expect(weights(plan) == [105, 170, 235, 300])
-        #expect(times(plan) == [71, 98, 124, 150])
+        #expect(times(plan) == [75, 105, 135, 165])
     }
 
     @Test func threePoursWithRecipeWaterSpreadInsteadOfReference() {
@@ -134,13 +134,39 @@ struct PourOverPlanTests {
 
     @Test func aLongBloomStillLeavesTimeForEachPour() {
         let plan = PourOverPlan.suggested(recipe: PourOverRecipe(bloomTime: 140), pourCount: 2)
-        // 2:30 would leave 5 s per pour; each gets the 15 s wait instead.
-        #expect(times(plan) == [155, 170])
-        #expect(plan.brewTime == 195)
+        // 2:30 would leave 5 s per pour; each gets 15 s to pour and 15 s to
+        // wait instead.
+        #expect(times(plan) == [170, 200])
+        #expect(plan.brewTime == 215)
 
         let late = PourOverPlan.suggested(recipe: PourOverRecipe(bloomTime: 170), pourCount: 2)
-        #expect(times(late) == [185, 200])
-        #expect(late.brewTime == 215)
+        #expect(times(late) == [200, 230])
+        #expect(late.brewTime == 245)
+    }
+
+    /// The default 45 s bloom: up to 3 pours fit before 2:30; more pours
+    /// push the end of pouring, and the brew time follows.
+    @Test(arguments: [
+        (1, [150.0], 195.0),
+        (3, [80, 115, 150], 195),
+        (4, [75, 105, 135, 165], 195),
+        (5, [75, 105, 135, 165, 195], 210),
+        (6, [75, 105, 135, 165, 195, 225], 240),
+    ])
+    func everyPourGetsTimeToPourAndWait(count: Int, expected: [Double], brewTime: Double) {
+        let plan = PourOverPlan.suggested(recipe: PourOverRecipe(), pourCount: count)
+        #expect(times(plan) == expected)
+        #expect(plan.brewTime == brewTime)
+        // Every pour's slot is at least the shortest pour plus the wait.
+        let ends = [plan.bloomTime] + expected
+        let slot = BrewDefaults.PourOver.minPourTime + BrewDefaults.PourOver.pourWait
+        #expect(zip(ends, ends.dropFirst()).allSatisfy { $1 - $0 >= slot })
+    }
+
+    @Test func aRecipesBrewTimeWinsOverTheDefault() {
+        #expect(PourOverPlan.suggested(recipe: PourOverRecipe(brewTime: 170), pourCount: 6).brewTime == 170)
+        #expect(PourOverPlan.defaultBrewTime(lastPourEnd: nil) == 195)
+        #expect(PourOverPlan.defaultBrewTime(lastPourEnd: 225) == 240)
     }
 }
 
@@ -163,5 +189,62 @@ struct EspressoPlanTests {
     @Test func aMissingYieldFollowsTheDoseAtOneToTwo() {
         #expect(EspressoPlan.suggested(recipe: Recipe(dose: 20)).yield == 40)
         #expect(EspressoPlan.suggested(recipe: Recipe(dose: 17.3)).yield == 34.6)
+    }
+}
+
+/// `BrewDefaults` is the one home for the entry controls' ranges and steps.
+struct BrewDefaultsTests {
+    private func contains(_ outer: ClosedRange<Double>, _ inner: ClosedRange<Double>) -> Bool {
+        outer.lowerBound <= inner.lowerBound && inner.upperBound <= outer.upperBound
+    }
+
+    @Test func everySliderTrackLiesInsideItsInputRange() {
+        #expect(contains(BrewDefaults.tempRange, BrewDefaults.tempSliderRange))
+        #expect(contains(BrewDefaults.Espresso.doseRange, BrewDefaults.Espresso.doseSliderRange))
+        #expect(contains(BrewDefaults.Espresso.yieldRange, BrewDefaults.Espresso.yieldSliderRange))
+        #expect(contains(BrewDefaults.pressureRange, BrewDefaults.Espresso.preInfPressureSliderRange))
+        #expect(contains(BrewDefaults.pressureRange, BrewDefaults.Espresso.pullPressureSliderRange))
+        #expect(contains(BrewDefaults.PourOver.doseRange, BrewDefaults.PourOver.doseSliderRange))
+        #expect(contains(0...BrewDefaults.typedTimeLimit, BrewDefaults.Espresso.pullTimeSliderRange))
+    }
+
+    @Test func temperatureStepsAndRangesFollowTheUnit() {
+        #expect(TemperatureUnit.celsius.inputStep == BrewDefaults.tempStep)
+        #expect(TemperatureUnit.fahrenheit.inputStep == BrewDefaults.tempStepFahrenheit)
+        #expect(TemperatureUnit.celsius.display(celsiusRange: BrewDefaults.tempSliderRange) == 70...105)
+        #expect(TemperatureUnit.fahrenheit.display(celsiusRange: BrewDefaults.tempSliderRange) == 158...221)
+    }
+
+    @Test func thePourEditorUsesTheSameNumbers() {
+        #expect(PourEditing.weightStep == BrewDefaults.PourOver.weightStepperStep)
+        #expect(PourEditing.timeStep == BrewDefaults.PourOver.timeStepperStep)
+        #expect(PourEditing.weightRange == BrewDefaults.PourOver.pourWeightRange)
+        #expect(PourEditing.timeRange == BrewDefaults.PourOver.pourTimeRange)
+        #expect(PourEditing.countRange == BrewDefaults.PourOver.pourCountRange)
+    }
+
+    @Test func anUnrecordedBloomWaterStartsAtTheBloomRatioOnTheStepperGrid() {
+        #expect(PourEditing.seedBloomWater(dose: 20) == 40)
+        #expect(PourEditing.seedBloomWater(dose: 18.2) == 35)
+        #expect(PourEditing.seedBloomWater(dose: 0) == BrewDefaults.PourOver.weightStepperStep)
+    }
+
+    /// Bloom water's − / + snaps to the 5 g grid on every row: the optional
+    /// row (Manual Log, brew edit) steps like Review's `StepperValueRow`.
+    @Test func bloomWaterStepsOnOneGridEverywhere() {
+        let step = BrewDefaults.PourOver.weightStepperStep
+        let range = BrewDefaults.PourOver.bloomWaterRange
+        #expect(DragAdjuster.stepped(37, by: 1, step: step, range: range) == 40)
+        #expect(DragAdjuster.stepped(37, by: -1, step: step, range: range) == 35)
+        #expect(DragAdjuster.stepped(40, by: 1, step: step, range: range) == 45)
+        #expect(DragAdjuster.stepped(298, by: 1, step: step, range: range) == 300)
+    }
+
+    @Test func aSliderRowTakesTypedValuesBeyondItsTrack() {
+        // Manual Log's pre-infusion row: a 0–4 bar track, typed up to 15 bar
+        // like the guided gauge.
+        let typed = SliderField.typedValue("6.5", shown: "2.0", range: BrewDefaults.pressureRange)
+        #expect(typed == 6.5)
+        #expect(SliderField.typedValue("20", shown: "2.0", range: BrewDefaults.pressureRange) == 15)
     }
 }

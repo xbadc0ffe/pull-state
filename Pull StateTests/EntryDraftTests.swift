@@ -88,6 +88,35 @@ struct EntryDraftTests {
         #expect(d.ratio == 2)
     }
 
+    // MARK: - Pour weights
+
+    @Test func pourWeightsTypedOutOfOrderStayInOrder() {
+        // Per-pour amounts typed as if they weren't cumulative.
+        var d = EntryDraft.from(plan: PourOverPlan.suggested(recipe: PourOverRecipe()))
+        d.setPourWeight(85, at: 0)
+        d.setPourWeight(85, at: 1)
+        d.setPourWeight(90, at: 2)
+        #expect(d.pours.map(\.weight) == [85, 85, 90])
+        #expect(zip(d.pours, d.pours.dropFirst()).allSatisfy { $0.weight <= $1.weight })
+
+        // A lower reading brings the bloom water down; a higher one lifts later pours.
+        d.setPourWeight(30, at: 0)
+        #expect(d.bloomWater == 30)
+        d.setPourWeight(200, at: 1)
+        #expect(d.pours.map(\.weight) == [30, 200, 200])
+        #expect(d.water == 200)
+    }
+
+    @Test func bloomWaterLiftsLowerPoursAndNilLeavesThem() {
+        var d = EntryDraft.from(plan: PourOverPlan.suggested(recipe: PourOverRecipe()))
+        d.setBloomWater(150)
+        #expect(d.bloomWater == 150)
+        #expect(d.pours.map(\.weight) == [150, 210, 300])
+        d.setBloomWater(nil)
+        #expect(d.bloomWater == nil)
+        #expect(d.pours.map(\.weight) == [150, 210, 300])
+    }
+
     // MARK: - Timer
 
     @Test func timelineTimesAreCopiedToATenth() {

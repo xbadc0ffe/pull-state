@@ -10,8 +10,9 @@ import Foundation
 /// The values of one shot or brew before it is saved. Times are seconds;
 /// nil means "not recorded". `temp` is Celsius. Espresso uses `yield`, the
 /// pressures, the paper filter and the two timer values; pour over uses the
-/// bloom, the pours and the brew time; the rest is shared.
-struct EntryDraft {
+/// bloom, the pours and the brew time; the rest is shared. Equatable so a
+/// form can tell whether anything changed since it opened.
+struct EntryDraft: Equatable {
     var method: BrewMethod
     var date: Date
     var grind: String
@@ -96,6 +97,23 @@ struct EntryDraft {
 
     /// Pour over: total water, the last pour's weight (0 with no pours).
     var water: Double { pours.last?.weight ?? 0 }
+
+    /// Pour over: a corrected scale reading for pour `index`. The readings
+    /// stay in order (`PourWeights`): later pours below it rise to it,
+    /// earlier pours and the bloom water above it come down to it. The
+    /// guided flow and Manual Log both set weights through here.
+    mutating func setPourWeight(_ grams: Double, at index: Int) {
+        let result = PourWeights.setting(pour: index, to: grams, bloomWater: bloomWater, pours: pours)
+        bloomWater = result.bloomWater
+        pours = result.pours
+    }
+
+    /// Pour over: a corrected bloom water; pours below it rise to it. Nil
+    /// means "not recorded" and leaves the pours alone.
+    mutating func setBloomWater(_ grams: Double?) {
+        bloomWater = grams
+        if let grams { pours = PourWeights.setting(bloomWater: grams, pours: pours) }
+    }
 
     /// Yield / dose for espresso, water / dose for pour over; 0 with no dose.
     var ratio: Double {

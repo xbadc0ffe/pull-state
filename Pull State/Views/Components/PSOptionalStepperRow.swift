@@ -1,18 +1,18 @@
 import SwiftUI
 
-/// A Settings-card row for a value that is often not recorded (Shot edit's
-/// bloom water, bloom time and total brew time). It reads "Not recorded"
-/// until the user taps +, which seeds a sensible starting value; − / + then
-/// step it, and ✕ clears it back to nil. A slider can't express "not
-/// recorded", which is why these aren't `SliderField`s.
+/// A Settings-card row for a value that is often not recorded: pour over
+/// bloom water in Manual Log; bloom water, bloom time and total brew time
+/// (m:ss with `clock`) in Shot edit. It reads "Not recorded" until the user
+/// taps +, which seeds a sensible starting value; − / + then step it to the
+/// next multiple of `step` (as `StepperValueRow` does, so 37 g goes to 40 g),
+/// and ✕ clears it back to nil. A slider can't express "not recorded", which
+/// is why these aren't `SliderField`s.
 ///
-/// A copy of the Log screen's `OptionalStepperRow` with two changes:
-/// `approximate` puts "~" in front of a pour over water weight as every
-/// other screen shows it (see `PourFormat`), and it shares `PourEditor`'s
+/// `approximate` puts "~" in front of a pour over water weight, as every
+/// other screen shows it (see `PourFormat`). The row shares `PourEditor`'s
 /// spacing and value width, so the rows of Shot edit's "Bloom and pours" card
 /// line up in one column and "Total Brew Time" with its ✕ still fits a
-/// 375 pt screen. It lives here so the History screens don't depend on the
-/// Log screen's files.
+/// 375 pt screen.
 struct PSOptionalStepperRow: View {
     let label: String
     @Binding var value: Double?
@@ -56,10 +56,10 @@ struct PSOptionalStepperRow: View {
                 .fixedSize()
                 .frame(minWidth: PourEditor.valueWidth, alignment: .trailing)
             if value != nil {
-                stepButton("minus", label: "Decrease \(label)") { nudge(-step) }
+                stepButton("minus", label: "Decrease \(label)") { nudge(by: -1) }
             }
             stepButton("plus", label: value == nil ? "Add \(label)" : "Increase \(label)") {
-                if value == nil { value = clamp(seed()) } else { nudge(step) }
+                if value == nil { value = clamp(seed()) } else { nudge(by: 1) }
             }
         }
         .padding(.vertical, 10)
@@ -69,12 +69,12 @@ struct PSOptionalStepperRow: View {
             }
         }
         .accessibilityElement(children: .contain)
-        .accessibilityValue(value == nil ? "Not recorded" : valueText)
+        .accessibilityValue(value == nil ? "Not recorded" : valueText.replacingOccurrences(of: "~", with: "about "))
     }
 
-    private func nudge(_ delta: Double) {
+    private func nudge(by steps: Int) {
         guard let value else { return }
-        self.value = clamp(value + delta)
+        self.value = DragAdjuster.stepped(value, by: steps, step: step, range: range)
     }
 
     private func clamp(_ v: Double) -> Double {

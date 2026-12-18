@@ -79,6 +79,17 @@ struct RecipeNumberRow: View {
     }
 }
 
+extension Binding where Value == Double? {
+    /// Bridges an optional Int (the pour over recipe's pour count) to
+    /// `RecipeNumberRow`; a typed value is rounded to a whole number.
+    init(int source: Binding<Int?>) {
+        self.init(
+            get: { source.wrappedValue.map(Double.init) },
+            set: { source.wrappedValue = $0.map { Int($0.rounded()) } }
+        )
+    }
+}
+
 /// A read-only row whose value is already formatted, for the pour over rows
 /// that combine numbers ("~40 g · 0:45", "~125 g · by 1:20").
 struct RecipeTextRow: View {
@@ -131,7 +142,10 @@ struct RecipeTempRow: View {
 /// the field is focused so a half-typed "18." isn't re-rendered as "18" from
 /// the bound `Double`; the text is re-derived from the value on blur. Empty
 /// writes nil; "," is accepted as a decimal separator; unparsable input
-/// leaves the value untouched.
+/// leaves the value untouched. Only typing writes: filling the text from the
+/// value (on appear, on blur) never does, because the shown text is rounded
+/// to one decimal (and converted for °F), so writing it back would change a
+/// recipe the user only opened.
 private struct RecipeDecimalField: View {
     @Binding var value: Double?
     var toDisplay: (Double) -> Double = { $0 }
@@ -160,6 +174,7 @@ private struct RecipeDecimalField: View {
                 if !isFocused { syncFromValue() }
             }
             .onChange(of: text) { _, raw in
+                guard focused else { return }
                 let trimmed = raw.trimmingCharacters(in: .whitespaces)
                 if trimmed.isEmpty {
                     value = nil

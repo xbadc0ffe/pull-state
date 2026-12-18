@@ -79,6 +79,23 @@ struct SourceSelection: Equatable {
     }
 }
 
+/// The effective bean and its recipe for one method, as one comparable
+/// value: what a logging host's suggestions were loaded from.
+/// `SourcePickerCard` reports a change of either (another bean, or the
+/// recipe edited from View Recipe), and the hosts reload when it differs
+/// from what they loaded.
+struct BeanRecipeKey: Equatable {
+    let beanID: PersistentIdentifier?
+    let espresso: Recipe?
+    let pourOver: PourOverRecipe?
+
+    init(bean: Bean?, method: BrewMethod) {
+        beanID = bean?.persistentModelID
+        espresso = method == .espresso ? bean?.recipe : nil
+        pourOver = method == .pourOver ? bean?.pourOverRecipe : nil
+    }
+}
+
 /// What a `SourceSelection` resolves to: the models an entry is saved with.
 /// `bean` is nil only when no bean exists at all; saving then asks for a
 /// name first (`EntrySaver`).
@@ -122,8 +139,10 @@ private struct SourceLists {
 ///
 /// `onBeanChange` reports the effective bean (the picked one, or the list's
 /// first when none is picked or it was deleted; nil when no bean exists) on
-/// appear and whenever it changes, so the host can preload that bean's
-/// recipe. Saving resolves the gear through `SourceSelection.resolved(method:context:)`.
+/// appear, whenever it changes and whenever its recipe for `method` changes
+/// (edited from View Recipe), so the host can load that recipe
+/// (`BeanRecipeKey`). Saving resolves the gear through
+/// `SourceSelection.resolved(method:context:)`.
 struct SourcePickerCard: View {
     let method: BrewMethod
     @Binding var selection: SourceSelection
@@ -193,8 +212,9 @@ struct SourcePickerCard: View {
         }
         // Follows the effective bean, not just `beanID`: when the picked bean
         // disappears the row falls back to another one, and the host should
-        // load that bean's recipe.
-        .onChange(of: source.bean?.persistentModelID, initial: true) { _, _ in
+        // load that bean's recipe. Its recipe is part of the key, so a recipe
+        // edited from View Recipe reaches the host too.
+        .onChange(of: BeanRecipeKey(bean: source.bean, method: method), initial: true) { _, _ in
             onBeanChange(self.source.bean)
         }
         .sheet(isPresented: $showRecipeSheet) {

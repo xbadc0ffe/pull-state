@@ -9,17 +9,19 @@ import SwiftData
 /// `GuidedCues`, `GuidedText` and `PourWeights`; this class wires them to the
 /// entry and the store, so a whole run can be driven in a unit test.
 ///
-/// Suggestions follow the effective bean until the clock starts: the plan
+/// Suggestions follow the effective bean and its recipe (also when the recipe
+/// is edited from View Recipe) until the clock starts: the plan
 /// (`PourOverPlan` / `EspressoPlan`) and the draft's numbers are rebuilt from
-/// its recipe, with `BrewDefaults` filling the gaps. On the Dial page a dose
+/// the recipe, with `BrewDefaults` filling the gaps. On the Dial page a dose
 /// or pour-count change re-suggests the bloom water and pour weights (pour
 /// over), and a dose change scales the target yield to the plan's ratio
 /// (espresso). Recipes are never written here; only the recipe prompt at the
 /// end (`EntrySaver.finish`) changes one.
 ///
 /// Saving has two stages (`EntrySaver`): Review's Save inserts the entry,
-/// then the Rate page writes the rating onto it (or not) and `finish` asks
-/// the recipe prompt before the sheet closes.
+/// then `finish` writes whatever the Rate page holds onto it (from Rate's
+/// Save or from closing the sheet) and asks the recipe prompt before the
+/// sheet closes.
 @Observable
 final class GuidedBrewModel {
     let method: BrewMethod
@@ -48,8 +50,8 @@ final class GuidedBrewModel {
     var showsDiscardConfirm = false
     let saver = EntrySaver()
 
-    @ObservationIgnored private var hasLoadedBean = false
-    @ObservationIgnored private var loadedBeanID: PersistentIdentifier?
+    /// The bean and recipe the suggestions were loaded from; nil before.
+    @ObservationIgnored private var loadedKey: BeanRecipeKey?
     @ObservationIgnored private var finishing = false
 
     init(method: BrewMethod) {
@@ -73,15 +75,17 @@ final class GuidedBrewModel {
         beanChanged(initial.resolved(method: method, context: context).bean)
     }
 
-    /// The effective bean changed (`SourcePickerCard.onBeanChange`): load its
-    /// recipe's suggestions, once per bean, and only before the clock starts.
+    /// The effective bean, or its recipe for this method, changed
+    /// (`SourcePickerCard.onBeanChange`): load that recipe's suggestions,
+    /// once per bean and recipe (`BeanRecipeKey`), and only before the clock
+    /// starts. Only the dialled-in numbers change; times, the rating, notes
+    /// and the photo are never touched.
     func beanChanged(_ newBean: Bean?) {
         bean = newBean
         guard !flow.timeline.started else { return }
-        let id = newBean?.persistentModelID
-        guard !hasLoadedBean || id != loadedBeanID else { return }
-        hasLoadedBean = true
-        loadedBeanID = id
+        let key = BeanRecipeKey(bean: newBean, method: method)
+        guard key != loadedKey else { return }
+        loadedKey = key
         switch method {
         case .pourOver:
             pourOverRecipe = newBean?.pourOverRecipe ?? PourOverRecipe()
@@ -161,15 +165,12 @@ final class GuidedBrewModel {
 
     /// A corrected bloom water; later readings below it rise to it.
     func setBloomWater(_ grams: Double) {
-        draft.bloomWater = grams
-        draft.pours = PourWeights.setting(bloomWater: grams, pours: draft.pours)
+        draft.setBloomWater(grams)
     }
 
     /// A corrected pour weight; the readings stay in order (`PourWeights`).
     func setPourWeight(_ grams: Double, at index: Int) {
-        let result = PourWeights.setting(pour: index, to: grams, bloomWater: draft.bloomWater, pours: draft.pours)
-        draft.bloomWater = result.bloomWater
-        draft.pours = result.pours
+        draft.setPourWeight(grams, at: index)
     }
 
     private func resuggestPours() {
@@ -273,16 +274,17 @@ final class GuidedBrewModel {
         }
     }
 
-    /// Ends logging after the save: writes the rating onto the saved entry
-    /// when `rated` (Rate's Save), then the saver asks the recipe prompt if
-    /// one is due, then `completion` runs (the sheet closes). Runs once.
-    func finish(rated: Bool, context: ModelContext, settings: AppSettings?, completion: @escaping @MainActor () -> Void) {
+    /// Ends logging after the save: writes the Rate page's values (rating,
+    /// extraction, strength, tasting notes, notes, photo) onto the saved
+    /// entry, then the saver asks the recipe prompt if one is due, then
+    /// `completion` runs (the sheet closes). Rate's Save and closing the
+    /// sheet both end here, so nothing entered on Rate is lost; an untouched
+    /// Rate page leaves the entry unrated. Runs once.
+    func finish(context: ModelContext, settings: AppSettings?, completion: @escaping @MainActor () -> Void) {
         guard let shot = savedShot, !finishing else { return }
         finishing = true
-        if rated {
-            draft.applyRating(to: shot)
-            try? context.save()
-        }
+        draft.applyRating(to: shot)
+        try? context.save()
         saver.finish(shot: shot, draft: draft, context: context, settings: settings, completion: completion)
     }
 
@@ -295,12 +297,12 @@ final class GuidedBrewModel {
 
     /// The ✕ button or a blocked swipe: closes at once before the clock has
     /// started, asks "Discard this brew?" while it runs and nothing is saved,
-    /// and finishes the saved entry unrated after the save. Ignored while a
-    /// tile is being slid.
+    /// and after the save finishes the entry with whatever Rate holds, the
+    /// same as Rate's Save. Ignored while a tile is being slid.
     func requestClose(context: ModelContext, settings: AppSettings?, onClose: @escaping @MainActor () -> Void) {
         if isAdjusting { return }
         if savedShot != nil {
-            finish(rated: false, context: context, settings: settings, completion: onClose)
+            finish(context: context, settings: settings, completion: onClose)
         } else if flow.timeline.started {
             showsDiscardConfirm = true
         } else {

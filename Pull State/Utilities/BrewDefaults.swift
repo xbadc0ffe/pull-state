@@ -2,12 +2,13 @@
 //
 // The one home for the guided flow's tunable numbers: the default recipes it
 // suggests when a bean's recipe says nothing, the input ranges and steps of
-// the entry controls, and the timer's tap debounce. Suggestions only: nothing
-// here is ever written into a `Recipe` or `PourOverRecipe` (nil there still
-// means "unset"). Temperatures are Celsius; the UI converts at its edge.
+// the entry controls, the timer's tap debounce and the guided stopwatch's
+// green windows. Suggestions only: nothing here is ever written into a
+// `Recipe` or `PourOverRecipe` (nil there still means "unset"). Temperatures
+// are Celsius; the UI converts at its edge.
 //
-// The recipe-prompt tolerances and timer green windows stay with the rules
-// that use them (`RecipePromptEvaluator`, `PourOverPromptEvaluator`).
+// The recipe-prompt tolerances stay with the rules that use them
+// (`RecipePromptEvaluator`, `PourOverPromptEvaluator`).
 import Foundation
 
 nonisolated enum BrewDefaults {
@@ -54,6 +55,13 @@ nonisolated enum BrewDefaults {
         /// Suggested weights that had to be computed are rounded to this, grams.
         static let weightRounding: Double = 5
 
+        /// The guided stopwatch's green windows, ± seconds: around the end of
+        /// the bloom, around the end of each pour, and around a recipe's total
+        /// brew time (without one, `brewTimeWindow` is the target).
+        static let bloomTargetWindow: Double = 5
+        static let pourTargetWindow: Double = 5
+        static let drawdownTargetWindow: Double = 15
+
         static let doseRange: ClosedRange<Double> = 0...60
         static let doseStep: Double = 0.1
         static let bloomWaterRange: ClosedRange<Double> = 0...300
@@ -77,5 +85,11 @@ nonisolated enum BrewDefaults {
         static let doseStep: Double = 0.1
         static let yieldRange: ClosedRange<Double> = 0...120
         static let yieldStep: Double = 0.1
+
+        /// The guided stopwatch's green windows, ± seconds: around the
+        /// pre-infusion time, and around the pull time counted from the first
+        /// drip (the Log timer's windows, DESIGN.md §6).
+        static let preInfTargetWindow: Double = 1
+        static let pullTargetWindow: Double = 3
     }
 }

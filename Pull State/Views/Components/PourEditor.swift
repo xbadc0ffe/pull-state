@@ -5,9 +5,9 @@ import SwiftUI
 /// `times`, when it ended, then the read-only Total Water (the last pour) and
 /// Ratio. Brew edit (Shot detail) and the pour over recipe editor
 /// (`PourOverRecipeRows`) both use it, so pours are edited the same way
-/// everywhere. The rules (clamping between neighbours, adding and removing,
-/// seeding times) live in `PourEditing`, which is unit-tested; this view only
-/// lays them out.
+/// everywhere. The rules (weights kept in order as in the guided flow, times
+/// clamped between neighbours, adding and removing, seeding times) live in
+/// `PourEditing`, which is unit-tested; this view only lays them out.
 ///
 /// `times`:
 /// - `.recorded` (a brew): each pour has its own optional end time, "Not
@@ -71,7 +71,7 @@ struct PourEditor: View {
                     if let i = typingWeight { pours = PourEditing.settingWeight(new, at: i, in: pours) }
                 }
             ),
-            range: typingWeight.map { PourEditing.weightBounds(at: $0, in: pours) } ?? PourEditing.weightRange,
+            range: PourEditing.weightRange,
             decimals: 0
         )
         .modifier(PourTimeEntry(index: $typingTime, pours: $pours, target: times == .targets))
@@ -118,7 +118,7 @@ struct PourEditor: View {
 
     private func pourBlock(_ i: Int) -> some View {
         let step = pours.indices.contains(i) ? pours[i] : PourStep(weight: 0)
-        let bounds = PourEditing.weightBounds(at: i, in: pours)
+        let bounds = PourEditing.weightRange
         return VStack(spacing: 0) {
             HStack(spacing: Self.spacing) {
                 rowLabel("Pour \(i + 1)")

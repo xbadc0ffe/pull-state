@@ -1,0 +1,122 @@
+import Foundation
+import SwiftData
+import Testing
+@testable import Pull_State
+
+/// `ManualLogSession`: Manual Log asks before throwing away anything entered,
+/// closes at once when nothing was, and saves once.
+@MainActor
+struct ManualLogSessionTests {
+    private let container: ModelContainer
+    private let start = ManualLogSheet.suggestedDraft(method: .pourOver)
+    private let selection = SourceSelection()
+
+    init() throws {
+        container = try ModelContainer(
+            for: Shot.self, Bean.self, Equipment.self, AppSettings.self,
+            configurations: ModelConfiguration(isStoredInMemoryOnly: true)
+        )
+    }
+
+    private func opened(_ draft: EntryDraft? = nil) -> ManualLogSession {
+        var s = ManualLogSession()
+        s.opened(draft: draft ?? start, selection: selection)
+        return s
+    }
+
+    @Test func anUntouchedFormClosesAtOnce() {
+        let s = opened()
+        #expect(!s.isDirty(draft: start, selection: selection))
+        #expect(!s.locksDismiss(draft: start, selection: selection))
+        #expect(s.closeAction(draft: start, selection: selection) == .close)
+        // Before the first suggestions load there is nothing to lose either.
+        var changed = start
+        changed.notes = "x"
+        #expect(ManualLogSession().closeAction(draft: changed, selection: selection) == .close)
+    }
+
+    @Test func everyKindOfInputMakesTheFormAsk() {
+        let s = opened()
+        let changes: [(inout EntryDraft) -> Void] = [
+            { $0.grind = "2.0.0" },
+            { $0.dose = 18 },
+            { $0.temp = 94 },
+            { $0.setBloomWater(45) },
+            { $0.setPourWeight(220, at: 1) },
+            { $0.bloomTime = 45 },
+            { $0.pours[0].endTime = 80 },
+            { $0.brewTime = 200 },
+            { $0.rating = 4 },
+            { $0.extraction = .perfect },
+            { $0.strength = .right },
+            { $0.tags = [.berry] },
+            { $0.notes = "Juicy" },
+            { $0.photoData = Data([1, 2]) },
+            { $0.date = $0.date.addingTimeInterval(-3600) },
+        ]
+        for change in changes {
+            var d = start
+            change(&d)
+            #expect(s.isDirty(draft: d, selection: selection))
+            #expect(s.locksDismiss(draft: d, selection: selection))
+            #expect(s.closeAction(draft: d, selection: selection) == .confirm)
+        }
+
+        let espressoStart = ManualLogSheet.suggestedDraft(method: .espresso)
+        let e = opened(espressoStart)
+        let espressoChanges: [(inout EntryDraft) -> Void] = [
+            { $0.yield = 40 },
+            { $0.pressure = 8 },
+            { $0.preInfPressure = 3 },
+            { $0.usedPaperFilter = true },
+            { $0.preInfusion = 6 },
+            { $0.pullTime = 27 },
+        ]
+        for change in espressoChanges {
+            var d = espressoStart
+            change(&d)
+            #expect(e.closeAction(draft: d, selection: selection) == .confirm)
+        }
+    }
+
+    @Test func aChangedSourceMakesTheFormAsk() {
+        let grinder = Equipment(name: "J-Ultra", brand: "", kind: .grinder)
+        container.mainContext.insert(grinder)
+        let s = opened()
+        var picked = selection
+        picked.grinderID = grinder.persistentModelID
+        #expect(s.closeAction(draft: start, selection: picked) == .confirm)
+    }
+
+    @Test func undoingAChangeMakesTheFormCleanAgain() {
+        let s = opened()
+        var d = start
+        d.dose = 18
+        d.dose = start.dose
+        #expect(s.closeAction(draft: d, selection: selection) == .close)
+    }
+
+    @Test func onlyTheFirstLoadIsTheStartingPoint() {
+        var s = opened()
+        var later = start
+        later.dose = 15
+        s.opened(draft: later, selection: selection)
+        #expect(s.startDraft == start)
+        #expect(s.isDirty(draft: later, selection: selection))
+    }
+
+    @Test func saveRunsOnceAndACancelledBeanNameAllowsItAgain() {
+        var s = opened()
+        let first = s.beginSave()
+        let second = s.beginSave()
+        #expect(first)
+        #expect(!second)
+        // While it saves, closing is ignored and the sheet can't be swiped away.
+        #expect(s.closeAction(draft: start, selection: selection) == .ignore)
+        #expect(s.locksDismiss(draft: start, selection: selection))
+        s.saveCancelled()
+        #expect(!s.isSaving)
+        let again = s.beginSave()
+        #expect(again)
+    }
+}

@@ -50,25 +50,34 @@ struct PourEditingWeightTests {
         #expect(PourEditing.stepped(127, by: 5, up: false) == 125)
     }
 
-    @Test func aChangedWeightIsClampedBetweenItsNeighbours() {
+    @Test func aChangedWeightKeepsTheReadingsInOrder() {
         let pours = steps([125, 210, 300])
-        #expect(PourEditing.settingWeight(400, at: 1, in: pours).map(\.weight) == [125, 300, 300])
-        #expect(PourEditing.settingWeight(100, at: 1, in: pours).map(\.weight) == [125, 125, 300])
+        #expect(PourEditing.settingWeight(400, at: 1, in: pours).map(\.weight) == [125, 400, 400])
+        #expect(PourEditing.settingWeight(100, at: 1, in: pours).map(\.weight) == [100, 100, 300])
         #expect(PourEditing.settingWeight(-5, at: 0, in: pours).map(\.weight) == [0, 210, 300])
         #expect(PourEditing.settingWeight(2000, at: 2, in: pours).map(\.weight) == [125, 210, 1500])
         #expect(PourEditing.settingWeight(220, at: 1, in: pours).map(\.weight) == [125, 220, 300])
     }
 
-    @Test func stepButtonsStopAtTheNeighbours() {
-        #expect(PourEditing.steppingWeight(at: 1, up: true, in: steps([125, 210, 300])).map(\.weight) == [125, 215, 300])
-        #expect(PourEditing.steppingWeight(at: 0, up: false, in: steps([125, 210, 300])).map(\.weight) == [120, 210, 300])
-        #expect(PourEditing.steppingWeight(at: 0, up: true, in: steps([125, 127, 300])).map(\.weight) == [127, 127, 300])
+    @Test func theEditorUsesTheGuidedFlowsOrderingRule() {
+        let pours = steps([125, 210, 300], [80, 115, 150])
+        for (index, value) in [(0, 260.0), (1, 90), (2, 100), (1, 215)] {
+            let editor = PourEditing.settingWeight(value, at: index, in: pours)
+            let guided = PourWeights.setting(pour: index, to: value, bloomWater: nil, pours: pours).pours
+            #expect(editor == guided)
+        }
     }
 
-    @Test func outOfOrderDataNeverBuildsAnInvertedRange() {
-        let pours = steps([210, 125, 300])
-        let bounds = PourEditing.weightBounds(at: 1, in: pours)
-        #expect(bounds.lowerBound <= bounds.upperBound)
+    @Test func stepButtonsPushTheNeighbours() {
+        #expect(PourEditing.steppingWeight(at: 1, up: true, in: steps([125, 210, 300])).map(\.weight) == [125, 215, 300])
+        #expect(PourEditing.steppingWeight(at: 0, up: false, in: steps([125, 210, 300])).map(\.weight) == [120, 210, 300])
+        #expect(PourEditing.steppingWeight(at: 0, up: true, in: steps([125, 127, 300])).map(\.weight) == [130, 130, 300])
+        #expect(PourEditing.steppingWeight(at: 2, up: false, in: steps([125, 300, 300])).map(\.weight) == [125, 295, 295])
+    }
+
+    @Test func anEditPutsOutOfOrderDataBackInOrder() {
+        let fixed = PourEditing.settingWeight(130, at: 1, in: steps([210, 125, 300])).map(\.weight)
+        #expect(fixed == [130, 130, 300])
     }
 
     @Test func anIndexOutsideTheListChangesNothing() {

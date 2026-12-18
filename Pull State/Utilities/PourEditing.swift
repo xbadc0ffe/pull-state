@@ -11,9 +11,11 @@
 import Foundation
 
 /// How the pour editor changes a list of pours. Weights are cumulative
-/// (bloom included) and stay non-decreasing; recorded end times stay
-/// non-decreasing too. Every function returns a new list and leaves the
-/// input alone; an index outside the list changes nothing.
+/// (bloom included) and stay non-decreasing by the same rule as the guided
+/// flow and Manual Log (`PourWeights`); recorded end times stay
+/// non-decreasing too, clamped between their recorded neighbours. Every
+/// function returns a new list and leaves the input alone; an index outside
+/// the list changes nothing.
 enum PourEditing {
     /// − / + on a pour's weight, grams; values snap to this grid.
     static let weightStep: Double = 5
@@ -29,25 +31,17 @@ enum PourEditing {
 
     // MARK: Weights
 
-    /// What pour `index` may weigh: from the pour before it (or 0) up to the
-    /// pour after it (or the range's top).
-    static func weightBounds(at index: Int, in pours: [PourStep]) -> ClosedRange<Double> {
-        let lower = pours.indices.contains(index - 1) ? pours[index - 1].weight : weightRange.lowerBound
-        let upper = pours.indices.contains(index + 1) ? pours[index + 1].weight : weightRange.upperBound
-        // Out-of-order stored data must not build an inverted range (a crash).
-        return min(lower, upper)...max(lower, upper)
-    }
-
-    /// Sets pour `index` to `weight`, clamped between its neighbours.
+    /// Sets pour `index` to `weight` (kept inside `weightRange`), with the
+    /// other readings kept in order by the guided flow's rule
+    /// (`PourWeights`): later pours below it rise to it, earlier ones above
+    /// it come down to it.
     static func settingWeight(_ weight: Double, at index: Int, in pours: [PourStep]) -> [PourStep] {
         guard pours.indices.contains(index) else { return pours }
-        var out = pours
-        out[index].weight = clamp(weight, weightBounds(at: index, in: pours))
-        return out
+        return PourWeights.setting(pour: index, to: clamp(weight, weightRange), bloomWater: nil, pours: pours).pours
     }
 
-    /// − / + on pour `index`: to the next 5 g mark below or above, clamped
-    /// between its neighbours.
+    /// − / + on pour `index`: to the next 5 g mark below or above, the
+    /// others following as in `settingWeight`.
     static func steppingWeight(at index: Int, up: Bool, in pours: [PourStep]) -> [PourStep] {
         guard pours.indices.contains(index) else { return pours }
         return settingWeight(stepped(pours[index].weight, by: weightStep, up: up), at: index, in: pours)

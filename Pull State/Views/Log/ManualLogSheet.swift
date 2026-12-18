@@ -9,14 +9,22 @@ import SwiftData
 /// (`EntryRatingFields`, stars first), Photo + Date, Notes, Save. The sheet
 /// owns one `EntryDraft`; Save hands it to `EntrySaver` (bean-name alert when
 /// no bean exists, then the recipe prompt) and the sheet closes after the
-/// last alert.
+/// last alert. Save runs once: a second tap while the sheet closes does
+/// nothing (a cancelled bean-name alert allows it again).
+///
+/// Closing: while nothing differs from how the form opened (`isDirty`),
+/// Cancel or a swipe down closes at once. Once anything was entered or
+/// changed (a value, time, rating field, note, photo, the date or the
+/// source), swipe-to-dismiss is off and Cancel or a swipe attempt
+/// (`SheetDismissGuard`) asks "Discard this shot?" first.
 ///
 /// Starting values follow the effective bean: on open and whenever it
 /// changes, the numbers come from `EspressoPlan` / `PourOverPlan` for that
 /// bean's recipe (recipe values win, `BrewDefaults` fill the gaps; with no
 /// bean, the defaults). Times, the rating, notes and the photo are never
 /// touched by a bean change. Pour over weights are cumulative scale readings
-/// shown as "~125 g"; changing the pour count re-suggests them, and so does
+/// shown as "~125 g" and stay in order as in the guided flow
+/// (`EntryDraft.setPourWeight`); changing the pour count re-suggests them, and so does
 /// changing the dose until a weight has been set by hand.
 struct ManualLogSheet: View {
     let method: BrewMethod
@@ -39,6 +47,9 @@ struct ManualLogSheet: View {
     /// change no longer re-suggests them.
     @State private var amountsEdited = false
     @State private var saver = EntrySaver()
+    /// The save-once and ask-before-discarding rules.
+    @State private var session = ManualLogSession()
+    @State private var showsDiscardConfirm = false
 
     init(method: BrewMethod, onClose: @escaping () -> Void) {
         self.method = method
@@ -49,7 +60,7 @@ struct ManualLogSheet: View {
     var body: some View {
         VStack(spacing: 0) {
             PSNavBar(title: "Manual log") {
-                PSNavTextButton(title: "Cancel", action: onClose)
+                PSNavTextButton(title: "Cancel", action: requestClose)
             }
             .psContentColumn()
 
@@ -90,7 +101,33 @@ struct ManualLogSheet: View {
         .onChange(of: draft.dose) { _, _ in
             if method == .pourOver, !amountsEdited { resuggestAmounts() }
         }
+        .interactiveDismissDisabled(session.locksDismiss(draft: draft, selection: selection))
+        .background { SheetDismissGuard(onAttempt: requestClose) }
         .entrySaverAlerts(saver)
+        .background {
+            Color.clear
+                .alert("Discard this \(method.entryNoun)?", isPresented: $showsDiscardConfirm) {
+                    Button("Discard", role: .destructive) { onClose() }
+                    Button("Keep Editing", role: .cancel) {}
+                } message: {
+                    Text("Everything entered so far will be lost.")
+                }
+        }
+    }
+
+    /// Cancel or a blocked swipe: closes at once when nothing was entered,
+    /// otherwise asks first. Ignored while a save is under way.
+    private func requestClose() {
+        switch session.closeAction(draft: draft, selection: selection) {
+        case .ignore:
+            return
+        case .confirm:
+            dismissKeyboard()
+            showsDiscardConfirm = true
+        case .close:
+            dismissKeyboard()
+            onClose()
+        }
     }
 
     private var selectionBinding: Binding<SourceSelection> {
@@ -182,7 +219,11 @@ struct ManualLogSheet: View {
                 label: "Bloom Water",
                 value: Binding(
                     get: { draft.bloomWater },
-                    set: { draft.bloomWater = $0; amountsEdited = true }
+                    set: { newValue in
+                        // Later readings below it rise to it, as in the guided flow.
+                        draft.setBloomWater(newValue)
+                        amountsEdited = true
+                    }
                 ),
                 step: 5,
                 range: 5...200,
@@ -277,12 +318,15 @@ struct ManualLogSheet: View {
         )
     }
 
+    /// Scale readings stay in order, as in the guided flow
+    /// (`EntryDraft.setPourWeight`): a raised reading lifts later ones below
+    /// it, a lowered one brings down earlier ones and the bloom water above it.
     private func pourWeightBinding(_ index: Int) -> Binding<Double> {
         Binding(
             get: { draft.pours.indices.contains(index) ? draft.pours[index].weight : 0 },
             set: { newValue in
                 guard draft.pours.indices.contains(index) else { return }
-                draft.pours[index].weight = newValue
+                draft.setPourWeight(newValue, at: index)
                 amountsEdited = true
             }
         )
@@ -380,8 +424,8 @@ struct ManualLogSheet: View {
         }
     }
 
-    /// Always enabled: gear is optional, and a missing bean is asked for by
-    /// the saver's name alert. Disabled only while a save is under way.
+    /// Enabled until tapped: gear is optional, and a missing bean is asked
+    /// for by the saver's name alert. Disabled while a save is under way.
     private var saveButton: some View {
         Button(action: save) {
             Text("SAVE \(method.entryNoun.uppercased())")
@@ -394,17 +438,18 @@ struct ManualLogSheet: View {
                 .psShadow(strong: true)
         }
         .buttonStyle(.plain)
-        .disabled(saver.isBusy)
+        .disabled(session.isSaving || saver.isBusy)
         .padding(.top, 4)
     }
 
     // MARK: - Actions
 
     /// Saves the entry with its rating in one go, then closes the sheet after
-    /// any recipe prompt has been answered. Cancel in the bean-name alert
-    /// keeps the sheet open with nothing saved.
+    /// any recipe prompt has been answered. Runs once (`ManualLogSession`);
+    /// Cancel in the bean-name alert keeps the sheet open with nothing saved
+    /// and allows Save again.
     private func save() {
-        guard !saver.isBusy, let selection else { return }
+        guard !saver.isBusy, let selection, session.beginSave() else { return }
         dismissKeyboard()
         let entry = draft
         let saver = saver
@@ -412,7 +457,10 @@ struct ManualLogSheet: View {
         let settings = settings
         let source = selection.resolved(method: method, context: context)
         saver.insert(draft: entry, source: source, context: context, settings: settings) { shot in
-            guard let shot else { return }
+            guard let shot else {
+                session.saveCancelled()
+                return
+            }
             saver.finish(shot: shot, draft: entry, context: context, settings: settings) { onClose() }
         }
     }
@@ -438,6 +486,7 @@ struct ManualLogSheet: View {
             setPours(suggested.pours)
             amountsEdited = false
         }
+        session.opened(draft: draft, selection: selection)
     }
 
     /// Pour over, after a dose change: bloom water and pour weights for the
@@ -477,5 +526,64 @@ struct ManualLogSheet: View {
         case .pourOver:
             return EntryDraft.from(plan: PourOverPlan.suggested(recipe: bean?.pourOverRecipe ?? PourOverRecipe()))
         }
+    }
+}
+
+/// Manual Log's save-once and ask-before-discarding rules as a plain value,
+/// so they are unit-tested (`ManualLogSessionTests`); the sheet keeps one in
+/// its state.
+///
+/// The form counts as dirty once anything differs from how it opened (the
+/// first bean's suggestions and the pre-selected source): a value, time,
+/// rating field, note, photo, the date or the source. A dirty form asks
+/// before it closes; a clean one closes at once. From a Save tap until the
+/// sheet is gone, close attempts are ignored and Save can't run again; a
+/// cancelled bean-name alert ends that.
+struct ManualLogSession {
+    enum CloseAction: Equatable {
+        case close
+        case confirm
+        case ignore
+    }
+
+    /// The form as it opened; nil until `opened` was called.
+    private(set) var startDraft: EntryDraft?
+    private(set) var startSelection: SourceSelection?
+    private(set) var isSaving = false
+
+    /// Records how the form opened, once its first suggestions are loaded;
+    /// later calls change nothing.
+    mutating func opened(draft: EntryDraft, selection: SourceSelection?) {
+        guard startDraft == nil else { return }
+        startDraft = draft
+        startSelection = selection
+    }
+
+    func isDirty(draft: EntryDraft, selection: SourceSelection?) -> Bool {
+        guard let startDraft else { return false }
+        return draft != startDraft || selection != startSelection
+    }
+
+    /// Swipe-to-dismiss is off while the form is dirty or saving.
+    func locksDismiss(draft: EntryDraft, selection: SourceSelection?) -> Bool {
+        isSaving || isDirty(draft: draft, selection: selection)
+    }
+
+    /// What Cancel or a swipe attempt does.
+    func closeAction(draft: EntryDraft, selection: SourceSelection?) -> CloseAction {
+        if isSaving { return .ignore }
+        return isDirty(draft: draft, selection: selection) ? .confirm : .close
+    }
+
+    /// A Save tap: true the first time, false while a save is under way.
+    mutating func beginSave() -> Bool {
+        guard !isSaving else { return false }
+        isSaving = true
+        return true
+    }
+
+    /// The bean-name alert was cancelled: nothing was saved, Save works again.
+    mutating func saveCancelled() {
+        isSaving = false
     }
 }

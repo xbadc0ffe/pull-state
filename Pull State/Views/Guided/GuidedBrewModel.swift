@@ -162,15 +162,12 @@ final class GuidedBrewModel {
 
     /// A corrected bloom water; later readings below it rise to it.
     func setBloomWater(_ grams: Double) {
-        draft.bloomWater = grams
-        draft.pours = PourWeights.setting(bloomWater: grams, pours: draft.pours)
+        draft.setBloomWater(grams)
     }
 
     /// A corrected pour weight; the readings stay in order (`PourWeights`).
     func setPourWeight(_ grams: Double, at index: Int) {
-        let result = PourWeights.setting(pour: index, to: grams, bloomWater: draft.bloomWater, pours: draft.pours)
-        draft.bloomWater = result.bloomWater
-        draft.pours = result.pours
+        draft.setPourWeight(grams, at: index)
     }
 
     private func resuggestPours() {

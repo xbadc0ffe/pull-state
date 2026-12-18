@@ -45,12 +45,13 @@ struct HistoryScreen: View {
     private var totalShots: Int { shots.count }
     private var brewCount: Int { shots.filter { $0.method == .pourOver }.count }
 
-    /// "SHOTS" until a pour over is logged, then shots and brews separately.
+    /// "12 SHOTS LOGGED" or "6 BREWS LOGGED" while only one method has
+    /// entries, then "12 SHOTS · 6 BREWS".
     private var loggedSubtitle: String {
         let brews = brewCount
-        guard brews > 0 else { return "\(totalShots) SHOTS LOGGED" }
         let espresso = totalShots - brews
-        return "\(espresso) SHOT\(espresso == 1 ? "" : "S") · \(brews) BREW\(brews == 1 ? "" : "S")"
+        let counts = BrewMethod.entryCounts(shots: espresso, brews: brews, joiner: " · ").uppercased()
+        return espresso > 0 && brews > 0 ? counts : "\(counts) LOGGED"
     }
 
     /// "shots", "brews" or "entries" for the ticked selection.

@@ -110,6 +110,8 @@ nonisolated enum BrewDefaults {
         static let pullTime: Double = 28
         static let pullPressure: Double = 9
         static let preInfPressure: Double = 2
+        /// Shown in an empty grind field as a hint; never stored.
+        static let grindPlaceholder = "22"
 
         static let doseRange: ClosedRange<Double> = 0...30
         static let doseSliderRange: ClosedRange<Double> = 7...25

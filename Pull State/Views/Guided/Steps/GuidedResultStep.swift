@@ -8,12 +8,18 @@ struct GuidedResultStep: View {
     let nextTitle: String
     let onNext: () -> Void
 
+    /// The yield tile's width: the page height less `yieldTileRest` (the
+    /// lead, the recorded times and the gauges), between these bounds.
+    private static let yieldTileMin: CGFloat = 140
+    private static let yieldTileMax: CGFloat = 230
+    private static let yieldTileRest: CGFloat = 320
+
     var body: some View {
-        GuidedScrollPage(isAdjusting: model.isAdjusting) {
+        GuidedScrollPage(isAdjusting: model.isAdjusting, centred: true) {
             GuidedLead("Weigh the shot and note the pressures.")
             GuidedStatStrip(stats: GuidedText.recordedPullStats(model.draft))
-            // 210 pt wide where there is room, smaller on a short page so
-            // the gauges stay above the footer.
+            // As wide as the page has room for, so the gauges stay above
+            // the footer on a short page.
             GuidedPageSized { h in
                 PSWeightTile(
                     label: "Yield",
@@ -24,7 +30,7 @@ struct GuidedResultStep: View {
                     hint: GuidedText.yieldHint(target: model.targetYield, yield: model.draft.yield, dose: model.draft.dose),
                     isAdjusting: $model.isAdjusting
                 )
-                .frame(width: min(210, max(140, h - 320)))
+                .frame(width: min(Self.yieldTileMax, max(Self.yieldTileMin, h - Self.yieldTileRest)))
             }
             .frame(maxWidth: .infinity)
             HStack(spacing: 12) {

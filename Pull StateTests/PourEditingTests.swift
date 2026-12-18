@@ -84,6 +84,42 @@ struct PourEditingWeightTests {
         let pours = steps([125, 210, 300])
         #expect(PourEditing.settingWeight(50, at: 5, in: pours) == pours)
         #expect(PourEditing.settingTime(50, at: -1, in: pours) == pours)
+        let r = PourEditing.settingWeight(50, at: 5, in: pours, bloomWater: 40)
+        #expect(r.pours == pours && r.bloomWater == 40)
+    }
+
+    /// Brew edit keeps the bloom water at or below pour 1, as the guided
+    /// flow and Manual Log do (`PourWeights`).
+    @Test func aPourBelowTheBloomWaterBringsItDown() {
+        let pours = steps([125, 210, 300], [80, 115, 150])
+        let lowered = PourEditing.settingWeight(30, at: 0, in: pours, bloomWater: 40)
+        #expect(lowered.bloomWater == 30)
+        #expect(lowered.pours.map(\.weight) == [30, 210, 300])
+        #expect(lowered.pours.map(\.endTime) == [80, 115, 150])
+
+        let kept = PourEditing.settingWeight(100, at: 0, in: pours, bloomWater: 40)
+        #expect(kept.bloomWater == 40)
+        #expect(PourEditing.settingWeight(100, at: 0, in: pours, bloomWater: nil).bloomWater == nil)
+
+        // − on pour 1 to the 5 g mark under the bloom water takes it along.
+        let stepped = PourEditing.steppingWeight(at: 0, up: false, in: steps([40, 210, 300]), bloomWater: 40)
+        #expect(stepped.pours.map(\.weight) == [35, 210, 300])
+        #expect(stepped.bloomWater == 35)
+
+        for (index, value) in [(0, 20.0), (1, 10), (2, 45), (1, 215)] {
+            let editor = PourEditing.settingWeight(value, at: index, in: pours, bloomWater: 40)
+            let guided = PourWeights.setting(pour: index, to: value, bloomWater: 40, pours: pours)
+            #expect(editor.pours == guided.pours && editor.bloomWater == guided.bloomWater)
+        }
+    }
+
+    @Test func aRaisedBloomWaterLiftsThePoursBelowIt() {
+        let pours = steps([125, 210, 300], [80, nil, 150])
+        let lifted = PourEditing.settingBloomWater(150, in: pours)
+        #expect(lifted.map(\.weight) == [150, 210, 300])
+        #expect(lifted.map(\.endTime) == [80, nil, 150])
+        #expect(PourEditing.settingBloomWater(45, in: pours) == pours)
+        #expect(PourEditing.settingBloomWater(nil, in: pours) == pours)
     }
 }
 

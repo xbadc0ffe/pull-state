@@ -15,11 +15,16 @@ struct GuidedIllustration: View {
     /// Width over height of both drawings.
     static let aspect: CGFloat = 1.25
 
-    /// An instruction page's drawing: 150 pt where there is room, smaller
-    /// on a short page so what is under it (`rest` pt: the instructions and
-    /// any switch) stays above the footer.
+    /// Smallest and largest height of an instruction page's drawing.
+    static let minHeight: CGFloat = 80
+    static let maxHeight: CGFloat = 200
+
+    /// An instruction page's drawing: the space the page has left after
+    /// what is under it (`rest` pt: the instructions and any switch), so it
+    /// grows on a tall phone and shrinks on a short one to keep everything
+    /// above the footer.
     static func height(forPage pageHeight: CGFloat, rest: CGFloat) -> CGFloat {
-        min(150, max(80, pageHeight - rest))
+        min(maxHeight, max(minHeight, pageHeight - rest))
     }
 
     var body: some View {

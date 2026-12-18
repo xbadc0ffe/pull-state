@@ -54,6 +54,21 @@ nonisolated enum BrewMethod: String, Codable, CaseIterable, Identifiable, Sendab
         case .pourOver: return "brew"
         }
     }
+
+    /// How many entries of each method, in words: "7 shots", "6 brews", or
+    /// "7 shots and 6 brews" (`joiner` goes between the two). A method with
+    /// none is left out, so a bag of brews never reads "0 shots"; with
+    /// nothing at all it is "0 shots". The Bean page, History and About all
+    /// count with it (upper-cased where they need it).
+    static func entryCounts(shots: Int, brews: Int, joiner: String = " and ") -> String {
+        func count(_ n: Int, _ method: BrewMethod) -> String {
+            "\(n) \(method.entryNoun)\(n == 1 ? "" : "s")"
+        }
+        var parts: [String] = []
+        if shots > 0 { parts.append(count(shots, .espresso)) }
+        if brews > 0 { parts.append(count(brews, .pourOver)) }
+        return parts.isEmpty ? count(0, .espresso) : parts.joined(separator: joiner)
+    }
 }
 
 /// Discriminator for `Equipment` (one model serves espresso machines,

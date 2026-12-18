@@ -6,14 +6,28 @@ import SwiftUI
 /// stops while an input tile is being slid, so the page can't move under
 /// the finger. The visible height goes to the content as
 /// `\.guidedPageHeight`, so a page can shrink a drawing or a tile to keep
-/// its controls above the footer on a small phone.
+/// its controls above the footer on a small phone, or let it grow on a tall
+/// one.
+///
+/// `centred` pages (fixed content: Rinse, Dial In, Prep, Result) sit as one
+/// group in the space between the header and the footer on a tall phone,
+/// instead of leaving a gap above the footer, with `centreLift` pt more space
+/// under the group than above it (the eye's centre sits above the middle).
+/// A page with less than that to spare, as on a 375 × 667 pt phone, stays
+/// top-aligned. Pages whose height
+/// changes as they are used (Setup's expanding pickers, Review's edit mode,
+/// Rate) stay top-aligned, so nothing jumps under the finger.
 struct GuidedScrollPage<Content: View, Footer: View>: View {
     let isAdjusting: Bool
+    var centred: Bool = false
     @ViewBuilder let content: () -> Content
     @ViewBuilder let footer: () -> Footer
 
     @Environment(\.psPalette) private var palette
     @State private var visibleHeight: CGFloat = 600
+
+    /// Space a centred page leaves under its group beyond what it leaves above.
+    static var centreLift: CGFloat { 60 }
 
     var body: some View {
         VStack(spacing: 0) {
@@ -25,6 +39,7 @@ struct GuidedScrollPage<Content: View, Footer: View>: View {
                 .padding(.top, 8)
                 .padding(.bottom, 20)
                 .psContentColumn()
+                .frame(minHeight: centred ? max(0, visibleHeight - Self.centreLift) : nil)
                 .environment(\.guidedPageHeight, visibleHeight)
             }
             .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { visibleHeight = $0 }

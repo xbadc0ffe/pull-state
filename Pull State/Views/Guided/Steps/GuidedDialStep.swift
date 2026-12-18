@@ -18,16 +18,13 @@ struct GuidedDialStep: View {
     private var isPourOver: Bool { model.method == .pourOver }
 
     var body: some View {
-        GuidedScrollPage(isAdjusting: model.isAdjusting) {
+        GuidedScrollPage(isAdjusting: model.isAdjusting, centred: true) {
             GuidedLead(isPourOver
                        ? "Set the grind, weigh the beans and heat the water."
                        : "Set the grind, weigh the dose and heat the water.")
             PSCard {
                 VStack(spacing: 0) {
-                    GrindSettingField(
-                        text: $model.draft.grind,
-                        placeholder: isPourOver ? "e.g. \(BrewDefaults.PourOver.grindPlaceholder)" : "e.g. 22"
-                    )
+                    GrindSettingField(text: $model.draft.grind, method: model.method)
                     if isPourOver {
                         StepperValueRow(
                             label: "Pours",

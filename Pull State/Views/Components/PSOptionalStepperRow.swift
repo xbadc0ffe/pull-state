@@ -10,9 +10,10 @@ import SwiftUI
 ///
 /// `approximate` puts "~" in front of a pour over water weight, as every
 /// other screen shows it (see `PourFormat`). The row shares `PourEditor`'s
-/// spacing and value width, so the rows of Shot edit's "Bloom and pours" card
-/// line up in one column and "Total Brew Time" with its ✕ still fits a
-/// 375 pt screen.
+/// spacing and value width, as `StepperValueRow` does, so the rows of Shot
+/// edit's "Bloom and pours" card and Manual Log's pour over settings line up
+/// in one column, and "Total Brew Time" with its ✕ still fits a 375 pt
+/// screen.
 struct PSOptionalStepperRow: View {
     let label: String
     @Binding var value: Double?
@@ -54,6 +55,8 @@ struct PSOptionalStepperRow: View {
                 .monospacedDigit()
                 .lineLimit(1)
                 .fixedSize()
+                // The inset of the rows' underlined values, so they end in one column.
+                .padding(.horizontal, 4)
                 .frame(minWidth: PourEditor.valueWidth, alignment: .trailing)
             if value != nil {
                 stepButton("minus", label: "Decrease \(label)") { nudge(by: -1) }

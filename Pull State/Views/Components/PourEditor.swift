@@ -5,9 +5,10 @@ import SwiftUI
 /// `times`, when it ended, then the read-only Total Water (the last pour) and
 /// Ratio. Brew edit (Shot detail) and the pour over recipe editor
 /// (`PourOverRecipeRows`) both use it, so pours are edited the same way
-/// everywhere. The rules (weights kept in order as in the guided flow, times
-/// clamped between neighbours, adding and removing, seeding times) live in
-/// `PourEditing`, which is unit-tested; this view only lays them out.
+/// everywhere. The rules (weights kept in order as in the guided flow, a
+/// brew's bloom water kept at or below pour 1, times clamped between
+/// neighbours, adding and removing, seeding times) live in `PourEditing`,
+/// which is unit-tested; this view only lays them out.
 ///
 /// `times`:
 /// - `.recorded` (a brew): each pour has its own optional end time, "Not
@@ -24,6 +25,10 @@ struct PourEditor: View {
     var times: Times = .recorded
     /// For the Ratio row; nil or 0 shows "—".
     var dose: Double? = nil
+    /// A brew's bloom water (brew edit): a pour set below it brings it down
+    /// too, so it stays at or below pour 1 (`PourWeights`). Nil for a
+    /// recipe's targets, whose bloom water is a row of its own.
+    var bloomWater: Binding<Double?>? = nil
     /// Horizontal padding inside each row: 0 inside a Settings card that pads
     /// its rows itself, 14 among `PSField` rows, whose dividers run edge to edge.
     var inset: CGFloat = 0
@@ -68,7 +73,7 @@ struct PourEditor: View {
             value: Binding(
                 get: { typingWeight.flatMap { pours.indices.contains($0) ? pours[$0].weight : nil } ?? 0 },
                 set: { new in
-                    if let i = typingWeight { pours = PourEditing.settingWeight(new, at: i, in: pours) }
+                    if let i = typingWeight { apply(PourEditing.settingWeight(new, at: i, in: pours, bloomWater: bloomWater?.wrappedValue)) }
                 }
             ),
             range: PourEditing.weightRange,
@@ -87,6 +92,7 @@ struct PourEditor: View {
                 .font(PSFont.mono(15, weight: .semibold))
                 .foregroundStyle(palette.ink)
                 .monospacedDigit()
+                .padding(.horizontal, 4)
                 .frame(minWidth: Self.valueWidth, alignment: .trailing)
                 .accessibilityLabel("\(pours.count) pours")
             stepButton("minus", label: "Remove the last pour",
@@ -131,10 +137,10 @@ struct PourEditor: View {
                 .accessibilityValue("about \(PSFmt.number(step.weight)) grams")
                 .accessibilityHint("Type an exact weight")
                 stepButton("minus", label: "Less water in pour \(i + 1)", enabled: step.weight > bounds.lowerBound) {
-                    pours = PourEditing.steppingWeight(at: i, up: false, in: pours)
+                    apply(PourEditing.steppingWeight(at: i, up: false, in: pours, bloomWater: bloomWater?.wrappedValue))
                 }
                 stepButton("plus", label: "More water in pour \(i + 1)", enabled: step.weight < bounds.upperBound) {
-                    pours = PourEditing.steppingWeight(at: i, up: true, in: pours)
+                    apply(PourEditing.steppingWeight(at: i, up: true, in: pours, bloomWater: bloomWater?.wrappedValue))
                 }
             }
             .padding(.top, 6)
@@ -197,6 +203,15 @@ struct PourEditor: View {
         }
         .modifier(PourRowChrome(inset: inset, vertical: 12))
         .accessibilityElement(children: .combine)
+    }
+
+    /// Writes a weight change back: the pours, and the bloom water when it
+    /// came down with them.
+    private func apply(_ result: (bloomWater: Double?, pours: [PourStep])) {
+        pours = result.pours
+        if let bloomWater, bloomWater.wrappedValue != result.bloomWater {
+            bloomWater.wrappedValue = result.bloomWater
+        }
     }
 
     // MARK: Pieces

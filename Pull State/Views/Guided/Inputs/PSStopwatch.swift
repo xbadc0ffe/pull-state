@@ -53,9 +53,9 @@ nonisolated enum StopwatchGuide {
 /// end), then a gap (wait), then a green arc over `target` (tap while the
 /// hand is in it). Only the next minute is drawn, and nothing once stopped
 /// (the idle face does show them, as a preview). Inside `target` the rim
-/// and the digits turn `palette.good`, as the Log timer's green window does
-/// (DESIGN.md §6), and one success haptic plays when a running timer enters
-/// it. The hands keep moving under Reduce Motion: they carry information.
+/// and the digits turn `palette.good` (DESIGN.md §6), and one success
+/// haptic plays when a running timer enters it. The hands keep moving under
+/// Reduce Motion: they carry information.
 struct PSStopwatch: View {
     let startDate: Date?
     let frozenElapsed: Double?
@@ -67,8 +67,11 @@ struct PSStopwatch: View {
 
     @State private var tapTick = 0
 
-    /// Largest face diameter; it shrinks with the width it is given.
-    static let maxDiameter: CGFloat = 260
+    /// The face's diameter on a phone of ordinary height (the timed page
+    /// lets it grow towards `maxDiameter` on a tall one), and the largest it
+    /// ever gets; it shrinks with the space it is given.
+    static let baseDiameter: CGFloat = 260
+    static let maxDiameter: CGFloat = 340
 
     init(
         startDate: Date?,

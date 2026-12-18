@@ -10,7 +10,7 @@ struct GuidedRinseStep: View {
     @Environment(\.psTempUnit) private var tempUnit
 
     var body: some View {
-        GuidedScrollPage(isAdjusting: model.isAdjusting) {
+        GuidedScrollPage(isAdjusting: model.isAdjusting, centred: true) {
             GuidedPageSized { h in
                 GuidedIllustration(kind: .rinse)
                     .frame(height: GuidedIllustration.height(forPage: h, rest: 300))

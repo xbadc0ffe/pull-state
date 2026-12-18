@@ -1,12 +1,16 @@
 import SwiftUI
 
 /// A Settings-card row for a number that always has a value and is set in
-/// steps: − and + on the right, and the value between them, which opens a
-/// typing prompt when tapped (`typeable`). Used for the pour count and each
-/// pour's scale weight in Manual Log. A step snaps to the next multiple of
-/// `step`, so 123 g goes to 125 g, then 130 g. `approximate` shows "~" in
-/// front, as pour weights are targets the brewer hits within a gram or two.
-/// The row is one adjustable element for VoiceOver.
+/// steps: the value, which opens a typing prompt when tapped (`typeable`),
+/// then − and + on the right. Used for the pour count and each pour's scale
+/// weight in Manual Log, the guided Dial In's pour count and Review's edit
+/// rows. A step snaps to the next multiple of `step`, so 123 g goes to
+/// 125 g, then 130 g. `approximate` shows "~" in front, as pour weights are
+/// targets the brewer hits within a gram or two. It is laid out like
+/// `PSOptionalStepperRow` and `PourEditor` (their spacing and value width),
+/// so values and buttons line up in one column where the rows meet, as in
+/// Manual Log's bloom water and pours. The row is one adjustable element for
+/// VoiceOver.
 struct StepperValueRow: View {
     let label: String
     var sublabel: String? = nil
@@ -30,7 +34,7 @@ struct StepperValueRow: View {
     }
 
     var body: some View {
-        HStack(spacing: 10) {
+        HStack(spacing: PourEditor.spacing) {
             VStack(alignment: .leading, spacing: 1) {
                 Text(label)
                     .font(PSFont.body(13, weight: .medium))
@@ -42,9 +46,9 @@ struct StepperValueRow: View {
                 }
             }
             Spacer(minLength: 8)
-            stepButton("minus", enabled: value > range.lowerBound) { nudge(down: true) }
             readout
-                .frame(minWidth: 72, alignment: .center)
+                .frame(minWidth: PourEditor.valueWidth, alignment: .trailing)
+            stepButton("minus", enabled: value > range.lowerBound) { nudge(down: true) }
             stepButton("plus", enabled: value < range.upperBound) { nudge(down: false) }
         }
         .padding(.vertical, 6)
@@ -79,6 +83,8 @@ struct StepperValueRow: View {
             .monospacedDigit()
             .lineLimit(1)
             .minimumScaleFactor(0.7)
+        // Padded like the underlined value, so plain and typeable values end
+        // in the same column.
         if typeable {
             Button { typing = true } label: {
                 text
@@ -92,7 +98,7 @@ struct StepperValueRow: View {
             }
             .buttonStyle(.plain)
         } else {
-            text
+            text.padding(.horizontal, 4)
         }
     }
 

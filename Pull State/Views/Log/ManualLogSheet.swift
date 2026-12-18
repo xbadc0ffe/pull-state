@@ -190,7 +190,7 @@ struct ManualLogSheet: View {
 
     private var espressoSettings: some View {
         VStack(spacing: 0) {
-            GrindSettingField(text: $draft.grind)
+            GrindSettingField(text: $draft.grind, method: .espresso)
             SliderField(label: "Dose / Weight In", value: $draft.dose, range: BrewDefaults.Espresso.doseSliderRange,
                         step: BrewDefaults.Espresso.doseStep, unit: "g", decimals: 1, entryRange: BrewDefaults.Espresso.doseRange)
             SliderField(label: "Yield / Weight Out", value: $draft.yield, range: BrewDefaults.Espresso.yieldSliderRange,
@@ -217,7 +217,7 @@ struct ManualLogSheet: View {
     /// weight per pour, then the total water and ratio they add up to.
     private var pourOverSettings: some View {
         VStack(spacing: 0) {
-            GrindSettingField(text: $draft.grind, placeholder: "e.g. \(BrewDefaults.PourOver.grindPlaceholder)")
+            GrindSettingField(text: $draft.grind, method: .pourOver)
             SliderField(label: "Dose / Coffee", value: $draft.dose, range: BrewDefaults.PourOver.doseSliderRange,
                         step: BrewDefaults.PourOver.doseStep, unit: "g", decimals: 1, entryRange: BrewDefaults.PourOver.doseRange)
             temperatureSlider

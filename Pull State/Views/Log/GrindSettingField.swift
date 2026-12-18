@@ -1,13 +1,22 @@
 import SwiftUI
 
 /// Free-text "Grind Setting" row at the top of a Settings card (e.g. "22",
-/// "1.4.2"). Shared by Manual Log and Shot edit so both read the same.
-/// `placeholder` is only a hint (pour over suggests a hand-grinder setting);
-/// it is never saved.
+/// "1.4.2"). Shared by Manual Log, the guided Dial In and Review pages and
+/// Shot edit so they all read the same. The placeholder is the method's hint
+/// (`placeholder(for:)`: espresso suggests an electric grinder's number, pour
+/// over a hand grinder's setting); it is never saved.
 struct GrindSettingField: View {
     @Binding var text: String
-    var placeholder: String = "e.g. 22"
+    let method: BrewMethod
     @Environment(\.psPalette) private var palette
+
+    /// "e.g. 22" / "e.g. 2.0.0", from `BrewDefaults`; also the recipe rows' hint.
+    static func placeholder(for method: BrewMethod) -> String {
+        switch method {
+        case .espresso: return "e.g. \(BrewDefaults.Espresso.grindPlaceholder)"
+        case .pourOver: return "e.g. \(BrewDefaults.PourOver.grindPlaceholder)"
+        }
+    }
 
     var body: some View {
         HStack(alignment: .firstTextBaseline) {
@@ -15,7 +24,7 @@ struct GrindSettingField: View {
                 .font(PSFont.body(13, weight: .medium))
                 .foregroundStyle(palette.inkSoft)
             Spacer(minLength: 12)
-            TextField(placeholder, text: $text)
+            TextField(Self.placeholder(for: method), text: $text)
                 .font(PSFont.mono(15, weight: .semibold))
                 .foregroundStyle(palette.ink)
                 .multilineTextAlignment(.trailing)

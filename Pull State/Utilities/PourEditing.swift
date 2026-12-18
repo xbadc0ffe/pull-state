@@ -144,7 +144,7 @@ enum PourEditing {
     /// data: `PourOverPlan` over a recipe made of the brew's own values,
     /// spread up to its water (which stays the last pour, so the total and
     /// the ratio don't move), with no times. Shown as a suggestion only; the
-    /// brew gets them when the user saves.
+    /// brew gets pours only if the user changes them (`poursToSave`).
     static func suggestedPours(
         forLegacyBrewWithDose dose: Double,
         water: Double,
@@ -168,6 +168,19 @@ enum PourEditing {
             pours[pours.count - 1].weight = water
         }
         return pours
+    }
+
+    /// What saving a brew edit writes to `Shot.pours`; nil means write
+    /// nothing, so the brew's `water`, `pourCount` and per-pour data stay
+    /// exactly as they were. A brew that already had pours (`stored`) gets
+    /// the edited list. A brew logged before per-pour data was opened with
+    /// `suggested` (`suggestedPours`): it gets pours only when the user
+    /// changed them away from that suggestion, so saving a rating change
+    /// never invents pours or rounds its water and pour count into them.
+    static func poursToSave(edited: [PourStep], stored: [PourStep], suggested: [PourStep]) -> [PourStep]? {
+        guard !edited.isEmpty else { return nil }
+        if stored.isEmpty, edited == suggested { return nil }
+        return edited
     }
 
     /// A recipe's per-pour targets as pours (times only when there is one

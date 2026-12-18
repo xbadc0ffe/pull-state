@@ -15,7 +15,8 @@ import SwiftData
 /// that keeps the old rows (water, bloom water / time, pour count, total
 /// time). Water weights carry "~" (`PourFormat`). Editing a brew uses
 /// `PourEditor`; an old brew opens it with pours suggested from its water and
-/// pour count, and only gets them if the user saves.
+/// pour count, and gets them only if the user changes them before saving
+/// (`PourEditing.poursToSave`); otherwise its water and pour count stay.
 /// Moving a shot off an auto-created "Unknown" bean deletes that bean once it
 /// has no shots left (`ShotReassignment.removeEmptyPlaceholders`).
 struct ShotDetailView: View {
@@ -61,6 +62,10 @@ struct ShotDetailView: View {
     @State private var dBloomTime: Double? = nil
     /// Never empty while editing a brew: an old brew starts with suggested pours.
     @State private var dPours: [PourStep] = []
+    /// The pours suggested for a brew logged before per-pour data; empty
+    /// otherwise. Saving leaves such a brew's water and pour count alone
+    /// unless the pours were changed away from this (`PourEditing.poursToSave`).
+    @State private var dSuggestedPours: [PourStep] = []
     @State private var dBrewTime: Double? = nil
 
     init(shotID: PersistentIdentifier) {
@@ -501,6 +506,12 @@ struct ShotDetailView: View {
                 .padding(.horizontal, 14)
                 .padding(.vertical, 4)
             }
+            if !dSuggestedPours.isEmpty {
+                Text("This brew has no pour data. The pours shown are a suggestion, kept only if you change them.")
+                    .font(PSFont.body(11))
+                    .foregroundStyle(palette.inkMuted)
+                    .padding(.horizontal, 4)
+            }
         }
     }
 
@@ -608,7 +619,7 @@ struct ShotDetailView: View {
         let pours = shot.pours
         if shot.method == .pourOver && pours.isEmpty {
             // Logged before per-pour data: suggest pours that keep its water.
-            dPours = PourEditing.suggestedPours(
+            dSuggestedPours = PourEditing.suggestedPours(
                 forLegacyBrewWithDose: shot.dose,
                 water: shot.water,
                 bloomWater: shot.bloomWater,
@@ -616,7 +627,9 @@ struct ShotDetailView: View {
                 pourCount: shot.pourCount,
                 brewTime: shot.brewTime
             )
+            dPours = dSuggestedPours
         } else {
+            dSuggestedPours = []
             dPours = pours
         }
     }
@@ -630,8 +643,11 @@ struct ShotDetailView: View {
         if shot.method == .pourOver {
             shot.bloomWater = dBloomWater
             shot.bloomTime = dBloomTime
-            // Also sets the pour count and the water (the last pour).
-            if !dPours.isEmpty { shot.pours = dPours }
+            // Also sets the pour count and the water (the last pour); an old
+            // brew whose suggested pours were left alone keeps both as they were.
+            if let pours = PourEditing.poursToSave(edited: dPours, stored: shot.pours, suggested: dSuggestedPours) {
+                shot.pours = pours
+            }
             shot.brewTime = dBrewTime
             shot.brewer = draftBrewer
             shot.strength = dStrength

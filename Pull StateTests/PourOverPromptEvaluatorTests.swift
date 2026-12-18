@@ -38,6 +38,13 @@ struct PourOverPromptEvaluatorTests {
         #expect(eval(complete, values(water: 300), rating: 3, best: 4) == nil)
     }
 
+    @Test func unratedBrewNeverPromptsAdjust() {
+        #expect(eval(complete, values(water: 300), rating: 0, best: 0) == nil)
+        #expect(eval(complete, values(water: 300), rating: 1, best: 1) == .adjust)
+        // "Save recipe?" for an incomplete recipe doesn't need a rating.
+        #expect(eval(PourOverRecipe(dose: 15), values(water: 300), rating: 0, best: 0) == .save)
+    }
+
     @Test func weightsUseTenPercent() {
         #expect(eval(complete, values(water: 270)) == nil)
         #expect(eval(complete, values(water: 280)) == .adjust)

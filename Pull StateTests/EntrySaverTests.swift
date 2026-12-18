@@ -239,6 +239,20 @@ struct EntrySaverTests {
         #expect(EntrySaving.recipePrompt(for: shot, payload: draft.promptPayload, promptsEnabled: true)?.kind == .adjust)
     }
 
+    /// No entry of the bean rated yet: an unrated one (0 matches the best
+    /// of 0) never asks to adjust the recipe, for either method.
+    @Test func anUnratedEntryNeverAsksToAdjust() throws {
+        let b = bean(recipe: fullRecipe, pourOver: PourOverRecipe(dose: 15, water: 250, temp: 94))
+        var espresso = espressoDraft(rating: 0)
+        espresso.dose = 21
+        let shot = EntrySaving.insert(espresso, bean: b, source: source(.espresso, bean: b), context: context)
+        #expect(EntrySaving.recipePrompt(for: shot, payload: espresso.promptPayload, promptsEnabled: true) == nil)
+
+        let brew = pourOverDraft(rating: 0)
+        let saved = EntrySaving.insert(brew, bean: b, source: source(.pourOver, bean: b), context: context)
+        #expect(EntrySaving.recipePrompt(for: saved, payload: brew.promptPayload, promptsEnabled: true) == nil)
+    }
+
     /// The guided flow's order: save unrated, rate the saved entry, then
     /// finish. The prompt goes by the rating given last.
     @Test func twoStageSaveUsesTheLaterRating() throws {

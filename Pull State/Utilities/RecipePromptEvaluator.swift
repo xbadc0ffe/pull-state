@@ -69,7 +69,10 @@ nonisolated enum RecipePromptEvaluator {
     static let preInfusionTolerance = 1.0
     static let pullTolerance = 3.0
 
-    /// Decides which prompt (if any) follows a saved shot.
+    /// Decides which prompt (if any) follows a saved shot. "Adjust recipe?"
+    /// needs a rated shot (`shotRating` > 0) that matches or beats the best:
+    /// an unrated one says nothing about the recipe, even when no shot of
+    /// the bean is rated yet (0 ≥ 0).
     /// - `bestRating` is the highest rating across the bean's shots *including*
     ///   the one just saved.
     static func evaluate(
@@ -81,7 +84,7 @@ nonisolated enum RecipePromptEvaluator {
         let recipeIsIncomplete = r.dose == nil || r.yield == nil || r.temp == nil || r.pullPressure == nil
         if recipeIsIncomplete { return .save }
 
-        guard shotRating >= bestRating else { return nil }
+        guard shotRating > 0, shotRating >= bestRating else { return nil }
 
         let valueDiffers = differsByPercent(values.dose, r.dose, percent: percentTolerance)
             || differsByPercent(values.yield, r.yield, percent: percentTolerance)
@@ -187,7 +190,8 @@ nonisolated enum PourOverPromptEvaluator {
     static let brewTolerance = 15.0
 
     /// `bestRating` is the highest rating across the bean's pour over brews
-    /// *including* the one just saved.
+    /// *including* the one just saved. As for espresso, "Adjust recipe?"
+    /// needs a rated brew (`shotRating` > 0).
     static func evaluate(
         recipe r: PourOverRecipe,
         values v: PourOverPromptValues,
@@ -196,7 +200,7 @@ nonisolated enum PourOverPromptEvaluator {
     ) -> RecipePromptKind? {
         if r.dose == nil || r.water == nil || r.temp == nil { return .save }
 
-        guard shotRating >= bestRating else { return nil }
+        guard shotRating > 0, shotRating >= bestRating else { return nil }
 
         let differs = RecipePromptEvaluator.differsByPercent(v.dose, r.dose, percent: percentTolerance)
             || RecipePromptEvaluator.differsByPercent(v.water, r.water, percent: percentTolerance)

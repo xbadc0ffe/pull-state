@@ -32,6 +32,16 @@ struct RecipePromptEvaluatorTests {
         #expect(RecipePromptEvaluator.evaluate(recipe: complete, values: v, shotRating: 3, bestRating: 4) == nil)
     }
 
+    @Test func unratedShotNeverPromptsAdjust() {
+        let v = values(dose: 20) // >10% off
+        // No shot of the bean rated yet: 0 matches the best of 0, but an
+        // unrated shot says nothing about the recipe.
+        #expect(RecipePromptEvaluator.evaluate(recipe: complete, values: v, shotRating: 0, bestRating: 0) == nil)
+        #expect(RecipePromptEvaluator.evaluate(recipe: complete, values: v, shotRating: 1, bestRating: 1) == .adjust)
+        // "Save recipe?" for an incomplete recipe doesn't need a rating.
+        #expect(RecipePromptEvaluator.evaluate(recipe: Recipe(dose: 18), values: v, shotRating: 0, bestRating: 0) == .save)
+    }
+
     @Test func doseWithinTenPercentIsNotADifference() {
         #expect(RecipePromptEvaluator.evaluate(recipe: complete, values: values(dose: 19.5), shotRating: 5, bestRating: 5) == nil)
         #expect(RecipePromptEvaluator.evaluate(recipe: complete, values: values(dose: 20.0), shotRating: 5, bestRating: 5) == .adjust)

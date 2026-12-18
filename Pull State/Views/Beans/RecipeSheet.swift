@@ -1,11 +1,11 @@
 import SwiftUI
 import SwiftData
 
-/// "View Recipe" sheet presented from the Log screen's Source card, for the
-/// Log screen's current brew method. Read mode shows the bean's eight recipe
-/// rows for that method (nil values render as "—"); edit mode binds rows to a
-/// draft and commits on Save. Closing while edits
-/// are dirty triggers a discard-confirmation alert. Temperature rows convert
+/// "View Recipe" sheet presented from the Source card while logging (Manual
+/// Log, guided Setup and Review), for the entry's brew method. Read mode
+/// shows the bean's eight recipe rows for that method (nil values render as
+/// "—"); edit mode binds rows to a draft and commits on Save. Closing while
+/// edits are dirty triggers a discard-confirmation alert. Temperature rows convert
 /// to/from Celsius at the UI boundary so storage stays canonical. Rows are
 /// the shared `RecipeRows.swift` views, also used by `RecipeBlock`.
 struct RecipeSheet: View {

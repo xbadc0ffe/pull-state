@@ -5,7 +5,7 @@ import SwiftUI
 /// Perfect / Bitter), then, for pour over only, Strength (Thin / Right /
 /// Heavy), then Tasting notes. Extraction and Strength are single-select and
 /// tapping the chosen pill again clears it; tasting notes are multi-select.
-/// Looks match the Log screen's sections (DESIGN.md §7).
+/// Used by Manual Log, the guided Rate page and Shot edit (DESIGN.md §7).
 struct EntryRatingFields: View {
     let method: BrewMethod
     @Binding var rating: Int

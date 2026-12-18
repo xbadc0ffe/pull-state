@@ -115,7 +115,8 @@ extension EnvironmentValues {
 /// matches the visual prototype, then scaled with the user's Dynamic Type
 /// setting through `UIFontMetrics` (a plain `Font.system(size:)` would be a
 /// fixed size). Scaling is capped at 1.5× so the fixed-size chrome (tab bar,
-/// 32 pt icon buttons, timer squares) stays usable at accessibility sizes.
+/// 32 pt icon buttons, the guided stopwatch) stays usable at accessibility
+/// sizes.
 struct PSFont {
     static let maxScale: CGFloat = 1.5
 

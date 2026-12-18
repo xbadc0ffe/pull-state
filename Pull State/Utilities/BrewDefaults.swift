@@ -129,7 +129,7 @@ nonisolated enum BrewDefaults {
 
         /// The guided stopwatch's green windows, ± seconds: around the
         /// pre-infusion time, and around the pull time counted from the first
-        /// drip (the Log timer's windows, DESIGN.md §6).
+        /// drip (DESIGN.md §6).
         static let preInfTargetWindow: Double = 1
         static let pullTargetWindow: Double = 3
     }

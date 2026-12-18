@@ -2,7 +2,7 @@ import Foundation
 import Testing
 @testable import Pull_State
 
-/// Covers the pour over prompt rules (DESIGN.md §3.1, pour over).
+/// Covers the pour over prompt rules (DESIGN.md §3.1.5, pour over).
 struct PourOverPromptEvaluatorTests {
     private func values(
         dose: Double = 15, water: Double = 250, temp: Double = 94, grind: String = "6.5",

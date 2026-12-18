@@ -10,7 +10,7 @@
 // correctly. One row per shot or pour over brew, oldest first. Photos are not
 // exported.
 //
-// Pour over (26.2) added Method, Brewer and the pour over columns at the end,
+// Method, Brewer and the pour over columns come after the espresso columns,
 // so the espresso columns keep their positions from earlier exports. A brew
 // leaves the espresso-only cells (yield, pressures, pre-infusion, pull, paper
 // filter) empty, and its ratio is water / dose; a shot leaves the pour over

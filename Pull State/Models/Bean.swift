@@ -9,7 +9,7 @@ import SwiftData
 /// is monotonic via `AppSettings.nextBagNumber` and is never decremented when a
 /// bean is deleted, so historical references in shot history stay stable.
 ///
-/// A bean created from the Log screen's save prompt (`quickAdd`) only knows
+/// A bean created by the bean-name prompt on save (`quickAdd`) only knows
 /// its name: `roastRaw` / `processRaw` are empty, which `roastIfSet` /
 /// `processIfSet` report as nil so the UI shows nothing rather than a made-up
 /// "Medium · Washed".
@@ -30,8 +30,9 @@ final class Bean {
     /// `photoData` for display; nil once the bean is deleted (see `isDetached`).
     var photo: Data? { isDetached ? nil : photoData }
     var tastingTagsRaw: [String] = []
-    /// True only for the "Unknown" bean the Log screen creates when a shot is
-    /// saved before any bean exists and the name prompt is left blank. Such a
+    /// True only for the "Unknown" bean created when an entry is saved
+    /// before any bean exists and the name prompt is left blank (or when a
+    /// deleted bean's shots need a home, `ShotReassignment.deleteBean`). Such a
     /// placeholder is deleted once its last shot moves to another bean
     /// (`ShotReassignment.removeEmptyPlaceholders`). Saving an edit on the
     /// bean's page clears the flag, so a bean the user has adopted stays.
@@ -172,7 +173,7 @@ final class Bean {
 }
 
 extension Bean {
-    /// Name used when the Log screen's bean prompt is left blank.
+    /// Name used when the bean-name prompt on save is left blank.
     static let unknownName = "Unknown"
 
     /// A bean created on the fly when a shot is saved before any bean exists.

@@ -666,7 +666,7 @@ struct ShotDetailView: View {
         shot.rating = dRating
         shot.notes = dNotes
         shot.extraction = dExtraction
-        // Stable order, as the Log screen saves them.
+        // Stable order, as a new entry saves them (`EntryDraft`).
         shot.tags = TastingTag.allCases.filter(dTags.contains)
         // A shot always keeps a bean; only an explicit pick replaces it.
         if let bean = draftBean { shot.bean = bean }

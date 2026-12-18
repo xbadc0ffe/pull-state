@@ -3,10 +3,11 @@ import Foundation
 /// A bean's dialed-in target settings. Stored as JSON `Data` on `Bean.recipeData`
 /// rather than as a `@Model`. Every field is optional and there are no defaults
 /// — a fresh `Recipe()` is genuinely "nothing specified yet". Read sites must
-/// guard for nil; write sites that pre-fill recipes (the post-save "Save
-/// recipe?" / "Adjust recipe?" prompts on the Log screen) only touch fields
-/// the user has supplied a value for, and never overwrite an existing recipe
-/// field with nil. See DESIGN.md §3.1 and §4.5 for the full prompt logic.
+/// guard for nil; write sites that pre-fill recipes (the "Save recipe?" /
+/// "Adjust recipe?" prompts asked when logging ends, in Manual Log and the
+/// guided flow) only touch fields the entry has a value for, and never
+/// overwrite an existing recipe field with nil. See DESIGN.md §3.1.5 and §4.5
+/// for the full prompt logic.
 nonisolated struct Recipe: Codable, Equatable, Sendable {
     var grind: String?
     var dose: Double?

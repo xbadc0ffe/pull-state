@@ -12,7 +12,7 @@ enum RecipePromptAnswer {
 
 /// The data side of saving an entry, without any alert, so it can be unit
 /// tested (`EntrySaverTests`). `EntrySaver` drives these steps and shows the
-/// alerts in between. The rules are DESIGN.md §3.1 and §3.8.
+/// alerts in between. The rules are DESIGN.md §3.1.5 and §3.8.
 enum EntrySaving {
     /// Creates the bean the "Name this bean" alert asks for: the trimmed
     /// name or "Unknown", the next bag number (which goes up by one).

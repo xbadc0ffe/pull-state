@@ -363,7 +363,16 @@ struct ShotDetailView: View {
                     .fixedSize()
             }
             if shot.method == .pourOver, let strength = shot.strength {
-                PSPill(label: "Strength: \(strength.rawValue)", active: true, horizontalPadding: 10, verticalPadding: 5)
+                // A soft accent capsule, so it doesn't read as one more
+                // tasting-note pill (those are solid accent).
+                Text("Strength: \(strength.rawValue)")
+                    .font(PSFont.body(12, weight: .semibold))
+                    .tracking(0.2)
+                    .foregroundStyle(palette.accentDeep)
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 5)
+                    .background(palette.accentSoft, in: Capsule(style: .continuous))
+                    .overlay(Capsule(style: .continuous).strokeBorder(palette.accent.opacity(0.5), lineWidth: 0.5))
                     .fixedSize()
             }
         }

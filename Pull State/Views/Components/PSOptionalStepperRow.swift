@@ -6,10 +6,13 @@ import SwiftUI
 /// step it, and ✕ clears it back to nil. A slider can't express "not
 /// recorded", which is why these aren't `SliderField`s.
 ///
-/// A copy of the Log screen's `OptionalStepperRow` with one addition,
-/// `approximate`, which puts "~" in front of a pour over water weight as
-/// every other screen shows it (see `PourFormat`). It lives here so the
-/// History screens don't depend on the Log screen's files.
+/// A copy of the Log screen's `OptionalStepperRow` with two changes:
+/// `approximate` puts "~" in front of a pour over water weight as every
+/// other screen shows it (see `PourFormat`), and it shares `PourEditor`'s
+/// spacing and value width, so the rows of Shot edit's "Bloom and pours" card
+/// line up in one column and "Total Brew Time" with its ✕ still fits a
+/// 375 pt screen. It lives here so the History screens don't depend on the
+/// Log screen's files.
 struct PSOptionalStepperRow: View {
     let label: String
     @Binding var value: Double?
@@ -35,12 +38,12 @@ struct PSOptionalStepperRow: View {
     }
 
     var body: some View {
-        HStack(spacing: 10) {
+        HStack(spacing: PourEditor.spacing) {
             Text(label)
                 .font(PSFont.body(13, weight: .medium))
                 .foregroundStyle(palette.inkSoft)
                 .lineLimit(1)
-                .fixedSize()
+                .minimumScaleFactor(0.85)
             Spacer(minLength: 8)
             if value != nil {
                 stepButton("xmark", label: "Clear \(label)") { value = nil }
@@ -51,7 +54,7 @@ struct PSOptionalStepperRow: View {
                 .monospacedDigit()
                 .lineLimit(1)
                 .fixedSize()
-                .frame(minWidth: 56, alignment: .trailing)
+                .frame(minWidth: PourEditor.valueWidth, alignment: .trailing)
             if value != nil {
                 stepButton("minus", label: "Decrease \(label)") { nudge(-step) }
             }

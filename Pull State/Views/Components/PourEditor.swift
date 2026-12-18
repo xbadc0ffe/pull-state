@@ -28,6 +28,11 @@ struct PourEditor: View {
     /// its rows itself, 14 among `PSField` rows, whose dividers run edge to edge.
     var inset: CGFloat = 0
 
+    /// Shared with `PSOptionalStepperRow`, so the values and the − / +
+    /// buttons line up in one column with the bloom and time rows around it.
+    static let spacing: CGFloat = 4
+    static let valueWidth: CGFloat = 56
+
     @Environment(\.psPalette) private var palette
     @State private var typingWeight: Int? = nil
     @State private var typingTime: Int? = nil
@@ -75,19 +80,19 @@ struct PourEditor: View {
     // MARK: Rows
 
     private var countRow: some View {
-        HStack(spacing: 10) {
+        HStack(spacing: Self.spacing) {
             rowLabel("Pours")
             Spacer(minLength: 8)
-            stepButton("minus", label: "Remove the last pour",
-                       enabled: pours.count > PourEditing.countRange.lowerBound) {
-                pours = PourEditing.removingLastPour(from: pours)
-            }
             Text("\(pours.count)")
                 .font(PSFont.mono(15, weight: .semibold))
                 .foregroundStyle(palette.ink)
                 .monospacedDigit()
-                .frame(minWidth: 40)
+                .frame(minWidth: Self.valueWidth, alignment: .trailing)
                 .accessibilityLabel("\(pours.count) pours")
+            stepButton("minus", label: "Remove the last pour",
+                       enabled: pours.count > PourEditing.countRange.lowerBound) {
+                pours = PourEditing.removingLastPour(from: pours)
+            }
             stepButton("plus", label: "Add a pour",
                        enabled: pours.count < PourEditing.countRange.upperBound) {
                 pours = PourEditing.appendingPour(to: pours, continueTimes: times == .targets)
@@ -97,7 +102,7 @@ struct PourEditor: View {
     }
 
     private var targetTimesRow: some View {
-        HStack(spacing: 10) {
+        HStack(spacing: Self.spacing) {
             rowLabel("Target times")
             Spacer(minLength: 8)
             PSToggle(
@@ -115,12 +120,9 @@ struct PourEditor: View {
         let step = pours.indices.contains(i) ? pours[i] : PourStep(weight: 0)
         let bounds = PourEditing.weightBounds(at: i, in: pours)
         return VStack(spacing: 0) {
-            HStack(spacing: 10) {
+            HStack(spacing: Self.spacing) {
                 rowLabel("Pour \(i + 1)")
                 Spacer(minLength: 8)
-                stepButton("minus", label: "Less water in pour \(i + 1)", enabled: step.weight > bounds.lowerBound) {
-                    pours = PourEditing.steppingWeight(at: i, up: false, in: pours)
-                }
                 Button { typingWeight = i } label: {
                     valueText(PourFormat.grams(step.weight))
                 }
@@ -128,6 +130,9 @@ struct PourEditor: View {
                 .accessibilityLabel("Pour \(i + 1) weight")
                 .accessibilityValue("about \(PSFmt.number(step.weight)) grams")
                 .accessibilityHint("Type an exact weight")
+                stepButton("minus", label: "Less water in pour \(i + 1)", enabled: step.weight > bounds.lowerBound) {
+                    pours = PourEditing.steppingWeight(at: i, up: false, in: pours)
+                }
                 stepButton("plus", label: "More water in pour \(i + 1)", enabled: step.weight < bounds.upperBound) {
                     pours = PourEditing.steppingWeight(at: i, up: true, in: pours)
                 }
@@ -145,7 +150,7 @@ struct PourEditor: View {
 
     private func timeRow(_ i: Int, step: PourStep) -> some View {
         let bounds = PourEditing.timeBounds(at: i, in: pours)
-        return HStack(spacing: 10) {
+        return HStack(spacing: Self.spacing) {
             Text(times == .targets ? "Done by" : "Done at")
                 .font(PSFont.body(12))
                 .foregroundStyle(palette.inkMuted)
@@ -157,9 +162,6 @@ struct PourEditor: View {
                         pours = PourEditing.settingTime(nil, at: i, in: pours)
                     }
                 }
-                stepButton("minus", label: "Earlier end for pour \(i + 1)", enabled: t > bounds.lowerBound) {
-                    pours = PourEditing.steppingTime(at: i, up: false, in: pours)
-                }
                 Button { typingTime = i } label: {
                     valueText(PSFmt.clock(t))
                 }
@@ -167,6 +169,9 @@ struct PourEditor: View {
                 .accessibilityLabel("Pour \(i + 1) end time")
                 .accessibilityValue(PSFmt.clock(t))
                 .accessibilityHint("Type an exact time")
+                stepButton("minus", label: "Earlier end for pour \(i + 1)", enabled: t > bounds.lowerBound) {
+                    pours = PourEditing.steppingTime(at: i, up: false, in: pours)
+                }
                 stepButton("plus", label: "Later end for pour \(i + 1)", enabled: t < bounds.upperBound) {
                     pours = PourEditing.steppingTime(at: i, up: true, in: pours)
                 }
@@ -201,7 +206,7 @@ struct PourEditor: View {
             .font(PSFont.body(13, weight: .medium))
             .foregroundStyle(palette.inkSoft)
             .lineLimit(1)
-            .fixedSize()
+            .minimumScaleFactor(0.85)
     }
 
     /// A tappable value, underlined like `SliderField`'s readout.
@@ -220,7 +225,7 @@ struct PourEditor: View {
                     .frame(height: 1)
                     .padding(.horizontal, 4)
             }
-            .frame(minWidth: 64, alignment: .trailing)
+            .frame(minWidth: Self.valueWidth, alignment: .trailing)
             .contentShape(Rectangle())
     }
 

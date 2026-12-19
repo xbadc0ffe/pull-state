@@ -160,6 +160,23 @@ struct EntrySaverTests {
         #expect(shot.bean?.isPlaceholder == true)
     }
 
+    /// The "Unknown" placeholder never gets a recipe prompt, even with an
+    /// empty recipe; once the user edits it into a real bean, it does.
+    @Test func thePlaceholderGetsNoRecipePrompt() throws {
+        let s = settings()
+        let saver = EntrySaver(spacing: .zero)
+        var saved: Shot?
+        saver.insert(draft: espressoDraft(), source: source(.espresso, bean: nil), context: context, settings: s) { saved = $0 }
+        saver.confirmBeanName()
+        let shot = try #require(saved)
+        let bean = try #require(shot.bean)
+        #expect(bean.isPlaceholder)
+        #expect(EntrySaving.recipePrompt(for: shot, payload: espressoDraft().promptPayload, promptsEnabled: true) == nil)
+
+        bean.isPlaceholder = false
+        #expect(EntrySaving.recipePrompt(for: shot, payload: espressoDraft().promptPayload, promptsEnabled: true)?.kind == .save)
+    }
+
     @Test func cancellingTheNameSavesNothing() throws {
         let s = settings(nextBag: 3)
         let saver = EntrySaver()
@@ -305,6 +322,7 @@ struct EntrySaverTests {
         let saver = EntrySaver(spacing: .milliseconds(100))
         var saved: Shot?
         saver.insert(draft: espressoDraft(), source: source(.espresso, bean: nil), context: context, settings: s) { saved = $0 }
+        saver.quickBeanName = "Guji"
         saver.confirmBeanName()
         let shot = try #require(saved)
 

@@ -36,9 +36,11 @@ enum EntrySaving {
     /// The recipe prompt due after `shot` was saved with `payload`, or nil.
     /// The best rating counts only the bean's entries of the same method
     /// (a 5-star espresso says nothing about the pour over) and includes
-    /// `shot` itself, which is what the evaluators expect.
+    /// `shot` itself, which is what the evaluators expect. Never for the
+    /// "Unknown" placeholder: it holds unrelated coffees and is deleted once
+    /// emptied, so a recipe on it would mean nothing.
     static func recipePrompt(for shot: Shot, payload: RecipePromptPayload, promptsEnabled: Bool) -> RecipePrompt? {
-        guard promptsEnabled, let bean = shot.bean else { return nil }
+        guard promptsEnabled, let bean = shot.bean, !bean.isPlaceholder else { return nil }
         let bestRating = bean.shots.filter { $0.method == payload.method }.map(\.rating).max() ?? 0
         let kind: RecipePromptKind?
         switch payload {

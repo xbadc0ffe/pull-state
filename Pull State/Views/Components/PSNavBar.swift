@@ -134,22 +134,12 @@ struct PSNavBackButton: View {
     }
 }
 
-/// Round ✕ that closes a sheet (About, Recipe).
+/// Round ✕ that closes a sheet (About, Recipe, the guided flow).
 struct PSNavCloseButton: View {
     let action: () -> Void
-    @Environment(\.psPalette) private var palette
 
     var body: some View {
-        Button(action: action) {
-            Image(systemName: "xmark")
-                .font(.system(size: PSNavMetrics.button * 0.4, weight: .bold))
-                .foregroundStyle(palette.inkSoft)
-                .frame(width: PSNavMetrics.button, height: PSNavMetrics.button)
-                .background(palette.surfaceAlt, in: Circle())
-                .overlay(Circle().strokeBorder(palette.line, lineWidth: 0.5))
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel("Close")
+        PSRoundButton(symbol: "xmark", label: "Close", style: .close, action: action)
     }
 }
 

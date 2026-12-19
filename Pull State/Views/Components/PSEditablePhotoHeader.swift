@@ -20,19 +20,11 @@ struct PSEditablePhotoHeader: View {
 
             HStack(spacing: 8) {
                 if data != nil {
-                    Button {
+                    // A 36 pt circle with a 44 pt tap area.
+                    PSRoundButton(symbol: "xmark", label: "Remove photo", size: 36, symbolSize: 13,
+                                  style: .remove, raised: true) {
                         data = nil
-                    } label: {
-                        Image(systemName: "xmark")
-                            .font(.system(size: 13, weight: .bold))
-                            .foregroundStyle(palette.inkSoft)
-                            .frame(width: 36, height: 36)
-                            .background(palette.surface, in: Circle())
-                            .overlay(Circle().strokeBorder(palette.line, lineWidth: 0.5))
-                            .psShadow(strong: false)
                     }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel("Remove photo")
                 }
                 PSPhotoSourceMenu(data: $data) {
                     Image(systemName: "pencil")

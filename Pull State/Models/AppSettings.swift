@@ -43,6 +43,19 @@ enum TemperatureUnit: String, Codable, CaseIterable, Identifiable {
         self == .celsius ? c : c * 9.0/5.0 + 32.0
     }
 
+    /// A stored Celsius value as read-only screens show it, without the
+    /// unit: Celsius to 0.1° with no trailing ".0" ("96", "93.3"),
+    /// Fahrenheit in whole degrees ("200"). Inputs keep their own fixed
+    /// decimals so the digits don't jump while adjusting.
+    func text(celsius c: Double) -> String {
+        let v = display(celsius: c)
+        guard v.isFinite else { return "—" }
+        switch self {
+        case .celsius: return PSFmt.number((v * 10).rounded() / 10)
+        case .fahrenheit: return "\(Int(v.rounded()))"
+        }
+    }
+
     /// Converts a value entered in the chosen unit back to Celsius for storage.
     func toCelsius(_ value: Double) -> Double {
         self == .celsius ? value : (value - 32.0) * 5.0/9.0

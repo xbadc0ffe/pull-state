@@ -115,7 +115,7 @@ struct RecipeTempRow: View {
 
     private var displayString: String {
         guard let c = value else { return "—" }
-        return PSFmt.number(tempUnit.display(celsius: c))
+        return tempUnit.text(celsius: c)
     }
 
     var body: some View {

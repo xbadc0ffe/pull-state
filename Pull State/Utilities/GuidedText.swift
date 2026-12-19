@@ -66,11 +66,9 @@ enum GuidedText {
         return String(format: "1:%.1f", r)
     }
 
-    /// "96 °C", "93.5 °C", or whole degrees in Fahrenheit ("205 °F").
+    /// "96 °C", "93.3 °C", "200 °F" (`TemperatureUnit.text(celsius:)`).
     static func temperature(_ celsius: Double, unit: TemperatureUnit) -> String {
-        let shown = unit.display(celsius: celsius)
-        let number = unit == .celsius ? PSFmt.number((shown * 2).rounded() / 2) : String(format: "%.0f", shown)
-        return "\(number) \(unit.label)"
+        "\(unit.text(celsius: celsius)) \(unit.label)"
     }
 
     /// "9.0 bar".
@@ -92,14 +90,23 @@ enum GuidedText {
     }
 
     /// The bloom tile's hint: "1:2 · twice the dose", "1:3 · three times
-    /// the dose", otherwise "1:2.3 to the dose".
+    /// the dose", otherwise "1:2.3 to the dose". Without a dose or bloom
+    /// water, the starter ratio in words ("about twice the dose").
     static func bloomHint(bloomWater: Double, dose: Double) -> String {
-        guard dose > 0, bloomWater > 0 else { return "about twice the dose" }
+        guard dose > 0, bloomWater > 0 else {
+            return "about \(timesTheDose(BrewDefaults.PourOver.bloomRatio) ?? "1:\(PSFmt.number(BrewDefaults.PourOver.bloomRatio)) to") the dose"
+        }
         let r = (bloomWater / dose * 10).rounded() / 10
-        switch r {
-        case 2: return "1:2 · twice the dose"
-        case 3: return "1:3 · three times the dose"
-        default: return "1:\(PSFmt.number(r)) to the dose"
+        if let words = timesTheDose(r) { return "1:\(PSFmt.number(r)) · \(words) the dose" }
+        return "1:\(PSFmt.number(r)) to the dose"
+    }
+
+    /// "twice" / "three times" for a ratio of exactly 2 or 3.
+    private static func timesTheDose(_ ratio: Double) -> String? {
+        switch ratio {
+        case 2: return "twice"
+        case 3: return "three times"
+        default: return nil
         }
     }
 
@@ -110,10 +117,10 @@ enum GuidedText {
         return "+\(PSFmt.number(max(0, weights[index] - before).rounded())) g this pour"
     }
 
-    /// The yield tile's hint: the target and the ratio of the yield as set,
-    /// "target 36 g · 1:2.1".
+    /// The yield tile's hint: the target (approximate, like every target)
+    /// and the ratio of the yield as set, "target ~36 g · 1:2.1".
     static func yieldHint(target: Double, yield: Double, dose: Double) -> String {
-        "target \(grams(target)) · \(dose > 0 ? ratio(yield / dose) : "—")"
+        "target \(grams(target, approximate: true)) · \(dose > 0 ? ratio(yield / dose) : "—")"
     }
 
     /// Where the Setup page's suggestions come from.
@@ -130,7 +137,8 @@ enum GuidedText {
 
     // MARK: - Stat strips
 
-    /// The Setup page's plan at a glance.
+    /// The Setup page's plan at a glance. Espresso's Out is the target yield,
+    /// so it shows "~" like every target.
     static func planStats(_ draft: EntryDraft, unit: TemperatureUnit) -> [GuidedStat] {
         switch draft.method {
         case .pourOver:
@@ -143,7 +151,7 @@ enum GuidedText {
         case .espresso:
             return [
                 GuidedStat(label: "In", value: grams(draft.dose)),
-                GuidedStat(label: "Out", value: grams(draft.yield)),
+                GuidedStat(label: "Out", value: grams(draft.yield, approximate: true)),
                 GuidedStat(label: "Ratio", value: ratio(draft.ratio)),
                 GuidedStat(label: "Temp", value: temperature(draft.temp, unit: unit)),
             ]

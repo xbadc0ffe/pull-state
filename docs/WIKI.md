@@ -89,7 +89,7 @@ Read DESIGN.md §2–§6 before changing navigation, the logging flow, the data 
 - Pour weights and bloom water are kept in order by one rule, `PourWeights` (through `EntryDraft.setPourWeight` / `setBloomWater` and `PourEditing`); don't add a second one.
 - A value the user didn't touch is saved back exactly as stored: don't clamp or round on load or save.
 - Tunable logging numbers (starter recipes, grind placeholders, input ranges and steps, the tap debounce, the stopwatch's green windows) live in `BrewDefaults`, never inline. They are suggestions only: never write them into a recipe.
-- Pour over water weights (bloom water, pour readings, total water) display with "~" (`PourFormat`, the `approximate:` option of tiles and rows); the dose and espresso numbers never do.
+- Pour over water weights (bloom water, pour readings, total water) display with "~" (`PourFormat`, the `approximate:` option of tiles and rows); so do espresso targets (the target yield); the dose and recorded espresso numbers never do.
 - Pure logic (recipe prompt rules, logging plans, the timeline and page flow, pour editing, gesture math, conversions, formatters) gets a unit test in `Pull StateTests`.
 - Doc comments on every type explain *why* it exists; keep them current when behaviour changes.
 - When a screen's behaviour changes, update the matching DESIGN.md section in the same commit.

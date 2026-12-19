@@ -376,16 +376,22 @@ struct GuidedFlowTests {
         #expect(GuidedText.ratio(.nan) == "—")
         #expect(GuidedText.temperature(96, unit: .celsius) == "96 °C")
         #expect(GuidedText.temperature(96, unit: .fahrenheit) == "205 °F")
+        // No 0.5° grid: a value typed in °F reads the same here as in History.
+        #expect(GuidedText.temperature(TemperatureUnit.fahrenheit.toCelsius(200), unit: .celsius) == "93.3 °C")
+        #expect(GuidedText.temperature(TemperatureUnit.fahrenheit.toCelsius(200), unit: .fahrenheit) == "200 °F")
+        #expect(GuidedText.temperature(95.96, unit: .celsius) == "96 °C")
         #expect(GuidedText.pressure(9) == "9.0 bar")
         #expect(GuidedText.clockRange(180...210) == "3:00–3:30")
     }
 
     @Test func hintsAndLines() {
         #expect(GuidedText.bloomHint(bloomWater: 40, dose: 20) == "1:2 · twice the dose")
+        #expect(GuidedText.bloomHint(bloomWater: 60, dose: 20) == "1:3 · three times the dose")
+        #expect(GuidedText.bloomHint(bloomWater: 0, dose: 20) == "about twice the dose")
         #expect(GuidedText.bloomHint(bloomWater: 45, dose: 20) == "1:2.3 to the dose")
         #expect(GuidedText.pourHint(index: 0, bloomWater: 40, weights: [125, 210, 300]) == "+85 g this pour")
         #expect(GuidedText.pourHint(index: 2, bloomWater: 40, weights: [125, 210, 300]) == "+90 g this pour")
-        #expect(GuidedText.yieldHint(target: 36, yield: 37.4, dose: 18) == "target 36 g · 1:2.1")
+        #expect(GuidedText.yieldHint(target: 36, yield: 37.4, dose: 18) == "target ~36 g · 1:2.1")
         #expect(GuidedText.hint(fromRecipe: false, "20 g") == "starter 20 g")
         #expect(GuidedText.recipeLine(method: .pourOver, beanName: "Black Gold", recipeIsEmpty: false) == "Using Black Gold's pour over recipe")
         #expect(GuidedText.recipeLine(method: .espresso, beanName: "Black Gold", recipeIsEmpty: false) == "Using Black Gold's recipe")

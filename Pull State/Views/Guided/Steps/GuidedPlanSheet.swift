@@ -59,11 +59,11 @@ struct GuidedPlanSheet: View {
                                     label: "Target Yield",
                                     sublabel: GuidedText.ratio(model.draft.dose > 0 ? model.targetYield / model.draft.dose : 0),
                                     value: $model.targetYieldValue,
-                                    step: BrewDefaults.Espresso.yieldStep,
+                                    step: BrewDefaults.Espresso.targetYieldStep,
                                     range: BrewDefaults.Espresso.yieldRange,
                                     unit: "g",
                                     spokenUnit: "grams",
-                                    decimals: 1,
+                                    decimals: 0,
                                     approximate: true,
                                     last: true
                                 )

@@ -127,6 +127,9 @@ nonisolated enum BrewDefaults {
         static let yieldRange: ClosedRange<Double> = 0...120
         static let yieldSliderRange: ClosedRange<Double> = 7...75
         static let yieldStep: Double = 0.1
+        /// The target yield's − / + step in the guided plan: a target shows
+        /// as whole grams ("~36 g"), so it moves by whole grams.
+        static let targetYieldStep: Double = 1
         /// The pressure sliders' tracks, bar (the input is `pressureRange`).
         static let preInfPressureSliderRange: ClosedRange<Double> = 0...4
         static let pullPressureSliderRange: ClosedRange<Double> = 4...12

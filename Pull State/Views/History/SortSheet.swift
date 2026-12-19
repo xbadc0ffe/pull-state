@@ -1,7 +1,7 @@
 import SwiftUI
 
 struct SortSheet: View {
-    @Binding var sortBy: SortOrder
+    @Binding var sortBy: HistorySort
     let onClose: () -> Void
     @Environment(\.psPalette) private var palette
 
@@ -18,7 +18,7 @@ struct SortSheet: View {
             .psContentColumn()
 
             VStack(spacing: 8) {
-                ForEach(SortOrder.allCases) { order in
+                ForEach(HistorySort.allCases) { order in
                     Button {
                         sortBy = order
                         onClose()

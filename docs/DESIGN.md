@@ -592,7 +592,7 @@ struct PourOverRecipe {
 | `BrewMethod`      | espresso, pourOver                                                | Shot.method, AppSettings.logMethod; `label`, `entryNoun` ("shot"/"brew") |
 | `TastingTag`      | chocolate, caramel, fruity, citrus, floral, nutty, smoky, earthy, berry, sweet, teaLike | Shot.tags and Bean.tastingTags (multi-select); History filter |
 | `BrewStrength`    | thin, right, heavy                                                | Shot.strength (pour over only); History filter |
-| `SortOrder`       | newest, oldest, highest, lowest                                   | History sort                              |
+| `HistorySort`     | newest, oldest, highest, lowest                                   | History sort                              |
 | `AppearanceMode`  | system, light, dark                                               | AppSettings.appearance                    |
 | `TemperatureUnit` | celsius, fahrenheit                                               | AppSettings.temperatureUnit; display only |
 
@@ -1089,7 +1089,7 @@ Pull State/
 │   ├── PersistentModel+Detached.swift (isDetached: deleted and saved; see §4.1)
 │   ├── AppSettings.swift          (AppearanceMode + TemperatureUnit enums)
 │   ├── Recipe.swift               (all-optional Codable Recipe + PourOverRecipe with pour targets, BeanRatingPoint)
-│   └── Enums.swift                (Extraction, Roast, BeanProcess, EquipmentKind, BrewMethod, TastingTag, BrewStrength, SortOrder)
+│   └── Enums.swift                (Extraction, Roast, BeanProcess, EquipmentKind, BrewMethod, TastingTag, BrewStrength, HistorySort)
 ├── Resources/
 │   ├── Theme.swift                (PSPalette, PSFont [Dynamic Type scaled], PSFmt [regional dates, durations], PSShadow, env keys)
 │   └── PullState.storekit         (local IAP config)

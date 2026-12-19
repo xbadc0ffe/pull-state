@@ -160,8 +160,9 @@ nonisolated enum BrewStrength: String, CaseIterable, Codable, Identifiable, Send
     var id: String { rawValue }
 }
 
-/// Sort options for the History tab.
-enum SortOrder: String, CaseIterable, Identifiable {
+/// Sort options for the History tab. Not `SortOrder`, which would hide
+/// Foundation's (`@Query(order:)` uses it).
+enum HistorySort: String, CaseIterable, Identifiable {
     case newest, oldest, highest, lowest
 
     var id: String { rawValue }

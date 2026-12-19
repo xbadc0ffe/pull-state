@@ -29,6 +29,7 @@ struct ShotBulkEditSheet: View {
     @State private var brewerChoice: SourceChoice<Equipment> = .keep
     @State private var showAddBean = false
     @State private var addHardwareKind: EquipmentKind? = nil
+    @State private var saveFailed = false
 
     private var machines: [Equipment] { equipment.filter { $0.kind == .machine } }
     private var grinders: [Equipment] { equipment.filter { $0.kind == .grinder } }
@@ -137,6 +138,7 @@ struct ShotBulkEditSheet: View {
             .environment(\.psTempUnit, tempUnit)
             .presentationBackground(palette.page)
         }
+        .psSaveFailedAlert(isPresented: $saveFailed)
     }
 
     private var beanRow: some View {
@@ -213,7 +215,7 @@ struct ShotBulkEditSheet: View {
     }
 
     private func apply() {
-        ShotReassignment.apply(
+        let saved = ShotReassignment.apply(
             bean: beanChoice,
             machine: machineChoice,
             grinder: grinderChoice,
@@ -221,6 +223,6 @@ struct ShotBulkEditSheet: View {
             to: shots,
             in: context
         )
-        onApplied()
+        if saved { onApplied() } else { saveFailed = true }
     }
 }

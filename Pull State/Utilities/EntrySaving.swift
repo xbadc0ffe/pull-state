@@ -25,13 +25,14 @@ enum EntrySaving {
 
     /// Inserts and saves the entry `draft` describes, against `bean` and the
     /// resolved gear (`EntryDraft.makeShot` drops the gear the method doesn't
-    /// use).
+    /// use). Nil when the save failed: every unsaved change is then
+    /// discarded (`saveOrRollBack`), the entry and a bean quick-added for it
+    /// included, so Save can simply be tried again.
     @discardableResult
-    static func insert(_ draft: EntryDraft, bean: Bean, source: ResolvedSource, context: ModelContext) -> Shot {
+    static func insert(_ draft: EntryDraft, bean: Bean, source: ResolvedSource, context: ModelContext) -> Shot? {
         let shot = draft.makeShot(bean: bean, machine: source.machine, grinder: source.grinder, brewer: source.brewer)
         context.insert(shot)
-        try? context.save()
-        return shot
+        return context.saveOrRollBack() ? shot : nil
     }
 
     /// The recipe prompt due after `shot` was saved with `payload`, or nil.
@@ -53,8 +54,10 @@ enum EntrySaving {
 
     /// Applies the answer: Save fills only the recipe's unset fields, Update
     /// overwrites them (`fillingNil` / `overwriting`), "Don't ask again"
-    /// switches the prompts off.
-    static func answer(_ answer: RecipePromptAnswer, to prompt: RecipePrompt, context: ModelContext, settings: AppSettings?) {
+    /// switches the prompts off. False when saving that failed (the change
+    /// is discarded); Skip saves nothing and is always true.
+    @discardableResult
+    static func answer(_ answer: RecipePromptAnswer, to prompt: RecipePrompt, context: ModelContext, settings: AppSettings?) -> Bool {
         switch answer {
         case .apply:
             let bean = prompt.bean
@@ -71,8 +74,8 @@ enum EntrySaving {
         case .dontAskAgain:
             settings?.autoRecipePromptEnabled = false
         case .skip:
-            return
+            return true
         }
-        try? context.save()
+        return context.saveOrRollBack()
     }
 }

@@ -265,7 +265,7 @@ struct AboutSheet: View {
     private func markTipped() {
         guard !settings.hasTipped else { return }
         settings.hasTipped = true
-        try? context.save()
+        context.saveQuietly()
     }
 
     // MARK: - Links

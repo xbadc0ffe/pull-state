@@ -34,6 +34,7 @@ struct ShotDetailView: View {
 
     @State private var editing = false
     @State private var showDeleteConfirm = false
+    @State private var saveFailed = false
     @State private var showAddBean = false
     @State private var addHardwareKind: EquipmentKind? = nil
 
@@ -94,8 +95,7 @@ struct ShotDetailView: View {
                     if let shot {
                         if editing {
                             PSNavSaveButton {
-                                commitEdit(into: shot)
-                                editing = false
+                                if commitEdit(into: shot) { editing = false } else { saveFailed = true }
                             }
                         } else {
                             PSNavTextButton(title: "Edit", weight: .semibold) {
@@ -121,13 +121,13 @@ struct ShotDetailView: View {
             Button("Delete", role: .destructive) {
                 if let shot {
                     context.delete(shot)
-                    try? context.save()
-                    dismiss()
+                    if context.saveOrRollBack() { dismiss() } else { saveFailed = true }
                 }
             }
         } message: {
             Text("This \(noun) will be permanently removed.")
         }
+        .psSaveFailedAlert(isPresented: $saveFailed)
         .sheet(isPresented: $showAddBean) {
             if let settings = settingsQuery.first {
                 BeanAddForm(
@@ -637,7 +637,9 @@ struct ShotDetailView: View {
         }
     }
 
-    private func commitEdit(into shot: Shot) {
+    /// Writes the edit into `shot` and saves; false when the save failed
+    /// (nothing changed, the edit stays open).
+    private func commitEdit(into shot: Shot) -> Bool {
         let previousBean = shot.bean
         shot.date = dDate
         shot.grindSetting = dGrind.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -672,9 +674,10 @@ struct ShotDetailView: View {
         if let bean = draftBean { shot.bean = bean }
         shot.grinder = draftGrinder
         shot.photoData = dPhotoData
-        try? context.save()
+        guard context.saveOrRollBack() else { return false }
         if let previousBean, previousBean.persistentModelID != shot.bean?.persistentModelID {
             ShotReassignment.removeEmptyPlaceholders([previousBean], in: context)
         }
+        return true
     }
 }

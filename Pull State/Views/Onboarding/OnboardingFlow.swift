@@ -21,6 +21,7 @@ struct OnboardingFlow: View {
     @State private var brewer = OnbHardwareEntry(name: "", brand: "")
     @State private var methods: Set<BrewMethod> = [.espresso]
     @State private var bean = OnbBeanEntry(name: "", roaster: "", roast: .medium)
+    @State private var saveFailed = false
 
     private let steps = ["welcome", "hardware", "bean", "ready"]
     private var palette: PSPalette { PSPalette.resolve(for: scheme, typeSize: typeSize) }
@@ -118,6 +119,7 @@ struct OnboardingFlow: View {
             .psContentColumn()
         }
         .environment(\.psPalette, palette)
+        .psSaveFailedAlert(isPresented: $saveFailed)
     }
 
     private var continueLabel: String {
@@ -157,7 +159,8 @@ struct OnboardingFlow: View {
             settings.nextBagNumber += 1
         }
         settings.hasCompletedOnboarding = true
-        try? context.save()
+        // A failure discards the inserts and keeps onboarding on screen.
+        if !context.saveOrRollBack() { saveFailed = true }
     }
 }
 

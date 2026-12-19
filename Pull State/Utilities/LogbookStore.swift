@@ -104,7 +104,7 @@ enum LogbookStore {
             // Nothing entered this session is kept, so onboarding would only
             // ask for setup that is lost on quit: go to the main screens.
             container.mainContext.insert(AppSettings(hasCompletedOnboarding: true))
-            try? container.mainContext.save()
+            container.mainContext.saveQuietly()
             return LogbookOpenResult(container: container, movedAside: movedAside, inMemory: true)
         } catch {
             // An in-memory container has no I/O to fail on; if even this

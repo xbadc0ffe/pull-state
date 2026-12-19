@@ -185,6 +185,8 @@ The suggestions follow the effective bean and its recipe for the method being lo
 
 Consecutive alerts, and the sheet closing after the last one, wait until 0.45 s after the previous alert was answered (`EntrySaver.alertSpacing`), so they never collide.
 
+**A save that fails** (§15.8) saves nothing: the entry, a bean the name prompt created for it and its bag number are discarded, the sheet stays as it was with Save available again, and *"Couldn't save — Your changes are still on screen. Please try again."* appears. When saving a recipe prompt's answer fails, the recipe stays as it was and the sheet closes once that alert is dismissed.
+
 **Bean-name prompt (no beans yet).** An entry always gets a bean. When Save is tapped while the bean library is empty, an alert asks for one: title `Name this bean`, a text field (placeholder `Unknown`, word capitalisation), message *"No beans are set up yet. Enter this coffee's name, or leave it blank to save it as "Unknown". You can add the details on the Beans tab later."*, buttons **Save Shot** / **Save Brew** and **Cancel**. Save creates a real bean with `Bean.quickAdd(name:bagNumber:)` — trimmed name or "Unknown", the next bag number (`nextBagNumber` increments), empty roaster, roast and process **left unset** (see §3.3), single origin off, empty recipes — then saves the entry against it, so later entries pre-select it and the prompt only ever appears while no bean exists. A bean saved as "Unknown" (blank or typed, case-insensitive) is a **placeholder** (`Bean.isPlaceholder`): it is deleted automatically once its last shot is moved to another bean (§3.2) unless the user has edited it. Cancel saves nothing and leaves Manual Log or the Review page as it was.
 
 **Recipe prompts.** At most one of two prompts may appear (mutually exclusive), unless *Don't ask again* has switched them off (`AppSettings.autoRecipePromptEnabled`; the About sheet's "Recipe Suggestions" toggle turns them back on). Each offers **Save Recipe** / **Update Recipe**, **Don't ask again** and **Skip**. The rating they compare is the entry's rating when logging ends, and the best rating counts only the bean's entries **of the same method**, including the one just saved (a 5-star espresso says nothing about the pour over). "Adjust recipe?" needs a rated entry (rating above 0) for both methods: an unrated one says nothing about whether the change was better, even when no entry of the bean is rated yet. The decisions and the two apply strategies are pure functions in `Utilities/RecipePromptEvaluator.swift`, unit-tested in `RecipePromptEvaluatorTests` and `PourOverPromptEvaluatorTests`.
@@ -1027,6 +1029,13 @@ Two small pieces for the logging sheets (§3.1.1, §3.1.2):
 
 `dismissKeyboard()` sends `resignFirstResponder` up the responder chain, closing the keyboard whichever field has it. A logging form has many text fields spread over child views (grind, typed times, slider readouts), and SwiftUI can only unfocus a field through a `FocusState` they would all have to share. Manual Log calls it on a tap anywhere on the form and on Save; the guided sheet calls it when moving to the next page, on Save, on Review's Edit / Done, and when closing.
 
+### 15.8 Saving (`Utilities/ContextSaving.swift`)
+
+Every save of the SwiftData context goes through one of two helpers, never a bare `try? context.save()`:
+
+- **`saveOrRollBack()`** — for something the user did: saving a form, an entry, a recipe or a recipe-prompt answer, deleting, bulk editing, the backfill offer, finishing onboarding. If the save fails, every unsaved change is discarded (so the screens show what is stored and a second try can't store anything twice) and it returns false. The screen then stays where it is, with the user's input still in its form, and shows `psSaveFailedAlert`: *"Couldn't save — Your changes are still on screen. Please try again."* The alert opens `EntrySaver.alertSpacing` after the failure, so it never collides with the alert or dialog whose button started the save.
+- **`saveQuietly()`** — housekeeping nobody waits on: the settings row on first launch, deleting an emptied "Unknown" bean, the LOG tab's method, the tip-jar mirror. A failure keeps the changes pending for the next save and shows nothing.
+
 ---
 
 ## 16. Privacy & Security
@@ -1092,6 +1101,7 @@ Pull State/
 │   ├── GuidedText.swift           (the guided flow's titles, hints, stat strips and Review rows)
 │   ├── EntryDraft.swift           (the entry being logged; the only code that builds a Shot from one)
 │   ├── EntrySaving.swift          (the data side of saving an entry and answering a recipe prompt)
+│   ├── ContextSaving.swift        (saveOrRollBack / saveQuietly and the "Couldn't save" alert, §15.8)
 │   ├── LogbookStore.swift         (PullStateSchema, opening the store at launch and recovering from one that won't open, §15.4)
 │   ├── PourEditing.swift          (pour editor rules + PourFormat, the "~" display)
 │   ├── RecipePromptEvaluator.swift (pure Save/Adjust-recipe rules + apply strategies, espresso and pour over)

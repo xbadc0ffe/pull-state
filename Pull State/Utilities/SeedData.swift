@@ -21,6 +21,6 @@ enum SeedData {
         if (try? context.fetch(descriptor))?.first != nil { return }
         let settings = AppSettings()
         context.insert(settings)
-        try? context.save()
+        context.saveQuietly()
     }
 }

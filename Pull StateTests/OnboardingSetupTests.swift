@@ -12,10 +12,7 @@ struct OnboardingSetupTests {
     private let settings = AppSettings(nextBagNumber: 4)
 
     init() throws {
-        container = try ModelContainer(
-            for: Shot.self, Bean.self, Equipment.self, AppSettings.self,
-            configurations: ModelConfiguration(isStoredInMemoryOnly: true)
-        )
+        container = try TestStore.inMemory()
         context.insert(settings)
         try context.save()
     }

@@ -10,28 +10,13 @@ struct SourceSelectionTests {
     private var context: ModelContext { container.mainContext }
 
     init() throws {
-        container = try ModelContainer(
-            for: Shot.self, Bean.self, Equipment.self, AppSettings.self,
-            configurations: ModelConfiguration(isStoredInMemoryOnly: true)
-        )
+        container = try TestStore.inMemory()
     }
 
     private let start = Date(timeIntervalSinceReferenceDate: 800_000_000)
 
     /// `minutes` after `start`, so creation order is explicit.
     private func at(_ minutes: Double) -> Date { start.addingTimeInterval(minutes * 60) }
-
-    private func gear(_ kind: EquipmentKind, _ name: String, created minutes: Double) -> Equipment {
-        let e = Equipment(name: name, brand: "", kind: kind, createdAt: at(minutes))
-        context.insert(e)
-        return e
-    }
-
-    private func bean(_ name: String, created minutes: Double) -> Bean {
-        let b = Bean(name: name, bagNumber: Int(minutes), roaster: "", singleOrigin: false, process: .washed, roast: .light, createdAt: at(minutes))
-        context.insert(b)
-        return b
-    }
 
     @discardableResult
     private func entry(
@@ -57,13 +42,13 @@ struct SourceSelectionTests {
     }
 
     @Test func withoutEntriesEachListFallsBackToItsNewestItem() throws {
-        _ = gear(.machine, "Old machine", created: 1)
-        let newMachine = gear(.machine, "New machine", created: 2)
-        let brewer = gear(.brewer, "V60", created: 3)
-        _ = gear(.grinder, "Old grinder", created: 4)
-        let newGrinder = gear(.grinder, "New grinder", created: 5)
-        _ = bean("Old bean", created: 6)
-        let newBean = bean("New bean", created: 7)
+        _ = context.insertGear(.machine, "Old machine", createdAt: at(1))
+        let newMachine = context.insertGear(.machine, "New machine", createdAt: at(2))
+        let brewer = context.insertGear(.brewer, "V60", createdAt: at(3))
+        _ = context.insertGear(.grinder, "Old grinder", createdAt: at(4))
+        let newGrinder = context.insertGear(.grinder, "New grinder", createdAt: at(5))
+        _ = context.insertBean(name: "Old bean", createdAt: at(6))
+        let newBean = context.insertBean(name: "New bean", createdAt: at(7))
         try context.save()
 
         let selection = SourceSelection.initial(method: .espresso, context: context)
@@ -74,14 +59,14 @@ struct SourceSelectionTests {
     }
 
     @Test func gearComesFromTheLastEntryOfItsMethod() throws {
-        let flair = gear(.machine, "Flair", created: 1)
-        let otherMachine = gear(.machine, "Cafelat", created: 2)
-        let v60 = gear(.brewer, "V60", created: 3)
-        let otherBrewer = gear(.brewer, "Kalita", created: 4)
-        let espressoGrinder = gear(.grinder, "J-Ultra", created: 5)
-        let filterGrinder = gear(.grinder, "ZP6", created: 6)
-        let guji = bean("Guji", created: 7)
-        let blackGold = bean("Black Gold", created: 8)
+        let flair = context.insertGear(.machine, "Flair", createdAt: at(1))
+        let otherMachine = context.insertGear(.machine, "Cafelat", createdAt: at(2))
+        let v60 = context.insertGear(.brewer, "V60", createdAt: at(3))
+        let otherBrewer = context.insertGear(.brewer, "Kalita", createdAt: at(4))
+        let espressoGrinder = context.insertGear(.grinder, "J-Ultra", createdAt: at(5))
+        let filterGrinder = context.insertGear(.grinder, "ZP6", createdAt: at(6))
+        let guji = context.insertBean(name: "Guji", createdAt: at(7))
+        let blackGold = context.insertBean(name: "Black Gold", createdAt: at(8))
         _ = (otherMachine, otherBrewer)
 
         entry(.espresso, at: 10, bean: blackGold, machine: flair, grinder: espressoGrinder)
@@ -101,8 +86,8 @@ struct SourceSelectionTests {
     }
 
     @Test func grinderFallsBackToTheLastEntryOfAnyMethod() throws {
-        let grinder = gear(.grinder, "J-Ultra", created: 1)
-        _ = gear(.grinder, "Newer grinder", created: 2)
+        let grinder = context.insertGear(.grinder, "J-Ultra", createdAt: at(1))
+        _ = context.insertGear(.grinder, "Newer grinder", createdAt: at(2))
         entry(.espresso, at: 10, grinder: grinder)
         try context.save()
 
@@ -112,9 +97,9 @@ struct SourceSelectionTests {
     }
 
     @Test func lastEntryWithoutAGrinderFallsBackToTheNewestGrinder() throws {
-        _ = gear(.grinder, "Old grinder", created: 1)
-        let newest = gear(.grinder, "New grinder", created: 2)
-        let old = gear(.grinder, "Older pick", created: 0)
+        _ = context.insertGear(.grinder, "Old grinder", createdAt: at(1))
+        let newest = context.insertGear(.grinder, "New grinder", createdAt: at(2))
+        let old = context.insertGear(.grinder, "Older pick", createdAt: at(0))
         entry(.espresso, at: 5, grinder: old)
         entry(.espresso, at: 10)
         try context.save()
@@ -124,10 +109,10 @@ struct SourceSelectionTests {
     }
 
     @Test func resolvingKeepsOnlyTheMethodsGear() throws {
-        let machine = gear(.machine, "Flair", created: 1)
-        let brewer = gear(.brewer, "V60", created: 2)
-        let grinder = gear(.grinder, "J-Ultra", created: 3)
-        let b = bean("Guji", created: 4)
+        let machine = context.insertGear(.machine, "Flair", createdAt: at(1))
+        let brewer = context.insertGear(.brewer, "V60", createdAt: at(2))
+        let grinder = context.insertGear(.grinder, "J-Ultra", createdAt: at(3))
+        let b = context.insertBean(name: "Guji", createdAt: at(4))
         try context.save()
         let selection = SourceSelection(
             machineID: machine.persistentModelID,
@@ -148,10 +133,10 @@ struct SourceSelectionTests {
     }
 
     @Test func aDeletedPickFallsBackToTheNewestItem() throws {
-        let picked = bean("Picked", created: 1)
-        let newest = bean("Newest", created: 2)
-        let pickedGrinder = gear(.grinder, "Picked grinder", created: 3)
-        let otherGrinder = gear(.grinder, "Other grinder", created: 1)
+        let picked = context.insertBean(name: "Picked", createdAt: at(1))
+        let newest = context.insertBean(name: "Newest", createdAt: at(2))
+        let pickedGrinder = context.insertGear(.grinder, "Picked grinder", createdAt: at(3))
+        let otherGrinder = context.insertGear(.grinder, "Other grinder", createdAt: at(1))
         try context.save()
         let selection = SourceSelection(grinderID: pickedGrinder.persistentModelID, beanID: picked.persistentModelID)
 
@@ -165,8 +150,8 @@ struct SourceSelectionTests {
     }
 
     @Test func resolvingFromListsUsesTheirOrder() throws {
-        let a = bean("A", created: 1)
-        let b = bean("B", created: 2)
+        let a = context.insertBean(name: "A", createdAt: at(1))
+        let b = context.insertBean(name: "B", createdAt: at(2))
         try context.save()
         let selection = SourceSelection()
         #expect(selection.resolved(method: .espresso, machines: [], brewers: [], grinders: [], beans: [a, b]).bean === a)
@@ -177,8 +162,8 @@ struct SourceSelectionTests {
     // MARK: - Bean and recipe key
 
     @Test func theKeyChangesWithTheBeanOrItsRecipeForTheMethod() {
-        let first = bean("Black Gold", created: 1)
-        let second = bean("Geisha", created: 2)
+        let first = context.insertBean(name: "Black Gold", createdAt: at(1))
+        let second = context.insertBean(name: "Geisha", createdAt: at(2))
         let pourOver = BeanRecipeKey(bean: first, method: .pourOver)
         #expect(BeanRecipeKey(bean: first, method: .pourOver) == pourOver)
         #expect(BeanRecipeKey(bean: second, method: .pourOver) != pourOver)

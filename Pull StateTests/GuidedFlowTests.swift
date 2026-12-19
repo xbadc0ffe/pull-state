@@ -7,7 +7,6 @@ import Testing
 /// (`GuidedCues`, `PourOverSchedule`), how corrected pour weights stay in
 /// order (`PourWeights`), and the words and numbers on the pages
 /// (`GuidedText`).
-@MainActor
 struct GuidedFlowTests {
     // MARK: - Helpers
 
@@ -30,10 +29,17 @@ struct GuidedFlowTests {
     }
 
     /// Steps a flow to the first timed page.
-    private func atTimer(_ method: BrewMethod) -> GuidedFlow {
+    private func atTimer(_ method: BrewMethod) throws -> GuidedFlow {
         var f = GuidedFlow(method: method)
-        while !f.step.isTimed { f.next() }
+        try toTimer(&f)
         return f
+    }
+
+    /// Moves on to the first timed page: at most one move per page, so a
+    /// page that stops moving on fails the test instead of hanging it.
+    private func toTimer(_ f: inout GuidedFlow) throws {
+        for _ in f.steps.indices where !f.step.isTimed { f.next() }
+        try #require(f.step.isTimed)
     }
 
     // MARK: - Navigation
@@ -106,8 +112,8 @@ struct GuidedFlowTests {
         #expect(f.step == .rate)
     }
 
-    @Test func aTapTooSoonAfterTheLastIsIgnored() {
-        var f = atTimer(.pourOver)
+    @Test func aTapTooSoonAfterTheLastIsIgnored() throws {
+        var f = try atTimer(.pourOver)
         f.tap(elapsed: 0)
         f.tap(elapsed: 45)
         #expect(f.tap(elapsed: 45.5) == .ignored)
@@ -116,8 +122,8 @@ struct GuidedFlowTests {
         #expect(f.step == .pour(1))
     }
 
-    @Test func undoReturnsToThePreviousPhaseThenToIdle() {
-        var f = atTimer(.pourOver)
+    @Test func undoReturnsToThePreviousPhaseThenToIdle() throws {
+        var f = try atTimer(.pourOver)
         f.tap(elapsed: 0)
         f.tap(elapsed: 45)
         f.tap(elapsed: 80)
@@ -141,8 +147,8 @@ struct GuidedFlowTests {
         #expect(f.timeline.bloomTime == 44)
     }
 
-    @Test func undoAfterGoingBackToAStoppedClockReopensTheLastPhase() {
-        var f = atTimer(.espresso)
+    @Test func undoAfterGoingBackToAStoppedClockReopensTheLastPhase() throws {
+        var f = try atTimer(.espresso)
         f.tap(elapsed: 0)
         f.tap(elapsed: 8)
         f.tap(elapsed: 36)
@@ -166,7 +172,7 @@ struct GuidedFlowTests {
         #expect(f.timeline.pullTime == 30)
     }
 
-    @Test func pourCountChangesThePagesOnlyBeforeTheStart() {
+    @Test func pourCountChangesThePagesOnlyBeforeTheStart() throws {
         var f = GuidedFlow(method: .pourOver)
         f.setPourCount(5)
         #expect(f.steps.count == 4 + 5 + 3)
@@ -175,15 +181,15 @@ struct GuidedFlowTests {
         #expect(f.pourCount == BrewDefaults.PourOver.pourCountRange.upperBound)
 
         f.setPourCount(2)
-        while !f.step.isTimed { f.next() }
+        try toTimer(&f)
         f.tap(elapsed: 0)
         f.setPourCount(4)
         #expect(f.pourCount == 2)
         #expect(f.steps.count == 4 + 2 + 3)
     }
 
-    @Test func markSavedOnlyFromReview() {
-        var f = atTimer(.espresso)
+    @Test func markSavedOnlyFromReview() throws {
+        var f = try atTimer(.espresso)
         f.tap(elapsed: 0)
         f.tap(elapsed: 8)
         f.tap(elapsed: 36)
@@ -413,7 +419,7 @@ struct GuidedFlowTests {
         #expect(GuidedText.lastSplit(started(.espresso, taps: [8.4, 36])) == nil)
     }
 
-    @Test func pourOverReviewShowsEveryValue() {
+    @Test func pourOverReviewShowsEveryValue() throws {
         var draft = EntryDraft.from(plan: PourOverPlan.suggested(recipe: PourOverRecipe()))
         draft.grind = "2.1.0"
         draft.apply(timeline: started(.pourOver, taps: [44.6, 81.2, 116.9, 151.4, 203.7]))
@@ -422,25 +428,26 @@ struct GuidedFlowTests {
             source: GuidedSourceNames(brewer: "V60", grinder: nil, bean: "Black Gold"),
             unit: .celsius
         )
-        #expect(sections.map(\.title) == ["Source", "Brew", "Pours"])
+        try #require(sections.map(\.title) == ["Source", "Brew", "Pours"])
         #expect(sections[0].rows.map(\.value) == ["V60", "Not set", "Black Gold"])
         #expect(sections[1].rows.map(\.value) == ["2.1.0", "20 g", "96 °C"])
         #expect(sections[2].rows.map(\.label) == ["Bloom", "Pour 1", "Pour 2", "Pour 3", "Total Water", "Total Brew Time"])
         #expect(sections[2].rows.map(\.value) == ["~40 g · 0:45", "~125 g · 1:21", "~210 g · 1:57", "~300 g · 2:31", "~300 g · 1:15.0", "3:24"])
     }
 
-    @Test func espressoReviewShowsThePaperFilterOnlyWhenUsed() {
+    @Test func espressoReviewShowsThePaperFilterOnlyWhenUsed() throws {
         var draft = EntryDraft.from(plan: EspressoPlan.suggested(recipe: Recipe()))
         draft.apply(timeline: started(.espresso, taps: [8.3, 36.6]))
         let names = GuidedSourceNames(machine: "Flair 58", grinder: "J-Ultra", bean: nil)
         let plain = GuidedText.reviewSections(draft, source: names, unit: .celsius)
-        #expect(plain.map(\.title) == ["Source", "Shot", "Pull"])
+        try #require(plain.map(\.title) == ["Source", "Shot", "Pull"])
         #expect(plain[0].rows.map(\.value) == ["Flair 58", "J-Ultra", "Not set"])
         #expect(plain[1].rows.map(\.value) == ["Not set", "18 g", "36 g · 1:2.0", "93 °C"])
         #expect(plain[2].rows.map(\.value) == ["8.3s · 2.0 bar", "28.3s · 9.0 bar"])
 
         draft.usedPaperFilter = true
         let filtered = GuidedText.reviewSections(draft, source: names, unit: .celsius)
+        try #require(filtered.count == 3)
         #expect(filtered[2].rows.last == GuidedReviewRow(label: "Paper Filter", value: "Yes"))
     }
 }

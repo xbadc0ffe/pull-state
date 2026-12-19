@@ -48,7 +48,6 @@ private struct StoredShot: Equatable {
 /// Shot edit's draft (`ShotEditDraft`): loading and saving without a change
 /// leaves every field exactly as stored, even values outside the sliders'
 /// tracks and old brews without per-pour data; a change writes only itself.
-@MainActor
 struct ShotEditDraftTests {
     private let container: ModelContainer
     private var context: ModelContext { container.mainContext }
@@ -59,10 +58,7 @@ struct ShotEditDraftTests {
     private let brewer = Equipment(name: "V60 02", brand: "Hario", kind: .brewer)
 
     init() throws {
-        container = try ModelContainer(
-            for: PullStateSchema.schema,
-            configurations: ModelConfiguration(isStoredInMemoryOnly: true)
-        )
+        container = try TestStore.inMemory()
         for model in [bean, other] { context.insert(model) }
         for model in [machine, grinder, brewer] { context.insert(model) }
     }
@@ -234,7 +230,6 @@ struct ShotEditDraftTests {
 
 /// "Unsaved changes?" for the forms that ask before discarding (`EditSession`):
 /// false as opened, true after an edit, false again once edited back.
-@MainActor
 struct EditSessionTests {
     @Test func aShotEditHasChangesOnlyWhileItDiffers() {
         let shot = Shot(method: .espresso, dose: 18, yield: 36, preInfPressure: 6)

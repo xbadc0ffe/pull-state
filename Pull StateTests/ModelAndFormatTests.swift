@@ -14,7 +14,7 @@ struct RecipeCodableTests {
 
     @Test func missingKeysDecodeToNil() throws {
         // A record written before `preInfPressure` existed.
-        let json = #"{"dose":18,"yield":36}"#.data(using: .utf8)!
+        let json = Data(#"{"dose":18,"yield":36}"#.utf8)
         let r = try JSONDecoder().decode(Recipe.self, from: json)
         #expect(r.dose == 18)
         #expect(r.yield == 36)
@@ -175,10 +175,7 @@ struct ShotPourDataTests {
     }
 
     @Test func oldRowsInAStoreReadAsBefore() throws {
-        let container = try ModelContainer(
-            for: Shot.self, Bean.self, Equipment.self, AppSettings.self,
-            configurations: ModelConfiguration(isStoredInMemoryOnly: true)
-        )
+        let container = try TestStore.inMemory()
         let context = container.mainContext
         context.insert(Shot(method: .pourOver, dose: 15, yield: 0, water: 250, pourCount: 4, brewTime: 210))
         context.insert(Shot(dose: 18, yield: 36))
@@ -338,7 +335,7 @@ struct BagNumberTests {
     }
 
     @Test func withoutSettingsTheNumberFollowsTheHighestBag() throws {
-        let container = try ModelContainer(for: PullStateSchema.schema, configurations: [ModelConfiguration(isStoredInMemoryOnly: true)])
+        let container = try TestStore.inMemory()
         let context = container.mainContext
         #expect(AppSettings.takeNextBagNumber(from: nil, in: context) == 1)
         context.insert(Bean(name: "A", bagNumber: 7, roaster: "", singleOrigin: false, process: .washed, roast: .light))
@@ -353,7 +350,7 @@ struct BagNumberTests {
 /// The settings singleton: created once, never twice.
 struct SettingsRowTests {
     @Test func theRowIsCreatedOnceAndKept() throws {
-        let container = try ModelContainer(for: PullStateSchema.schema, configurations: [ModelConfiguration(isStoredInMemoryOnly: true)])
+        let container = try TestStore.inMemory()
         let context = container.mainContext
         SettingsRow.installIfNeeded(context: context)
         let first = try #require(try context.fetch(FetchDescriptor<AppSettings>()).first)
@@ -403,13 +400,7 @@ struct BeanAndEquipmentSummaryTests {
     private var context: ModelContext { container.mainContext }
 
     init() throws {
-        container = try ModelContainer(for: PullStateSchema.schema, configurations: [ModelConfiguration(isStoredInMemoryOnly: true)])
-    }
-
-    private func bean() -> Bean {
-        let b = Bean(name: "Guji", bagNumber: 1, roaster: "", singleOrigin: true, process: .washed, roast: .light)
-        context.insert(b)
-        return b
+        container = try TestStore.inMemory()
     }
 
     private func at(_ minutes: Double) -> Date {
@@ -417,7 +408,7 @@ struct BeanAndEquipmentSummaryTests {
     }
 
     @Test func unratedEntriesDontCount() throws {
-        let b = bean()
+        let b = context.insertBean()
         #expect(b.averageRating == nil)
         #expect(b.ratingTrend.isEmpty)
         context.insert(Shot(date: at(2), bean: b, method: .espresso, rating: 4))
@@ -432,7 +423,7 @@ struct BeanAndEquipmentSummaryTests {
     }
 
     @Test func methodsUsedListsEspressoFirst() throws {
-        let b = bean()
+        let b = context.insertBean()
         #expect(b.methodsUsed.isEmpty)
         context.insert(Shot(bean: b, method: .pourOver))
         try context.save()

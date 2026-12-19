@@ -56,6 +56,7 @@ struct ShotCSVTests {
         row.brewer = formula
         let header = ShotCSV.header(unit: .celsius)
         let fields = ShotCSV.fields(for: row, unit: .celsius)
+        try #require(fields.count == header.count)
         for column in ["Bean", "Roaster", "Machine", "Grinder", "Grind", "Tasting Notes", "Notes", "Brewer"] {
             let i = try #require(header.firstIndex(of: column))
             #expect(fields[i] == "'" + formula, "column \(column)")
@@ -93,7 +94,7 @@ struct ShotCSVTests {
         row.pourCount = nil
         row.brewTime = 200
         let f = ShotCSV.fields(for: row, unit: .celsius)
-        #expect(f.count == ShotCSV.header(unit: .celsius).count)
+        try #require(f.count == ShotCSV.header(unit: .celsius).count)
         #expect(f[8].isEmpty)           // yield
         #expect(f[9] == "16.67")        // 250 / 15
         #expect(f[11].isEmpty && f[12].isEmpty && f[13].isEmpty && f[14].isEmpty)
@@ -174,6 +175,7 @@ struct ShotCSVTests {
         row.rating = 0
         row.paperFilter = false
         let f = ShotCSV.fields(for: row, unit: .celsius)
+        try #require(f.count == ShotCSV.header(unit: .celsius).count)
         #expect(f[1].isEmpty)
         #expect(f[2].isEmpty)
         #expect(f[4].isEmpty)
@@ -188,7 +190,9 @@ struct ShotCSVTests {
     @Test func fahrenheitConvertsWaterTemp() throws {
         var row = sample(on: try date(2026, 10, 30))
         row.waterTempC = 100
-        #expect(ShotCSV.fields(for: row, unit: .fahrenheit)[10] == "212.0")
+        let f = ShotCSV.fields(for: row, unit: .fahrenheit)
+        try #require(f.count > 10)
+        #expect(f[10] == "212.0")
     }
 
     @Test func documentIsChronologicalWithBOMAndCRLF() throws {
@@ -197,7 +201,7 @@ struct ShotCSVTests {
         let doc = ShotCSV.document(rows: [newer, older], unit: .celsius)
         #expect(doc.hasPrefix("\u{FEFF}Date,Bean,Bag #,"))
         let lines = String(doc.dropFirst()).components(separatedBy: "\r\n")
-        #expect(lines.count == 4) // header, two shots, empty after the final CRLF
+        try #require(lines.count == 4) // header, two shots, empty after the final CRLF
         #expect(lines[1].hasPrefix("2026-10-01 07:45,"))
         #expect(lines[2].hasPrefix("2026-10-02 07:45,"))
         #expect(lines[1].hasSuffix(",\"Sweet, round\",Espresso,,,,,,,,,"))

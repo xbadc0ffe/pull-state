@@ -129,23 +129,22 @@ struct PourEditingWeightTests {
 struct PourEditingTimeTests {
     @Test func aTimeIsClampedBetweenTheRecordedNeighbours() {
         let pours = steps([125, 210, 300], [80, nil, 150])
-        #expect(PourEditing.settingTime(200, at: 1, in: pours)[1].endTime == 150)
-        #expect(PourEditing.settingTime(10, at: 1, in: pours)[1].endTime == 80)
-        #expect(PourEditing.settingTime(100, at: 1, in: pours)[1].endTime == 100)
+        #expect(PourEditing.settingTime(200, at: 1, in: pours).map(\.endTime) == [80, 150, 150])
+        #expect(PourEditing.settingTime(10, at: 1, in: pours).map(\.endTime) == [80, 80, 150])
+        #expect(PourEditing.settingTime(100, at: 1, in: pours).map(\.endTime) == [80, 100, 150])
         // Unrecorded pours in between are skipped.
         #expect(PourEditing.timeBounds(at: 2, in: steps([1, 2, 3], [80, nil, nil])) == 80...1200)
     }
 
     @Test func clearingATimeMakesItUnrecorded() {
         let pours = steps([125, 210], [80, 115])
-        #expect(PourEditing.settingTime(nil, at: 1, in: pours)[1].endTime == nil)
-        #expect(PourEditing.settingTime(nil, at: 1, in: pours)[0].endTime == 80)
+        #expect(PourEditing.settingTime(nil, at: 1, in: pours).map(\.endTime) == [80, nil])
     }
 
     @Test func timeStepsSnapAndLeaveUnrecordedPoursAlone() {
         let pours = steps([125, 210, 300], [80.3, nil, 150])
-        #expect(PourEditing.steppingTime(at: 0, up: true, in: pours)[0].endTime == 85)
-        #expect(PourEditing.steppingTime(at: 0, up: false, in: pours)[0].endTime == 80)
+        #expect(PourEditing.steppingTime(at: 0, up: true, in: pours).map(\.endTime) == [85, nil, 150])
+        #expect(PourEditing.steppingTime(at: 0, up: false, in: pours).map(\.endTime) == [80, nil, 150])
         #expect(PourEditing.steppingTime(at: 1, up: true, in: pours) == pours)
     }
 

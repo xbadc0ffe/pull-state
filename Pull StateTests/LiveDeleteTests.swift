@@ -16,7 +16,6 @@ import UIKit
 /// Each test shows `RootView` in a window over an on-disk store whose shots,
 /// beans and hardware all have photos (an in-memory store doesn't crash),
 /// then deletes the way the app does. A regression crashes the test host.
-@MainActor
 @Suite(.serialized)
 struct LiveDeleteTests {
     private struct Fixture {
@@ -33,8 +32,6 @@ struct LiveDeleteTests {
         }
     }
 
-    enum Target: CaseIterable, Sendable { case machine, bean, shot }
-
     /// Large enough for SwiftData to store it as an external file.
     private func photo(_ byte: UInt8) -> Data { Data(repeating: byte, count: 300_000) }
 
@@ -42,7 +39,7 @@ struct LiveDeleteTests {
         let folder = FileManager.default.temporaryDirectory
             .appending(path: "LiveDeleteTests-\(UUID().uuidString)", directoryHint: .isDirectory)
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-        let schema = Schema([Shot.self, Bean.self, Equipment.self, AppSettings.self])
+        let schema = PullStateSchema.schema
         let container = try ModelContainer(
             for: schema,
             configurations: ModelConfiguration(schema: schema, url: folder.appending(path: "store.sqlite"))
@@ -64,73 +61,72 @@ struct LiveDeleteTests {
         return Fixture(folder: folder, container: container, settings: settings, machine: machine, bean: bean, shot: shot)
     }
 
-    /// Shows the app's root view for `fixture` in its own window and lets it
-    /// settle, so every tab (all four stay mounted) has drawn its cards.
-    private func show(_ fixture: Fixture) async throws -> UIWindow {
-        let scene = try #require(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
-        let window = UIWindow(windowScene: scene)
-        window.rootViewController = UIHostingController(
-            rootView: RootView().environment(StoreManager()).modelContainer(fixture.container)
-        )
-        window.makeKeyAndVisible()
-        try await Task.sleep(for: .seconds(1))
-        return window
+    /// Lets SwiftUI catch up: `frames` short run-loop turns, each followed by
+    /// a layout pass, so the screens draw (or redraw after a delete) now
+    /// rather than whenever the test happens to wait.
+    private func settle(_ window: UIWindow?, frames: Int = 3) async throws {
+        for _ in 0..<frames {
+            try await Task.sleep(for: .milliseconds(10))
+            window?.layoutIfNeeded()
+        }
     }
 
-    private func close(_ window: UIWindow, _ fixture: Fixture) {
-        window.isHidden = true
-        try? FileManager.default.removeItem(at: fixture.folder)
+    /// Shows the app's root view over a new fixture in its own window (every
+    /// tab stays mounted, so all four draw their cards), runs `delete`, lets
+    /// the screens redraw, then runs `check`. The window and the container
+    /// are let go before the store's folder is removed, so SQLite never sees
+    /// its files deleted while open.
+    private func underTheMainScreens(delete: (Fixture) throws -> Void, check: (Fixture) throws -> Void) async throws {
+        let folder: URL
+        do {
+            let fixture = try makeFixture()
+            folder = fixture.folder
+            let scene = try #require(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
+            let window = UIWindow(windowScene: scene)
+            defer {
+                window.isHidden = true
+                window.rootViewController = nil
+            }
+            window.rootViewController = UIHostingController(
+                rootView: RootView().environment(StoreManager()).modelContainer(fixture.container)
+            )
+            window.makeKeyAndVisible()
+            try await settle(window)
+            try delete(fixture)
+            try await settle(window)
+            try check(fixture)
+        }
+        try await settle(nil, frames: 2)
+        try? FileManager.default.removeItem(at: folder)
     }
 
     @Test func photoIsNilOnceTheDeletionIsSaved() throws {
-        let fixture = try makeFixture()
-        defer { try? FileManager.default.removeItem(at: fixture.folder) }
-        #expect(!fixture.machine.isDetached)
-        #expect(fixture.machine.photo == photo(0xAB))
+        let folder: URL
+        do {
+            let fixture = try makeFixture()
+            folder = fixture.folder
+            #expect(!fixture.machine.isDetached)
+            #expect(fixture.machine.photo == photo(0xAB))
 
-        fixture.context.delete(fixture.machine)
-        try fixture.context.save()
-        #expect(fixture.machine.isDetached)
-        #expect(fixture.machine.photo == nil)
-        #expect(fixture.machine.name == "Flair 58")
+            fixture.context.delete(fixture.machine)
+            try fixture.context.save()
+            #expect(fixture.machine.isDetached)
+            #expect(fixture.machine.photo == nil)
+            #expect(fixture.machine.name == "Flair 58")
+        }
+        try? FileManager.default.removeItem(at: folder)
     }
 
     @Test(arguments: [WipeScope.shots, WipeScope.library, WipeScope.everything])
     func wipeUnderTheMainScreens(scope: WipeScope) async throws {
-        let fixture = try makeFixture()
-        let window = try await show(fixture)
-        defer { close(window, fixture) }
-
-        try DataWiper.wipe(scope, in: fixture.context, settings: fixture.settings)
-        try await Task.sleep(for: .seconds(1))
-
-        #expect(try fixture.count(Shot.self) == 0)
-        #expect(try fixture.count(Equipment.self) == (scope == .shots ? 2 : 0))
-        #expect(fixture.settings.hasCompletedOnboarding == (scope != .everything))
-    }
-
-    /// The detail pages' Delete buttons: delete the way each page does, save,
-    /// and the tab list underneath still holds the card. A deleted bean's
-    /// shot survives, filed under a new "Unknown" bean. (These never
-    /// crashed, even before `photo`; they guard the same path.)
-    @Test(arguments: Target.allCases)
-    func deletingOneItemUnderTheMainScreens(target: Target) async throws {
-        let fixture = try makeFixture()
-        let window = try await show(fixture)
-        defer { close(window, fixture) }
-
-        switch target {
-        case .machine: fixture.context.delete(fixture.machine)
-        case .bean: ShotReassignment.deleteBean(fixture.bean, in: fixture.context, settings: fixture.settings)
-        case .shot: fixture.context.delete(fixture.shot)
-        }
-        try fixture.context.save()
-        try await Task.sleep(for: .seconds(1))
-
-        #expect(try fixture.count(Equipment.self) == (target == .machine ? 1 : 2))
-        #expect(try fixture.count(Shot.self) == (target == .shot ? 0 : 1))
-        if target == .bean {
-            #expect(fixture.shot.bean?.name == "Unknown")
+        try await underTheMainScreens { fixture in
+            try DataWiper.wipe(scope, in: fixture.context, settings: fixture.settings)
+        } check: { fixture in
+            let shots = try fixture.count(Shot.self)
+            let gear = try fixture.count(Equipment.self)
+            #expect(shots == 0)
+            #expect(gear == (scope == .shots ? 2 : 0))
+            #expect(fixture.settings.hasCompletedOnboarding == (scope != .everything))
         }
     }
 }

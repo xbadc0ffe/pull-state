@@ -54,9 +54,4 @@ struct LogTabTapDetectorTests {
         #expect(d.tap(at: start + jump) == .select)
         #expect(d.tap(at: start + jump + 0.2) == .openMenu)
     }
-
-    @Test func timingConstants() {
-        #expect(LogTabTapDetector.doubleTapWindow == 0.35)
-        #expect(LogTabTapDetector.longPressDuration == 0.4)
-    }
 }

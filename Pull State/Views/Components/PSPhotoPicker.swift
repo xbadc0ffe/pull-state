@@ -82,8 +82,7 @@ struct PSPhotoSourceMenu<Label: View>: View {
                 }
             }
             .ignoresSafeArea()
-            .environment(\.psPalette, palette)
-            .environment(\.psTempUnit, tempUnit)
+            .psSheetEnvironment(palette, tempUnit)
         }
         .fullScreenCover(item: $pendingCrop) { wrap in
             PSPhotoCropSheet(
@@ -98,8 +97,7 @@ struct PSPhotoSourceMenu<Label: View>: View {
                 },
                 onCancel: { pendingCrop = nil }
             )
-            .environment(\.psPalette, palette)
-            .environment(\.psTempUnit, tempUnit)
+            .psSheetEnvironment(palette, tempUnit)
         }
         // On its own view, so it can't hide the dialog above.
         .background {

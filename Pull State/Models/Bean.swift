@@ -95,8 +95,9 @@ final class Bean {
     /// The process, or nil when it was never set (a quick-added bean).
     var processIfSet: BeanProcess? { BeanProcess(rawValue: processRaw) }
 
+    /// The process on screen: the typed name for Other, if there is one.
     var processDisplay: String {
-        process == .other ? (processOther.isEmpty ? "Other" : processOther) : process.rawValue
+        process == .other ? (processOther.isEmpty ? BeanProcess.other.label : processOther) : process.label
     }
 
     /// "Roaster · #3" for picker rows, or just "#3" when no roaster is set.

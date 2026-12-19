@@ -2,9 +2,9 @@ import SwiftUI
 
 /// The notes card of an entry form: a multi-line editor with a placeholder
 /// ("How does it taste? What changed?" unless the form passes its own).
-/// Shared by Manual Log, the guided Rate page and Shot edit, each under a
-/// "Notes" section label. VoiceOver reads one "Notes" field, with the
-/// placeholder as its hint while it is empty.
+/// Shared by Manual Log, the guided Rate page, Shot edit and the bean
+/// forms, each under a "Notes" section label. VoiceOver reads one "Notes"
+/// field, with the placeholder as its hint while it is empty.
 struct PSNotesEditor: View {
     @Binding var text: String
     var placeholder: String = "How does it taste? What changed?"

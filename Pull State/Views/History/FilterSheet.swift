@@ -38,13 +38,13 @@ struct FilterSheet: View {
                             isOn: { filters.method == $0 },
                             tap: { filters.toggleMethod($0) })
                     pillRow("Extraction", Extraction.allCases,
-                            title: \.rawValue,
+                            title: \.label,
                             tone: { PSPillTone($0) },
                             isOn: { filters.extraction == $0 },
                             tap: { filters.extraction = filters.extraction == $0 ? nil : $0 })
                     if hasBrews && filters.method != .espresso {
                         pillRow("Strength", BrewStrength.allCases,
-                                title: \.rawValue,
+                                title: \.label,
                                 isOn: { filters.strength == $0 },
                                 tap: { filters.strength = filters.strength == $0 ? nil : $0 })
                     }

@@ -54,7 +54,7 @@ struct ShotCard: View {
                     HStack(spacing: 8) {
                         PSStars(staticValue: shot.rating, size: 13)
                         PSPill(
-                            label: shot.extraction?.rawValue ?? "—",
+                            label: shot.extraction?.label ?? "—",
                             active: shot.extraction != nil,
                             tone: tone,
                             horizontalPadding: 8,
@@ -67,13 +67,13 @@ struct ShotCard: View {
                         if shot.method == .pourOver {
                             Text(shot.brewTime.map(PSFmt.clock) ?? "—")
                             Text("-")
-                            Text(GuidedText.ratio(shot.ratio))
+                            Text(PSFmt.ratio(shot.ratio))
                             Text("-")
                             Text("\(PSFmt.number(shot.dose))g → ~\(PSFmt.number(shot.water))g")
                         } else {
                             Text(String(format: "%.1fs", shot.pull))
                             Text("-")
-                            Text(GuidedText.ratio(shot.ratio))
+                            Text(PSFmt.ratio(shot.ratio))
                             Text("-")
                             Text("\(PSFmt.number(shot.dose))g → \(PSFmt.number(shot.yield))g")
                         }
@@ -116,7 +116,7 @@ struct ShotCard: View {
         let pourOver = shot.method == .pourOver
         if pourOver { parts.append("pour over") }
         parts.append(shot.rating > 0 ? "\(shot.rating) star\(shot.rating == 1 ? "" : "s")" : "not rated")
-        if let extraction = shot.extraction { parts.append(extraction.rawValue) }
+        if let extraction = shot.extraction { parts.append(extraction.label) }
         if pourOver {
             parts.append(shot.brewTime.map { "brew time \(PSFmt.clock($0))" } ?? "no brew time")
             parts.append("\(PSFmt.number(shot.dose)) grams of coffee, about \(PSFmt.number(shot.water)) grams of water")

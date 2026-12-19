@@ -834,7 +834,7 @@ State persistence: on a verified purchase, `AppSettings.hasTipped` flips true. T
 
 ### 10.2 Local StoreKit testing
 
-`Resources/PullState.storekit` defines the product locally so the purchase sheet works in the Simulator without setting it up in App Store Connect. The shared **Pull State** scheme references it (Run → Options → StoreKit Configuration), so it is active for every Debug run out of the box. Archives ignore it; when the live product exists in App Store Connect with the same ID, the live store takes over automatically — no code change.
+`Resources/PullState.storekit` defines the product locally so the purchase sheet works in the Simulator without setting it up in App Store Connect. The shared **Pull State** scheme references it (Run → Options → StoreKit Configuration), so it is active for every Debug run out of the box. The file is excluded from the app target (a membership exception in `project.pbxproj`), so it is never copied into the app; when the live product exists in App Store Connect with the same ID, the live store takes over automatically — no code change.
 
 ### 10.3 Your data — export and wipe
 

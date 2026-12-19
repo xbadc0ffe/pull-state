@@ -12,9 +12,22 @@
 		B8F62E000000000000000B02 /* Pull StateUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = "Pull StateUITests.xctest"; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
+/* Begin PBXFileSystemSynchronizedBuildFileExceptionSet section */
+		C6D572A02F9EA0E7002AAA72 /* Exceptions for "Pull State" folder in "Pull State" target */ = {
+			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
+			membershipExceptions = (
+				Resources/PullState.storekit,
+			);
+			target = C6D5728E2F9EA0E5002AAA72 /* Pull State */;
+		};
+/* End PBXFileSystemSynchronizedBuildFileExceptionSet section */
+
 /* Begin PBXFileSystemSynchronizedRootGroup section */
 		C6D572912F9EA0E5002AAA72 /* Pull State */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
+			exceptions = (
+				C6D572A02F9EA0E7002AAA72 /* Exceptions for "Pull State" folder in "Pull State" target */,
+			);
 			path = "Pull State";
 			sourceTree = "<group>";
 		};

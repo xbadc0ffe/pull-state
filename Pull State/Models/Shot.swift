@@ -58,6 +58,9 @@ final class Shot {
     /// Pour over only: the dripper. Espresso uses `machine`.
     var brewer: Equipment?
 
+    /// Every number defaults to 0 ("not recorded"): starter values live in
+    /// `BrewDefaults`, and the app builds entries only through `EntryDraft`,
+    /// which passes every value.
     init(
         date: Date = .now,
         bean: Bean? = nil,
@@ -66,10 +69,10 @@ final class Shot {
         brewer: Equipment? = nil,
         method: BrewMethod = .espresso,
         grindSetting: String = "",
-        dose: Double = 18,
-        yield: Double = 38,
-        waterTemp: Double = 93,
-        pressure: Double = 9,
+        dose: Double = 0,
+        yield: Double = 0,
+        waterTemp: Double = 0,
+        pressure: Double = 0,
         preInfPressure: Double = 0,
         preInfusion: Double = 0,
         pull: Double = 0,

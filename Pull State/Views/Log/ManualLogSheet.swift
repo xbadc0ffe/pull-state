@@ -33,7 +33,6 @@ struct ManualLogSheet: View {
 
     @Environment(\.modelContext) private var context
     @Environment(\.psPalette) private var palette
-    @Environment(\.psTempUnit) private var tempUnit
     @Query private var settingsQuery: [AppSettings]
     private var settings: AppSettings? { settingsQuery.first }
 
@@ -189,28 +188,15 @@ struct ManualLogSheet: View {
     }
 
     private var espressoSettings: some View {
-        VStack(spacing: 0) {
-            GrindSettingField(text: $draft.grind, method: .espresso)
-            SliderField(label: "Dose / Weight In", value: $draft.dose, range: BrewDefaults.Espresso.doseSliderRange,
-                        step: BrewDefaults.Espresso.doseStep, unit: "g", decimals: 1, entryRange: BrewDefaults.Espresso.doseRange)
-            SliderField(label: "Yield / Weight Out", value: $draft.yield, range: BrewDefaults.Espresso.yieldSliderRange,
-                        step: BrewDefaults.Espresso.yieldStep, unit: "g", decimals: 1, entryRange: BrewDefaults.Espresso.yieldRange)
-            temperatureSlider
-            SliderField(label: "Pre-Infusion Pressure", value: $draft.preInfPressure, range: BrewDefaults.Espresso.preInfPressureSliderRange,
-                        step: BrewDefaults.pressureStep, unit: "bar", decimals: 1, entryRange: BrewDefaults.pressureRange)
-            SliderField(label: "Pull Pressure", value: $draft.pressure, range: BrewDefaults.Espresso.pullPressureSliderRange,
-                        step: BrewDefaults.pressureStep, unit: "bar", decimals: 1, entryRange: BrewDefaults.pressureRange)
-            HStack {
-                Text("Paper Filter")
-                    .font(PSFont.body(13, weight: .medium))
-                    .foregroundStyle(palette.inkSoft)
-                Spacer()
-                PSToggle(isOn: $draft.usedPaperFilter, label: "Paper Filter")
-            }
-            .padding(.vertical, 12)
-        }
-        .padding(.horizontal, 14)
-        .padding(.vertical, 4)
+        EspressoSettingsRows(
+            grind: $draft.grind,
+            dose: $draft.dose,
+            yield: $draft.yield,
+            temp: $draft.temp,
+            preInfPressure: $draft.preInfPressure,
+            pressure: $draft.pressure,
+            usedPaperFilter: $draft.usedPaperFilter
+        )
     }
 
     /// Grind, dose, temperature, bloom water, the pour count and one scale
@@ -220,7 +206,7 @@ struct ManualLogSheet: View {
             GrindSettingField(text: $draft.grind, method: .pourOver)
             SliderField(label: "Dose / Coffee", value: $draft.dose, range: BrewDefaults.PourOver.doseSliderRange,
                         step: BrewDefaults.PourOver.doseStep, unit: "g", decimals: 1, entryRange: BrewDefaults.PourOver.doseRange)
-            temperatureSlider
+            TemperatureSliderField(celsius: $draft.temp)
             PSOptionalStepperRow(
                 label: "Bloom Water",
                 value: Binding(
@@ -262,21 +248,6 @@ struct ManualLogSheet: View {
         }
         .padding(.horizontal, 14)
         .padding(.vertical, 4)
-    }
-
-    private var temperatureSlider: some View {
-        SliderField(
-            label: "Water Temp",
-            value: Binding(
-                get: { tempUnit.display(celsius: draft.temp) },
-                set: { draft.temp = tempUnit.toCelsius($0) }
-            ),
-            range: tempUnit.display(celsiusRange: BrewDefaults.tempSliderRange),
-            step: tempUnit.inputStep,
-            unit: tempUnit.label,
-            decimals: tempUnit == .celsius ? 1 : 0,
-            entryRange: tempUnit.display(celsiusRange: BrewDefaults.tempRange)
-        )
     }
 
     private func readOnlyRow(_ label: String, value: String, accent: Bool = false, last: Bool = false) -> some View {

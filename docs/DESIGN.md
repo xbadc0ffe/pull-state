@@ -234,7 +234,7 @@ Filters that point at a bean, machine, brewer or grinder that no longer exists (
 - Detail timestamp footer
 
 **Shot detail (edit mode):**
-Same screen, but every field becomes editable. This is how a shot logged without full setup is fixed up later. **Cancel** replaces the back button on the left and the **Save** capsule sits on the right. Top to bottom: the square photo, which is itself the editable surface (`PSEditablePhotoHeader`, §14, so there is no separate Photo section); the rating block (§7: stars, extraction, tasting notes); the **Source** card, whose Machine / Grinder / Beans pickers show "Not set" (accent, no pulse) when empty, Machine and Grinder offering **None** at the top of their lists, and every list ending in **"+ New …"**, which opens the add form over the editor and selects what it creates (adding hardware here still offers the backfill prompt, §3.4); the **Settings** card: a **Grind Setting** text row (`GrindSettingField`, placeholder "e.g. 22", trimmed on save), sliders for dose, yield, water temp (with the C/F conversion, §11.2), pre-infusion pressure, pull pressure, pre-infusion time and pull time (ranges and steps: `BrewDefaults`, §3.1.4), and the **Paper Filter** `PSToggle` at the bottom; a value outside a slider's track (a 150 s pull typed in Manual Log) is still shown exactly, with the thumb pinned at the end, and is saved back unchanged unless edited; then the date picker, the notes editor (`PSNotesEditor`) and a red **Delete shot** button, which asks *"Delete this shot?"* — *"This shot will be permanently removed."* A shot always keeps a bean — there is no "None" for beans. On Save, if the bean changed and the previous bean is a placeholder ("Unknown") left with no shots, that bean is deleted (`ShotReassignment.removeEmptyPlaceholders`); the bean pages, charts, hardware shot counts, History filters and stats all follow the new assignment automatically through the SwiftData relationships.
+Same screen, but every field becomes editable. This is how a shot logged without full setup is fixed up later. **Cancel** replaces the back button on the left and the **Save** capsule sits on the right. Top to bottom: the square photo, which is itself the editable surface (`PSEditablePhotoHeader`, §14, so there is no separate Photo section); the rating block (§7: stars, extraction, tasting notes); the **Source** card, whose Machine / Grinder / Beans pickers show "Not set" (accent, no pulse) when empty, Machine and Grinder offering **None** at the top of their lists, and every list ending in **"+ New …"**, which opens the add form over the editor and selects what it creates (adding hardware here still offers the backfill prompt, §3.4); the **Settings** card, the same rows as Manual Log's (`EspressoSettingsRows`): a **Grind Setting** text row (`GrindSettingField`, placeholder "e.g. 22", trimmed on save), sliders for Dose / Weight In, Yield / Weight Out, Water Temp (with the C/F conversion, §11.2), Pre-Infusion Pressure and Pull Pressure, then (Shot edit only) Pre-Infusion Time and Pull Time (ranges and steps: `BrewDefaults`, §3.1.4), and the **Paper Filter** `PSToggle` at the bottom; a value outside a slider's track (a 150 s pull typed in Manual Log) is still shown exactly, with the thumb pinned at the end, and is saved back unchanged unless edited; then the date picker, the notes editor (`PSNotesEditor`) and a red **Delete shot** button, which asks *"Delete this shot?"* — *"This shot will be permanently removed."* The edit works on a `ShotEditDraft` (`Utilities/ShotEditDraft.swift`), loaded as stored and written back field by field: only what was changed is written, so an untouched value, the tag order and the photo's file stay exactly as they were. A shot always keeps a bean — there is no "None" for beans. On Save, if the bean changed and the previous bean is a placeholder ("Unknown") left with no shots, that bean is deleted (`ShotReassignment.removeEmptyPlaceholders`); the bean pages, charts, hardware shot counts, History filters and stats all follow the new assignment automatically through the SwiftData relationships.
 
 ### 3.3 Beans
 
@@ -885,9 +885,9 @@ Both `PSPalette.light` and `PSPalette.dark` are hand-tuned with separate hex val
 
 **All temperatures are stored in Celsius internally.** Display and input convert at the UI layer only:
 
-- Manual Log's water-temp slider wraps the draft's temperature in a `Binding<Double>` whose `get` calls `tempUnit.display(celsius:)` and whose `set` calls `tempUnit.toCelsius(_:)`. The slider's track and step also flip with the unit (`BrewDefaults.tempSliderRange` through `display(celsiusRange:)`, one `TemperatureUnit.inputStep`: 0.5 °C or 1 °F). The stored `Shot.waterTemp` is always Celsius.
+- The water-temp slider of Manual Log and Shot edit (`TemperatureSliderField`, `Views/Log/SettingsRows.swift`) wraps a Celsius binding in a `Binding<Double>` whose `get` calls `tempUnit.display(celsius:)` and whose `set` calls `tempUnit.toCelsius(_:)`. The slider's track and step also flip with the unit (`BrewDefaults.tempSliderRange` through `display(celsiusRange:)`, one `TemperatureUnit.inputStep`: 0.5 °C or 1 °F). The stored `Shot.waterTemp` is always Celsius.
 - The guided flow's kettle tile (`PSKettleTile`) takes a Celsius binding and shows, steps (0.5 °C or 1 °F) and types in the user's unit within `BrewDefaults.tempRange`; Review's temperature row and every stat strip and summary (`GuidedText`) convert the same way.
-- `ShotDetailView` uses the slider wrapper for its edit-mode slider and a `formattedTemp(_:)` helper for the read-only display.
+- Shot detail's read-only Numbers card (`ShotNumbersCard`) formats it with a `formattedTemp(_:)` helper.
 - `RecipeSheet` and `RecipeBlock` use a dedicated `RecipeTempRow` that converts on display and on commit, so the user always types in their chosen unit while `Recipe.temp` stays in Celsius.
 
 ### 11.3 Where the user can change them
@@ -1116,17 +1116,21 @@ Pull State/
 │   ├── DataWiper.swift            (WipeScope + About → Wipe Data)
 │   ├── PSThumbnailCache.swift     (off-main ImageIO downsampling + NSCache)
 │   ├── HardwareCatalog.swift      (machines, brewers + grinders for the combobox)
+│   ├── ShotEditDraft.swift        (Shot edit's draft: load as stored, write back only what changed)
+│   ├── BeanForm.swift             (RecipeCards: which recipe cards a bean shows)
+│   ├── HardwareForm.swift         (HardwareFormDraft, BackfillOffer)
+│   ├── HitArea.swift              (psExpandedHitArea: a larger tap area without moving anything)
 │   ├── SwipeBackFix.swift         (UINavigationController gesture delegate)
 │   └── SelectAllOnFocus.swift     (global UITextField observer)
 └── Views/
     ├── RootView.swift             (onboarding ↔ main switch)
     ├── MainTabView.swift          (NavigationStack, NavRoute, sheets, env injection, LOG tab menu layer)
     ├── Components/                (palette-aware reusable views; PSSection, PSPhotoSourceMenu, PSEditablePhotoHeader, PSPhotoThumb, PSPhotoCropSheet, PSAttentionGlow, EntryRatingFields, PourEditor, PSOptionalStepperRow, PSPhotoRow, PSNotesEditor, LogMethodMenu)
-    ├── Log/                       (LogScreen, ManualLogSheet, EntrySaver, SourcePickerCard + SourceSelection, EntryValueRows [StepperValueRow, TimeEntryRow], PickerRow, GrindSettingField, SliderField)
+    ├── Log/                       (LogScreen, ManualLogSheet, EntrySaver, SourcePickerCard + SourceSelection, EntryValueRows [StepperValueRow, TimeEntryRow], PickerRow, GrindSettingField, SliderField, SettingsRows [EspressoSettingsRows, TemperatureSliderField])
     ├── Guided/                    (GuidedBrewSheet, GuidedBrewModel)
     │   ├── Inputs/                (PSStopwatch, PSWeightTile, PSKettleTile, PSGaugeTile, PSInputTileChrome, DragAdjust, ValueEntryPrompt)
     │   └── Steps/                 (one view per page, GuidedPage pieces, GuidedIllustrations)
-    ├── History/                   (HistoryScreen, ShotCard + MethodTag, ShotDetailView, ShotBulkEditSheet, FilterSheet, SortSheet)
+    ├── History/                   (HistoryScreen, ShotCard + MethodTag, ShotDetailView, ShotNumbersCard, ShotBulkEditSheet, FilterSheet, SortSheet)
     ├── Beans/                     (BeansScreen, BeanDetailView, BeanAddForm, RecipeRows, RecipeBlock, RecipeSheet, RatingChart)
     ├── Hardware/                  (HardwareScreen, HardwareDetailView, HardwareAddForm)
     ├── About/                     (AboutSheet — also defines ModeSwitch + TempUnitSwitch)

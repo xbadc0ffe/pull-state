@@ -223,54 +223,6 @@ struct PourEditingBrewAndRecipeTests {
         #expect(pours.last?.weight == 280)
     }
 
-    /// Shot edit's load → save of the pours, as `ShotDetailView` does it.
-    private func editPours(of shot: Shot, change: ([PourStep]) -> [PourStep] = { $0 }) {
-        let stored = shot.pours
-        let suggested = stored.isEmpty
-            ? PourEditing.suggestedPours(
-                forLegacyBrewWithDose: shot.dose, water: shot.water, bloomWater: shot.bloomWater,
-                bloomTime: shot.bloomTime, pourCount: shot.pourCount, brewTime: shot.brewTime
-            )
-            : []
-        let edited = change(stored.isEmpty ? suggested : stored)
-        if let pours = PourEditing.poursToSave(edited: edited, stored: stored, suggested: suggested) {
-            shot.pours = pours
-        }
-    }
-
-    @Test func savingALegacyBrewWithUntouchedPoursChangesNothing() {
-        let shot = Shot(method: .pourOver, dose: 20, water: 300, pourCount: 3)
-        editPours(of: shot)
-        #expect(shot.pours.isEmpty)
-        #expect(shot.poursData == nil)
-        #expect(shot.water == 300)
-        #expect(shot.pourCount == 3)
-
-        // More pours than the editor allows, and no count at all.
-        let many = Shot(method: .pourOver, dose: 20, water: 310, pourCount: 12)
-        editPours(of: many)
-        #expect(many.pourCount == 12)
-        #expect(many.water == 310)
-        #expect(many.poursData == nil)
-        let uncounted = Shot(method: .pourOver, dose: 20, water: 290)
-        editPours(of: uncounted)
-        #expect(uncounted.pourCount == nil)
-        #expect(uncounted.poursData == nil)
-    }
-
-    @Test func changingALegacyBrewsPoursGivesItPours() {
-        let shot = Shot(method: .pourOver, dose: 20, water: 300, pourCount: 12)
-        editPours(of: shot) { PourEditing.settingWeight(320, at: $0.count - 1, in: $0, bloomWater: nil).pours }
-        #expect(shot.pours.count == 6)
-        #expect(shot.pourCount == 6)
-        #expect(shot.water == 320)
-
-        let timed = Shot(method: .pourOver, dose: 20, water: 300, pourCount: 3)
-        editPours(of: timed) { PourEditing.settingTime(80, at: 0, in: $0) }
-        #expect(timed.pours.first?.endTime == 80)
-        #expect(timed.water == 300)
-    }
-
     @Test func aBrewWithPoursAlwaysSavesTheEditedList() {
         let stored = steps([125, 210, 300], [80, nil, 150])
         #expect(PourEditing.poursToSave(edited: stored, stored: stored, suggested: []) == stored)

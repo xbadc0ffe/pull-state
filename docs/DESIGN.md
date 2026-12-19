@@ -722,14 +722,14 @@ Elapsed time comes from the wall clock (`Date` of the first tap), not from a tic
 
 ### The stopwatch face
 
-`PSStopwatch` (`Views/Guided/Inputs/`): a round face with 60 faint ticks, 260 pt across (`baseDiameter`) and growing with the page height up to 340 pt (`maxDiameter`) on tall phones, smaller where the page is short; it has a seconds hand (one turn a minute) and a short minutes hand (one turn an hour), behind a large digital time — "0:45.3" (tenths, truncated) under ten minutes, then "12:05" (`StopwatchGuide.format`). A title sits above the time and a subtitle under it (`GuidedCues`). The hands keep moving under Reduce Motion, because they carry information. A tap anywhere on the face counts, with a heavy impact haptic.
+`PSStopwatch` (`Views/Guided/Inputs/`): a round face with 60 faint ticks, 260 pt across (`baseDiameter`) and growing with the page height up to 340 pt (`maxDiameter`) on tall phones, smaller where the page is short; it has a seconds hand (one turn a minute) and a short minutes hand (one turn an hour), behind a large digital time — "0:45.3" (tenths, truncated) under ten minutes, then "12:05" (`StopwatchGuide.format`). A title sits above the time, a subtitle under it, and under that the green window's time in words behind a small green dot, the **target line** (`GuidedCues`). The face keeps no clock of its own: `GuidedBrewModel` gives it the elapsed time and whether it runs. The hands keep moving under Reduce Motion, because they carry information. A tap anywhere on the face counts, with a heavy impact haptic.
 
 **Guidance on the rim:**
 - An **accent arc** from the seconds hand to the end of pouring (`pourUntil`): keep pouring until the hand reaches its end.
 - A gap: wait.
 - A **green arc** over the target window: tap while the hand is in it.
 
-Only the next minute is drawn (`StopwatchGuide.visibleSpan`, 59.5 s ahead), so an arc never wraps onto itself. The idle face shows the first arcs as a preview; a stopped face shows none. While the time is inside the target window, the rim and the digits turn `palette.good`, and one success haptic plays as a running clock enters it. Nothing ever turns red.
+Only the next minute is drawn (`StopwatchGuide.visibleSpan`, 59.5 s ahead), so an arc never wraps onto itself. The idle face shows the first arcs as a preview; a stopped face shows none. While a running clock is inside the target window, the rim and the digits turn `palette.good`, and one success haptic plays as it enters (an idle face stays plain even when a window starts at 0:00). Nothing ever turns red.
 
 **Target windows** (all from `BrewDefaults`, centred on the plan's times, so they show whether the bean has a recipe or not):
 
@@ -743,12 +743,12 @@ Only the next minute is drawn (`StopwatchGuide.visibleSpan`, 59.5 s ahead), so a
 
 The pour over schedule is absolute from the start, as in the recipe: an early or late tap doesn't shift the later windows (`PourOverSchedule`). Its weights follow the corrections made on the timed pages.
 
-**Cue texts** (title / subtitle):
-- Pour over, idle: "Tap to start" / "then pour ~40 g". Bloom: "pour ~40 g, let it bloom", then "tap for pour 1" once the window opens. Pour i: "pour slowly to ~125 g" until the accent arc ends, then "wait", then "tap for pour 2" (or "tap for drawdown" after the last pour) once the window opens. Drawdown: "let it drain", then "tap once it has drained".
-- Espresso, idle: "Tap to start" / "as you start the shot". Pre-infusion: "tap at first drip". Pulling: "target ~36 g · 1:2.0".
-- Stopped: "Done" / "tap to continue".
+**Cue texts** (title / subtitle; target line):
+- Pour over, idle: "Tap to start" / "then pour ~40 g"; "bloom for about 0:45". Bloom: "pour ~40 g, let it bloom", then "tap for pour 1" once the window opens; "bloom for about 0:45". Pour i: "pour slowly to ~125 g" until the accent arc ends, then "wait", then "tap for pour 2" (or "tap for drawdown" after the last pour) once the window opens; "tap at about 1:20". Drawdown: "let it drain", then "tap once it has drained"; "drained by 3:00–3:30".
+- Espresso, idle: "Tap to start" / "as you start the shot"; "first drip at about 0:08". Pre-infusion: "tap at first drip"; "first drip at about 0:08". Pulling: "target ~36 g · 1:2.0"; "stop at about 0:36" (the pull time after the first-drip tap, on the stopwatch's own clock).
+- Stopped: "Done" / "tap to continue"; no target line.
 
-**VoiceOver.** The face reads as one element: the title and the elapsed time in words ("Bloom, 1 minute 5 seconds"), with the subtitle as its value. Each phase change is announced ("Pour 2 of 3. Pour slowly to about 210 grams, then wait."), and the stop announces "Timer stopped at …".
+**VoiceOver.** The face reads as one element: the title and the elapsed time in words ("Bloom, 1 minute 5 seconds"), with the subtitle and the target line in words ("tap at about 1 minute 20 seconds") as its value. Each phase change is announced ("Bloom. Pour about 40 grams and let it bloom for about 45 seconds.", "Pour 2 of 3. Pour slowly to about 210 grams, then wait."), and the stop announces "Timer stopped at …".
 
 ---
 

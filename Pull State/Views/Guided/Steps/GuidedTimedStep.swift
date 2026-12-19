@@ -7,8 +7,9 @@ import SwiftUI
 /// drawdown and the pull.
 ///
 /// The stopwatch is the main tap target and moves the flow on
-/// (`GuidedBrewModel.tapTimer`); its title, subtitle and arcs come from
-/// `GuidedBrewModel.cue(at:)` a few times a second. Under it, a small arrow
+/// (`GuidedBrewModel.tapTimer`); its title, subtitle, arcs and target line
+/// come from `GuidedBrewModel.cue(at:)` a few times a second, and its clock
+/// from the model. Under it, a small arrow
 /// does the same as tapping the stopwatch (off until the clock runs; the
 /// idle stopwatch says to tap it) and "Undo tap" takes back a mis-tap.
 ///
@@ -137,21 +138,17 @@ struct GuidedTimedStep: View {
 
     // MARK: - Stopwatch
 
-    private var running: Bool { model.startDate != nil && model.frozenElapsed == nil }
-
     /// Rebuilt a few times a second while running, so the subtitle can
     /// change mid-phase ("pour slowly…" → "wait"); the face itself animates
     /// on its own.
     private var stopwatch: some View {
-        TimelineView(.animation(minimumInterval: 0.25, paused: !running)) { context in
-            let cue = model.cue(at: context.date)
+        let timeline = model.flow.timeline
+        return TimelineView(.animation(minimumInterval: 0.25, paused: !timeline.isRunning)) { context in
             PSStopwatch(
-                startDate: model.startDate,
-                frozenElapsed: model.frozenElapsed,
-                pourUntil: cue.pourUntil,
-                target: cue.target,
-                title: cue.title,
-                subtitle: cue.subtitle,
+                cue: model.cue(at: context.date),
+                running: timeline.isRunning,
+                stopped: timeline.isDone,
+                elapsed: model.elapsed(at:),
                 action: onTap
             )
         }
@@ -192,6 +189,7 @@ struct GuidedTimedStep: View {
         .sensoryFeedback(.impact(weight: .heavy), trigger: arrowTaps)
         .accessibilityLabel("Next")
         .accessibilityHint("Same as tapping the timer")
+        .accessibilityIdentifier("guided.timed.arrow")
     }
 
     private var undo: some View {
@@ -212,5 +210,6 @@ struct GuidedTimedStep: View {
         .opacity(shown ? 1 : 0)
         .disabled(!shown)
         .accessibilityHidden(!shown)
+        .accessibilityIdentifier("guided.timed.undo")
     }
 }

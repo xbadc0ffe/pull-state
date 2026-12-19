@@ -128,14 +128,35 @@ nonisolated struct GuidedFlow: Equatable, Sendable {
 // MARK: - Stopwatch guidance
 
 /// What the stopwatch shows at one moment: the title over the time, the
-/// subtitle under it, and the guidance arcs (`PSStopwatch.pourUntil`,
-/// `target`). `announcement` is what VoiceOver says when the phase begins.
+/// subtitle under it, the guidance arcs (`PSStopwatch.pourUntil`,
+/// `target`) and, under the subtitle, the green arc's time in words
+/// (`targetText`, "tap at about 1:20"; `targetSpoken` for VoiceOver).
+/// `announcement` is what VoiceOver says when the phase begins.
 struct StopwatchCue: Equatable {
     var title: String
     var subtitle: String?
     var pourUntil: Double?
     var target: ClosedRange<Double>?
+    var targetText: String?
+    var targetSpoken: String?
     var announcement: String
+
+    init(
+        title: String,
+        subtitle: String? = nil,
+        pourUntil: Double? = nil,
+        target: ClosedRange<Double>? = nil,
+        targetLine: (text: String, spoken: String)? = nil,
+        announcement: String
+    ) {
+        self.title = title
+        self.subtitle = subtitle
+        self.pourUntil = pourUntil
+        self.target = target
+        self.targetText = targetLine?.text
+        self.targetSpoken = targetLine?.spoken
+        self.announcement = announcement
+    }
 }
 
 /// The pour over numbers the stopwatch guides by: the plan's schedule (it is
@@ -188,21 +209,25 @@ nonisolated struct EspressoTargets: Equatable, Sendable {
     var dose: Double
 }
 
-/// The stopwatch's title, subtitle and arcs for every phase. Pour over:
-/// the bloom aims at the bloom time; each pour is poured slowly until
-/// `pourWait` before its end time (the accent arc), then waits, then aims at
-/// the end time (the green arc); the drawdown aims at the brew time. Espresso:
-/// pre-infusion aims at its time from the start; the pull aims at the pull
-/// time counted from the first-drip tap.
+/// The stopwatch's title, subtitle, arcs and target line for every phase.
+/// Pour over: the bloom aims at the bloom time ("bloom for about 0:45");
+/// each pour is poured slowly until `pourWait` before its end time (the
+/// accent arc), then waits, then aims at the end time (the green arc, "tap
+/// at about 1:20"); the drawdown aims at the brew time ("drained by
+/// 3:00–3:30"). Espresso: pre-infusion aims at its time from the start
+/// ("first drip at about 0:08"); the pull aims at the pull time counted from
+/// the first-drip tap ("stop at about 0:36", on the stopwatch's own clock).
 enum GuidedCues {
     static func pourOver(_ s: PourOverSchedule, timeline: BrewTimeline, elapsed: Double) -> StopwatchCue {
         let bloomTarget = window(s.bloomTime, BrewDefaults.PourOver.bloomTargetWindow)
+        let bloomLine = targetLine("bloom for about", at: s.bloomTime)
         switch timeline.phase {
         case .idle:
             return StopwatchCue(
                 title: "Tap to start",
                 subtitle: "then pour \(GuidedText.grams(s.bloomWater, approximate: true))",
                 target: bloomTarget,
+                targetLine: bloomLine,
                 announcement: "Ready. Tap the timer to start, then pour about \(spokenGrams(s.bloomWater))."
             )
         case .bloom:
@@ -212,7 +237,8 @@ enum GuidedCues {
                     ? "tap for pour 1"
                     : "pour \(GuidedText.grams(s.bloomWater, approximate: true)), let it bloom",
                 target: bloomTarget,
-                announcement: "Bloom. Pour about \(spokenGrams(s.bloomWater)) and let it bloom."
+                targetLine: bloomLine,
+                announcement: "Bloom. Pour about \(spokenGrams(s.bloomWater)) and let it bloom for about \(StopwatchGuide.spoken(s.bloomTime.rounded()))."
             )
         case .pour(let i):
             let count = max(s.pours.count, timeline.pourCount)
@@ -234,6 +260,7 @@ enum GuidedCues {
                 subtitle: subtitle,
                 pourUntil: pourUntil,
                 target: target,
+                targetLine: targetLine("tap at about", at: pour.endTime),
                 announcement: "Pour \(i + 1) of \(count). Pour slowly to about \(spokenGrams(pour.weight)), then wait."
             )
         case .drawdown:
@@ -241,6 +268,10 @@ enum GuidedCues {
                 title: "Drawdown",
                 subtitle: elapsed >= s.drawdownTarget.lowerBound ? "tap once it has drained" : "let it drain",
                 target: s.drawdownTarget,
+                targetLine: (
+                    "drained by \(GuidedText.clockRange(s.drawdownTarget))",
+                    "drained between \(StopwatchGuide.spoken(s.drawdownTarget.lowerBound)) and \(StopwatchGuide.spoken(s.drawdownTarget.upperBound))"
+                ),
                 announcement: "Drawdown. Let it drain, then tap the timer."
             )
         case .preInfusion, .pulling, .done:
@@ -250,12 +281,14 @@ enum GuidedCues {
 
     static func espresso(_ t: EspressoTargets, timeline: BrewTimeline, elapsed: Double) -> StopwatchCue {
         let preInfTarget = window(t.preInfTime, BrewDefaults.Espresso.preInfTargetWindow)
+        let firstDrip = targetLine("first drip at about", at: t.preInfTime)
         switch timeline.phase {
         case .idle:
             return StopwatchCue(
                 title: "Tap to start",
                 subtitle: "as you start the shot",
                 target: preInfTarget,
+                targetLine: firstDrip,
                 announcement: "Ready. Tap the timer as you start the shot."
             )
         case .preInfusion:
@@ -263,14 +296,17 @@ enum GuidedCues {
                 title: "Pre-infusion",
                 subtitle: "tap at first drip",
                 target: preInfTarget,
+                targetLine: firstDrip,
                 announcement: "Pre-infusion. Tap the timer at the first drip."
             )
         case .pulling:
             let ratio = t.dose > 0 ? " · \(GuidedText.ratio(t.yield / t.dose))" : ""
+            let stop = timeline.phaseStart + t.pullTime
             return StopwatchCue(
                 title: "Pulling",
                 subtitle: "target \(GuidedText.grams(t.yield, approximate: true))\(ratio)",
-                target: window(timeline.phaseStart + t.pullTime, BrewDefaults.Espresso.pullTargetWindow),
+                target: window(stop, BrewDefaults.Espresso.pullTargetWindow),
+                targetLine: targetLine("stop at about", at: stop),
                 announcement: "Pulling. Stop at about \(spokenGrams(t.yield))."
             )
         case .bloom, .pour, .drawdown, .done:
@@ -280,6 +316,12 @@ enum GuidedCues {
 
     /// A stopped clock, seen again after going back from the page after it.
     private static let done = StopwatchCue(title: "Done", subtitle: "tap to continue", announcement: "Done.")
+
+    /// "tap at about 1:20" and its spoken form, "tap at about 1 minute 20
+    /// seconds".
+    private static func targetLine(_ words: String, at seconds: Double) -> (text: String, spoken: String) {
+        ("\(words) \(PSFmt.clock(seconds))", "\(words) \(StopwatchGuide.spoken(seconds.rounded()))")
+    }
 
     private static func window(_ center: Double, _ halfWidth: Double) -> ClosedRange<Double> {
         max(0, center - halfWidth)...max(0, center + halfWidth)

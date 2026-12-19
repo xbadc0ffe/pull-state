@@ -200,6 +200,8 @@ struct GuidedFlowTests {
         #expect(cue.subtitle == "then pour ~40 g")
         #expect(cue.target == 40...50)
         #expect(cue.pourUntil == nil)
+        // The bloom's length is said before the start.
+        #expect(cue.targetText == "bloom for about 0:45")
     }
 
     @Test func pourOverBloomCue() {
@@ -209,7 +211,9 @@ struct GuidedFlowTests {
         #expect(early.title == "Bloom")
         #expect(early.subtitle == "pour ~40 g, let it bloom")
         #expect(early.target == 40...50)
-        #expect(early.announcement == "Bloom. Pour about 40 grams and let it bloom.")
+        #expect(early.announcement == "Bloom. Pour about 40 grams and let it bloom for about 45 seconds.")
+        #expect(early.targetText == "bloom for about 0:45")
+        #expect(early.targetSpoken == "bloom for about 45 seconds")
         #expect(GuidedCues.pourOver(s, timeline: t, elapsed: 40).subtitle == "tap for pour 1")
     }
 
@@ -232,6 +236,8 @@ struct GuidedFlowTests {
         #expect(second.pourUntil == 100)
         #expect(second.target == 110...120)
         #expect(second.announcement == "Pour 2 of 3. Pour slowly to about 210 grams, then wait.")
+        #expect(second.targetText == "tap at about 1:55")
+        #expect(second.targetSpoken == "tap at about 1 minute 55 seconds")
         #expect(GuidedCues.pourOver(s, timeline: p2, elapsed: 100).subtitle == "wait")
         #expect(GuidedCues.pourOver(s, timeline: p2, elapsed: 111).subtitle == "tap for pour 3")
 
@@ -257,6 +263,7 @@ struct GuidedFlowTests {
         let drawdown = GuidedCues.pourOver(s, timeline: d, elapsed: 170)
         #expect(drawdown.title == "Drawdown")
         #expect(drawdown.subtitle == "let it drain")
+        #expect(drawdown.targetText == "drained by 3:00–3:30")
         #expect(drawdown.target == BrewDefaults.PourOver.brewTimeWindow)
         #expect(drawdown.pourUntil == nil)
         #expect(GuidedCues.pourOver(s, timeline: d, elapsed: 181).subtitle == "tap once it has drained")
@@ -309,6 +316,8 @@ struct GuidedFlowTests {
         #expect(pre.title == "Pre-infusion")
         #expect(pre.subtitle == "tap at first drip")
         #expect(pre.target == 7...9)
+        #expect(pre.targetText == "first drip at about 0:08")
+        #expect(idle.targetText == "first drip at about 0:08")
 
         // The pull is counted from the first drip.
         let pulling = GuidedCues.espresso(t, timeline: started(.espresso, taps: [8]), elapsed: 20)
@@ -316,9 +325,12 @@ struct GuidedFlowTests {
         #expect(pulling.subtitle == "target ~36 g · 1:2.0")
         #expect(pulling.target == 33...39)
         #expect(pulling.announcement == "Pulling. Stop at about 36 grams.")
+        // The pull time counts from the first drip; the line is on the clock.
+        #expect(pulling.targetText == "stop at about 0:36")
 
         let done = GuidedCues.espresso(t, timeline: started(.espresso, taps: [8, 36]), elapsed: 36)
         #expect(done.title == "Done")
+        #expect(done.targetText == nil)
     }
 
     @Test func espressoCuesWithRecipeValues() {

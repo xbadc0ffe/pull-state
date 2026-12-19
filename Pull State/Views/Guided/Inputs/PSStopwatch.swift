@@ -40,29 +40,28 @@ nonisolated enum StopwatchGuide {
 /// The guided flow's timer and its "next" button in one. A large stopwatch
 /// face: 60 ticks, a sweeping seconds hand (one turn a minute) and a short
 /// minutes hand (one turn an hour), all faint, behind a prominent digital
-/// time with a title above and a subtitle below. Tapping anywhere on the
+/// time with the cue's title above, its subtitle below and, under that, the
+/// green arc's time in words ("tap at about 1:20"). Tapping anywhere on the
 /// circle calls `action`, which moves the flow to its next step.
 ///
-/// States: idle at 0:00 (`startDate` and `frozenElapsed` both nil), running
-/// (`startDate` set; elapsed comes from the wall clock, so it stays right
-/// after the app was in the background), or stopped (`frozenElapsed` set,
-/// which wins over `startDate`).
+/// The clock belongs to the caller (`GuidedBrewModel`): `elapsed` gives the
+/// seconds at a moment, `running` and `stopped` the state. While running the
+/// face redraws every frame; elapsed time comes from the wall clock, so it
+/// stays right after the app was in the background.
 ///
 /// Guidance on the rim gives the hands a job: an accent arc from the
 /// seconds hand to `pourUntil` (keep pouring until the hand reaches its
 /// end), then a gap (wait), then a green arc over `target` (tap while the
 /// hand is in it). Only the next minute is drawn, and nothing once stopped
-/// (the idle face does show them, as a preview). Inside `target` the rim
-/// and the digits turn `palette.good` (DESIGN.md §6), and one success
-/// haptic plays when a running timer enters it. The hands keep moving under
-/// Reduce Motion: they carry information.
+/// (the idle face does show them, as a preview). While running and inside
+/// `target`, the rim and the digits turn `palette.good` (DESIGN.md §6), and
+/// one success haptic plays as it enters. The hands keep moving under Reduce
+/// Motion: they carry information.
 struct PSStopwatch: View {
-    let startDate: Date?
-    let frozenElapsed: Double?
-    var pourUntil: Double? = nil
-    var target: ClosedRange<Double>? = nil
-    let title: String
-    var subtitle: String? = nil
+    let cue: StopwatchCue
+    let running: Bool
+    let stopped: Bool
+    let elapsed: (Date) -> Double
     let action: () -> Void
 
     @State private var tapTick = 0
@@ -73,32 +72,6 @@ struct PSStopwatch: View {
     static let baseDiameter: CGFloat = 260
     static let maxDiameter: CGFloat = 340
 
-    init(
-        startDate: Date?,
-        frozenElapsed: Double?,
-        pourUntil: Double? = nil,
-        target: ClosedRange<Double>? = nil,
-        title: String,
-        subtitle: String? = nil,
-        action: @escaping () -> Void
-    ) {
-        self.startDate = startDate
-        self.frozenElapsed = frozenElapsed
-        self.pourUntil = pourUntil
-        self.target = target
-        self.title = title
-        self.subtitle = subtitle
-        self.action = action
-    }
-
-    private var running: Bool { frozenElapsed == nil && startDate != nil }
-
-    private func elapsed(at date: Date) -> Double {
-        if let frozenElapsed { return max(0, frozenElapsed) }
-        guard let startDate else { return 0 }
-        return max(0, date.timeIntervalSince(startDate))
-    }
-
     var body: some View {
         Button {
             tapTick += 1
@@ -106,19 +79,17 @@ struct PSStopwatch: View {
         } label: {
             TimelineView(.animation(minimumInterval: nil, paused: !running)) { context in
                 StopwatchFace(
-                    elapsed: elapsed(at: context.date),
+                    elapsed: elapsed(context.date),
                     running: running,
-                    stopped: frozenElapsed != nil,
-                    pourUntil: pourUntil,
-                    target: target,
-                    title: title,
-                    subtitle: subtitle
+                    stopped: stopped,
+                    cue: cue
                 )
             }
         }
         .buttonStyle(StopwatchPressStyle())
         .sensoryFeedback(.impact(weight: .heavy), trigger: tapTick)
         .accessibilityAddTraits(.updatesFrequently)
+        .accessibilityIdentifier("guided.stopwatch")
         .aspectRatio(1, contentMode: .fit)
         .frame(maxWidth: Self.maxDiameter)
     }
@@ -129,14 +100,19 @@ private struct StopwatchFace: View {
     let elapsed: Double
     let running: Bool
     let stopped: Bool
-    let pourUntil: Double?
-    let target: ClosedRange<Double>?
-    let title: String
-    let subtitle: String?
+    let cue: StopwatchCue
 
     @Environment(\.psPalette) private var palette
 
-    private var inTarget: Bool { target?.contains(elapsed) ?? false }
+    private var pourUntil: Double? { cue.pourUntil }
+    private var target: ClosedRange<Double>? { cue.target }
+    /// Only a running clock can be "in the window": an idle face whose
+    /// window starts at 0 stays plain.
+    private var inTarget: Bool { running && target?.contains(elapsed) == true }
+
+    private var spokenValue: String {
+        [cue.subtitle, cue.targetSpoken].compactMap { $0 }.joined(separator: ", ")
+    }
 
     var body: some View {
         GeometryReader { geo in
@@ -155,7 +131,7 @@ private struct StopwatchFace: View {
                     .strokeBorder(inTarget ? palette.good : palette.lineStrong, lineWidth: inTarget ? d * 0.011 : 1)
 
                 VStack(spacing: d * 0.012) {
-                    Text(title.uppercased())
+                    Text(cue.title.uppercased())
                         .font(PSFont.mono(d * 0.046, weight: .bold))
                         .tracking(d * 0.008)
                         .foregroundStyle(running ? palette.accent : palette.inkMuted)
@@ -163,9 +139,20 @@ private struct StopwatchFace: View {
                         .font(PSFont.mono(d * 0.175, weight: .semibold))
                         .monospacedDigit()
                         .foregroundStyle(inTarget ? palette.good : palette.ink)
-                    Text(subtitle ?? " ")
+                    Text(cue.subtitle ?? " ")
                         .font(PSFont.body(d * 0.052, weight: .medium))
                         .foregroundStyle(palette.inkSoft)
+                    // The green arc's time; a dot in its colour ties the two.
+                    HStack(spacing: d * 0.016) {
+                        Circle()
+                            .fill(palette.good)
+                            .frame(width: d * 0.022, height: d * 0.022)
+                        Text(cue.targetText ?? " ")
+                            .font(PSFont.mono(d * 0.04, weight: .medium))
+                            .monospacedDigit()
+                            .foregroundStyle(palette.inkSoft)
+                    }
+                    .opacity(cue.targetText == nil ? 0 : 1)
                 }
                 .lineLimit(1)
                 .minimumScaleFactor(0.5)
@@ -175,10 +162,10 @@ private struct StopwatchFace: View {
             .position(x: geo.size.width / 2, y: geo.size.height / 2)
         }
         .contentShape(Circle())
-        .sensoryFeedback(.success, trigger: running && inTarget) { old, new in new && !old }
+        .sensoryFeedback(.success, trigger: inTarget) { old, new in new && !old }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("\(title), \(StopwatchGuide.spoken(elapsed))")
-        .accessibilityValue(subtitle ?? "")
+        .accessibilityLabel("\(cue.title), \(StopwatchGuide.spoken(elapsed))")
+        .accessibilityValue(spokenValue)
     }
 
     /// Ticks, arcs and hands in one Canvas.

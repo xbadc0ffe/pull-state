@@ -6,7 +6,8 @@ import UIKit
 /// `PSPalette.light` and `PSPalette.dark` are hand-tuned per-token (no opacity
 /// hacks against `colorScheme`). The active palette is resolved against the
 /// current `ColorScheme` and pushed into the `\.psPalette` environment by
-/// `MainTabView`, so any view can simply read `@Environment(\.psPalette)`
+/// `MainTabView` (and `OnboardingFlow` before it), so any view can simply
+/// read `@Environment(\.psPalette)`
 /// without prop-drilling. Sheet presentations do not inherit environment
 /// automatically — sheet builders must re-set `\.psPalette` (and `\.psTempUnit`)
 /// explicitly.
@@ -113,10 +114,13 @@ extension Color {
     }
 }
 
+/// Storage for `\.psPalette`; dark until `MainTabView` or `OnboardingFlow`
+/// sets the resolved palette.
 private struct PSPaletteKey: EnvironmentKey {
     static let defaultValue: PSPalette = .dark
 }
 
+/// Storage for `\.psTempUnit`, the unit temperatures are shown in.
 private struct PSTempUnitKey: EnvironmentKey {
     static let defaultValue: TemperatureUnit = .celsius
 }
@@ -136,9 +140,9 @@ extension EnvironmentValues {
 /// matches the visual prototype, then scaled with the user's Dynamic Type
 /// setting through `UIFontMetrics` (a plain `Font.system(size:)` would be a
 /// fixed size). Scaling is capped at 1.5× so the fixed-size chrome (tab bar,
-/// 32 pt icon buttons, the guided stopwatch) stays usable at accessibility
+/// 48 pt icon buttons, the guided stopwatch) stays usable at accessibility
 /// sizes.
-struct PSFont {
+enum PSFont {
     static let maxScale: CGFloat = 1.5
 
     static func display(_ size: CGFloat, weight: Font.Weight = .semibold) -> Font {
@@ -234,9 +238,11 @@ enum PSFmt {
     }
 }
 
+/// The app's two shadows: `strong` lifts cards and floating chrome, the
+/// soft one only separates an item from the page. Deeper in dark mode,
+/// where a faint shadow doesn't show.
 struct PSShadow: ViewModifier {
     let strong: Bool
-    @Environment(\.psPalette) private var palette
     @Environment(\.colorScheme) private var scheme
 
     func body(content: Content) -> some View {

@@ -45,6 +45,8 @@ struct PSField<Content: View>: View {
     }
 }
 
+/// A read-only value in a form row: ink, semibold, monospaced unless
+/// `mono` is off.
 struct PSValueText: View {
     let text: String
     var mono: Bool = true
@@ -59,6 +61,8 @@ struct PSValueText: View {
     }
 }
 
+/// A borderless text field for form rows, styled like `PSValueText` and
+/// right-aligned by default.
 struct PSTextInput: View {
     @Binding var text: String
     var placeholder: String = ""

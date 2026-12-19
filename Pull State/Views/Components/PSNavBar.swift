@@ -5,8 +5,8 @@ import SwiftUI
 /// style is for sub-pages (detail pages, add forms): leading and trailing
 /// controls at the edges and the title centred between them.
 ///
-/// Compact bars are sized by `PSNavMetrics`, 1.5× the original chrome, so
-/// the back arrow is easy to hit and the title easy to read. Build their
+/// Compact bars are sized by `PSNavMetrics`, large enough that the back
+/// arrow is easy to hit and the title easy to read. Build their
 /// controls from `PSNavBackButton`, `PSNavTextButton` and `PSNavSaveButton`
 /// so every sub-page matches.
 struct PSNavBar<Leading: View, Trailing: View>: View {
@@ -73,8 +73,7 @@ struct PSNavBar<Leading: View, Trailing: View>: View {
     }
 }
 
-/// Sizes for compact (sub-page) nav bars and sheet headers: 1.5× the
-/// original 32 pt buttons, 15 pt title and 14 pt text actions. The tab
+/// Sizes for compact (sub-page) nav bars and sheet headers. The tab
 /// screens' icon buttons and History's Select use the same button and text
 /// sizes. Text sizes still scale with Dynamic Type through `PSFont`.
 enum PSNavMetrics {

@@ -1,5 +1,7 @@
 import SwiftUI
 
+/// Onboarding's bean page: the current bag's name, roaster and roast level,
+/// and the bag number it will get.
 struct OnbBeanStep: View {
     @Binding var bean: OnbBeanEntry
     let bagNumber: Int

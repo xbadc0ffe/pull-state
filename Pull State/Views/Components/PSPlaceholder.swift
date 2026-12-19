@@ -1,5 +1,7 @@
 import SwiftUI
 
+/// The striped stand-in wherever a photo is missing or unreadable, with an
+/// optional caption ("PHOTO", "BEAN", "MACHINE").
 struct PSPlaceholder: View {
     var label: String? = nil
     var radius: CGFloat = 10
@@ -35,6 +37,7 @@ struct PSPlaceholder: View {
     }
 }
 
+/// The placeholder's 45° two-colour stripes.
 private struct DiagonalStripes: View {
     let colorA: Color
     let colorB: Color

@@ -1,5 +1,6 @@
 import SwiftUI
 
+/// A small capsule with the roast level's coloured pip and its name.
 struct PSRoastBadge: View {
     let level: Roast
     @Environment(\.psPalette) private var palette

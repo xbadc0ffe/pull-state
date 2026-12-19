@@ -160,6 +160,8 @@ private struct CameraImagePicker: UIViewControllerRepresentable {
 
     func makeCoordinator() -> Coordinator { Coordinator(self) }
 
+    /// The picker's delegate: closes the camera, then hands back the
+    /// capture (nil on cancel).
     final class Coordinator: NSObject, UINavigationControllerDelegate, UIImagePickerControllerDelegate {
         let parent: CameraImagePicker
         init(_ parent: CameraImagePicker) { self.parent = parent }

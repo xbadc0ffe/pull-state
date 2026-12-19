@@ -1,5 +1,6 @@
 import SwiftUI
 
+/// The colour an active `PSPill` fills with.
 enum PSPillTone {
     case neutral, sour, perfect, bitter
 
@@ -13,6 +14,9 @@ enum PSPillTone {
     }
 }
 
+/// The capsule pill for choices and tags: quiet when off, filled with its
+/// `tone` when active. With an `action` it is a button that VoiceOver marks
+/// selected when active; without one, a static label.
 struct PSPill: View {
     let label: String
     var active: Bool = false
@@ -32,8 +36,6 @@ struct PSPill: View {
         }
     }
 
-    private var activeRing: Color { activeBg }
-
     var body: some View {
         let inner = Text(label)
             .font(PSFont.body(fontSize, weight: .semibold))
@@ -47,7 +49,7 @@ struct PSPill: View {
             )
             .overlay(
                 Capsule(style: .continuous)
-                    .strokeBorder(active ? activeRing : palette.line, lineWidth: 0.5)
+                    .strokeBorder(active ? activeBg : palette.line, lineWidth: 0.5)
             )
             .contentShape(Capsule())
 

@@ -7,6 +7,7 @@ import SwiftUI
 /// circle, the tappable area is at least 44 pt, without changing the layout
 /// (`psHitArea`).
 struct PSRoundButton: View {
+    /// The fill and the symbol's colour and weight.
     enum Style {
         /// Surface fill, ink symbol: nav-bar icon buttons.
         case standard

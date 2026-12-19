@@ -1,10 +1,8 @@
 import SwiftUI
 
-/// Square photo header with a pencil overlay that opens the standard
-/// `PSPhotoSourceMenu` action sheet (Take Photo / Choose from Photos / Crop /
-/// Remove). Used as the visual header on add/edit forms — replaces the
-/// standalone `PhotoEditCard` row that previously appeared at the bottom of
-/// each form.
+/// Square photo header at the top of add/edit forms. The pencil opens the
+/// standard `PSPhotoSourceMenu` (Take Photo / Choose from Photos, then the
+/// crop screen); a ✕ beside it removes a set photo.
 struct PSEditablePhotoHeader: View {
     @Binding var data: Data?
     var label: String = "PHOTO"

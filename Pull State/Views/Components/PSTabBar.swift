@@ -85,6 +85,10 @@ struct PSTabBar: View {
     /// The VoiceOver "Switch to …" action on LOG.
     var onPickLogMethod: (BrewMethod) -> Void = { _ in }
 
+    /// Space between the bar's edge and its items; the LOG menu lines up
+    /// its own items with it.
+    static let itemInset: CGFloat = 5
+
     @Environment(\.psPalette) private var palette
     @State private var logTaps = LogTabTapDetector()
 
@@ -103,7 +107,7 @@ struct PSTabBar: View {
                 }
             }
         }
-        .padding(5)
+        .padding(Self.itemInset)
         .psCardChrome(fill: palette.chrome, radius: 18)
         .psShadow(strong: true)
         .padding(.horizontal, 10)

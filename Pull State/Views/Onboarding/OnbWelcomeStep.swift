@@ -1,5 +1,7 @@
 import SwiftUI
 
+/// Onboarding's first page: what the app is, the three steps ahead, and the
+/// temperature unit and appearance, each saved as soon as it changes.
 struct OnbWelcomeStep: View {
     @Binding var appearance: AppearanceMode
     @Binding var temperatureUnit: TemperatureUnit

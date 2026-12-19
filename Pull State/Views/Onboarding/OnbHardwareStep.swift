@@ -105,6 +105,7 @@ struct OnbHardwareStep: View {
     }
 }
 
+/// A labelled single-line text field (onboarding and the Add Hardware form).
 struct OnbField: View {
     let label: String
     @Binding var text: String

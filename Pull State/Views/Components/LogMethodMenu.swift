@@ -12,6 +12,7 @@ nonisolated struct LogTabTapDetector: Equatable, Sendable {
     /// Holding LOG this long opens the menu.
     static let longPressDuration: TimeInterval = 0.4
 
+    /// What a tap on LOG does.
     enum Outcome: Equatable, Sendable {
         case select
         case openMenu
@@ -119,8 +120,6 @@ struct LogMethodMenuLayer: View {
     let onPick: (BrewMethod) -> Void
     let onDismiss: () -> Void
 
-    /// The LOG item's inset inside the tab bar (`PSTabBar`'s padding).
-    static let itemInset: CGFloat = 5
     /// Space between the menu and the tab bar.
     static let gap: CGFloat = 8
 
@@ -138,7 +137,7 @@ struct LogMethodMenuLayer: View {
                     // guide here) to y = 0; the offset then lifts it into place.
                     LogMethodMenu(current: current, onPick: onPick, onDismiss: onDismiss)
                         .alignmentGuide(.top) { $0[.bottom] }
-                        .offset(x: item.minX - Self.itemInset, y: item.minY - Self.itemInset - Self.gap)
+                        .offset(x: item.minX - PSTabBar.itemInset, y: item.minY - PSTabBar.itemInset - Self.gap)
                         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
                 }
                 .transition(.opacity)

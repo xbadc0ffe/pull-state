@@ -1,5 +1,6 @@
 import SwiftUI
 
+/// The small uppercase mono caption over a section or a field.
 struct PSSectionLabel: View {
     let text: String
     @Environment(\.psPalette) private var palette
@@ -37,6 +38,7 @@ struct PSSection<Content: View>: View {
     }
 }
 
+/// A serif display title: page, step and card headings.
 struct PSDisplay: View {
     let text: String
     var size: CGFloat = 28

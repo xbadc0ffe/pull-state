@@ -371,6 +371,18 @@ struct ThumbnailCacheTests {
         #expect(PSThumbnailCache.byteCost(of: thumb) >= cg.width * cg.height * 4)
         #expect(PSThumbnailCache.byteLimit > 0)
     }
+
+    /// `PSPhotoThumb` keeps a photo's key instead of re-hashing it, so the
+    /// key must depend only on the bytes and the size.
+    @Test func theKeyFollowsTheBytesAndTheSize() {
+        let photo = Data((0..<300_000).map { UInt8(truncatingIfNeeded: $0 &* 31) })
+        var edited = photo
+        edited[150_000] &+= 1
+        let key = PSThumbnailCache.key(for: photo, maxPixels: 320)
+        #expect(key == PSThumbnailCache.key(for: Data(photo), maxPixels: 320))
+        #expect(key != PSThumbnailCache.key(for: photo, maxPixels: 1700))
+        #expect(key != PSThumbnailCache.key(for: edited, maxPixels: 320))
+    }
 }
 
 /// Bean and Equipment summaries: unrated entries (rating 0) never count as

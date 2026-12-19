@@ -61,6 +61,7 @@ struct HardwareCatalogTests {
         #expect(HardwareCatalog.brand(forName: "J-Ultra", kind: .machine) == nil)
         #expect(HardwareCatalog.brand(forName: "Not A Grinder", kind: .grinder) == nil)
         #expect(HardwareCatalog.brand(forName: "Stagg [XF] Dripper", kind: .brewer) == "Fellow")
+        #expect(HardwareCatalog.brand(forName: "Comandante C40 MK4", kind: .grinder) == "Comandante")
     }
 
     @Test func catalogHasNoDuplicateIDs() {

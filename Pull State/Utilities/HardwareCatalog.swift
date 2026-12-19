@@ -18,7 +18,8 @@ struct HardwareEntry: Hashable, Identifiable {
     var id: String { "\(brand)::\(name)" }
 }
 
-/// Static, in-memory autocomplete source for espresso machines and grinders.
+/// Static, in-memory autocomplete source for espresso machines, grinders
+/// and pour over brewers.
 enum HardwareCatalog {
     static let machines: [HardwareEntry] = [
         HardwareEntry(name: "Flair Pro 3 Updated", brand: "Flair Espresso"),
@@ -66,9 +67,9 @@ enum HardwareCatalog {
         HardwareEntry(name: "K-Pro", brand: "1Zpresso"),
         HardwareEntry(name: "Q2 S", brand: "1Zpresso"),
         HardwareEntry(name: "E-Pro", brand: "1Zpresso"),
-        HardwareEntry(name: "Commandante C40 MK4", brand: "Commandante"),
-        HardwareEntry(name: "Commandante C40 MK3", brand: "Commandante"),
-        HardwareEntry(name: "Commandante C60", brand: "Commandante"),
+        HardwareEntry(name: "Comandante C40 MK4", brand: "Comandante"),
+        HardwareEntry(name: "Comandante C40 MK3", brand: "Comandante"),
+        HardwareEntry(name: "Comandante C60", brand: "Comandante"),
         HardwareEntry(name: "Timemore Chestnut X Plus", brand: "Timemore"),
         HardwareEntry(name: "Timemore Chestnut X", brand: "Timemore"),
         HardwareEntry(name: "Timemore Chestnut X Lite", brand: "Timemore"),

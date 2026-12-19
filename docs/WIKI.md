@@ -1,6 +1,6 @@
 # Pull State — Project Wiki
 
-The working reference for anyone (human or agent) touching this repo. DESIGN.md is the long-form spec of *what the app does*; this page is *how the project is built, shipped and organised*. When the two disagree with the code, the code wins; fix the doc.
+How the project is organised, built, tested and shipped. What the app does is in [DESIGN.md](DESIGN.md), the behaviour spec: when it and the code disagree, one of them is wrong and gets fixed in the same change.
 
 ---
 
@@ -8,14 +8,14 @@ The working reference for anyone (human or agent) touching this repo. DESIGN.md 
 
 | | |
 |---|---|
-| App | Pull State — local-only espresso shot logbook, with pour over brews too |
-| Platforms | iPhone (portrait only) + iPad (iOS / iPadOS 26.0+), single SwiftUI target + unit-test and UI-test targets |
+| App | Pull State, a local-only logbook for espresso shots and pour over brews |
+| Platforms | iPhone (portrait only) and iPad, iOS / iPadOS 26.0 or later; one SwiftUI app target, a unit-test target and a UI-test target |
 | Stack | SwiftUI, SwiftData, StoreKit 2, PhotosUI, Swift 6 language mode. No third-party dependencies |
 | Bundle ID | `com.badc0ffe.pullstate` |
-| Team | ZWS3TP3W3Z |
-| Repo | github.com/xbadc0ffe/pull-state (MIT) |
-| Current release | App Store: 26.1.5. Newest TestFlight build: 26.3.1 (202612180214, 18 Dec 2026). Update this row with each upload (version scheme: §5) |
 | Tip-jar IAP | `com.badc0ffe.pullstate.tip`, non-consumable, nothing gated |
+| Repo | github.com/xbadc0ffe/pull-state (MIT) |
+| Privacy policy | `docs/privacy.html`, published by GitHub Pages at https://xbadc0ffe.github.io/pull-state/privacy.html |
+| Releases | App Store: 26.1.5 · Newest TestFlight: 26.3.1 |
 
 ---
 
@@ -23,52 +23,147 @@ The working reference for anyone (human or agent) touching this repo. DESIGN.md 
 
 ```
 pull-state/
-├── CLAUDE.md                 project rules for Claude Code sessions
-├── README.md / SECURITY.md / LICENSE / .editorconfig
-├── scripts/                  gate, test, uitest and their simulator helper (§5)
+├── CLAUDE.md                 rules and pointers for coding agents
+├── README.md                 what the app is and how to build it
+├── SECURITY.md               how to report a security issue
+├── LICENSE                   MIT
+├── .editorconfig             indentation, line endings and final newlines for every editor
+├── .gitignore                keeps out build output, signing material, secrets and local notes
 ├── .githooks/pre-push        runs scripts/gate before a push (§5)
-├── Pull State.xcodeproj/     app target "Pull State" + two test targets, shared scheme "Pull State"
-├── Pull State/               app sources (see §3)
-├── Pull StateTests/          Swift Testing unit tests (one file per area, §5)
-├── Pull StateUITests/        XCUITest smoke tests of the touch controls and the logging flows (§5)
+├── scripts/                  gate, test, uitest and simulator (§5)
+├── Pull State.xcodeproj/     the app target, the two test targets and the shared "Pull State" scheme
+├── Pull State/               the app's sources (§2.1)
+├── Pull StateTests/          unit tests (Swift Testing), one file per area, and Fixtures/ (§5.2)
+├── Pull StateUITests/        UI tests (XCUITest) of the touch controls and the logging flows (§5.3)
 └── docs/
-    ├── DESIGN.md             full design + behaviour spec (screens, logging flow, data model, guided timer, IAP)
+    ├── DESIGN.md             the behaviour spec
     ├── WIKI.md               this file
     ├── TODO.md               pending work, the project's one TODO list
-    ├── privacy.html          privacy policy published via GitHub Pages
-    └── _config.yml           keeps DESIGN, WIKI and TODO off GitHub Pages
+    ├── privacy.html          the privacy policy, published by GitHub Pages
+    └── _config.yml           keeps the Markdown docs off GitHub Pages
 ```
 
-Notes about a particular machine (build server, ship script, local paths) go in a git-ignored `CLAUDE.local.md` next to `CLAUDE.md`, not in the committed docs.
+### 2.1 Source tree (`Pull State/`)
 
-### Source tree (`Pull State/`)
+The one map of the source files. A file is named after its main type; small companions share it.
 
-| Folder | Contents |
-|---|---|
-| `Pull_StateApp.swift` | `@main`; opens the store (`LogbookStore`), installs `SelectAllOnFocus` |
-| `Models/` | SwiftData `@Model`s: `Shot` (espresso shot or pour over brew, by `method`), `Bean`, `Equipment`, `AppSettings`; value types `Recipe`, `PourOverRecipe`, `PourStep`, `BeanRatingPoint`; enums (incl. `BrewMethod`, `BrewStrength`); `PersistentModel.isDetached` (behind the display-safe `photo`) |
-| `Resources/` | `Theme.swift` (palette, fonts, formatters, env keys), `PullState.storekit` |
-| `Utilities/` | Logging rules as plain values: `BrewDefaults` (every tunable logging number), `BrewPlan` (suggested values), `GuidedBrew` (page order, one-button timeline), `GuidedFlow` (navigation, stopwatch cues, pour schedule), `GuidedText` (the guided flow's wording), `EntryDraft` (entry → `Shot`), `EntrySaving` (the data side of saving an entry), `ContextSaving` (`saveOrRollBack` / `saveQuietly`, the "Couldn't save" alert), `TypedNumber` (reading typed numbers), `PourEditing` (pour editor rules, `PourFormat`), `RecipePromptEvaluator` (prompt rules), `BeanForm` (`RecipeCards`: which recipe cards a bean shows; `BeanFormDraft`, the bean forms' draft), `HardwareForm` (`HardwareFormDraft`, `BackfillOffer`, `HardwarePicks` and `BulkHardwareChoices`: filing a new item from "+ New …" under its kind), `ShotEditDraft` (Shot edit's load and write-back), `EditSession` ("unsaved changes?" for the forms that ask before discarding), `HistoryFilters` (History's filters, sorts and stats; `PickerOrder`, the one order of beans and hardware in pickers). Also `LogbookStore` (opening the store, `PullStateSchema`, recovery; DESIGN.md §15.4), `StoreManager` (StoreKit 2), `ShotReassignment` (re-filing shots, "Unknown" clean-up, hardware backfill), `ShotCSV` (CSV export + file), `DataWiper` (Wipe Data scopes), `PSThumbnailCache`, `SettingsRow`, `HardwareCatalog`, `UITestSupport` (the UI tests' demo store, Debug builds only), `HitArea` (`psExpandedHitArea`, a larger tap area without moving anything), and the UIKit utilities (§3) |
-| `Views/RootView.swift` | onboarding ↔ main switch, applies colour scheme |
-| `Views/MainTabView.swift` | the single `NavigationStack`, `NavRoute`, tab switch, About/Add sheets, the LOG tab's method menu |
-| `Views/Components/` | `PS*` design-system views (card, field, pill, stars, nav bar, tab bar, photo picker/crop/thumb, toggle, attention glow, layout); `EntryRatingFields` (rating block), `PourEditor`, the shared form rows `PSOptionalStepperRow`, `PSPhotoRow` and `PSNotesEditor` (and `PSStepButton`, the round − / + / ✕ of every stepper row), `PSPressStyle` (large buttons' press feel, the raised accent disc), `LogMethodMenu` (LOG tab menu + tap timing) |
-| `Views/Log/` | Log tab: `LogScreen` (Start and Manual Log buttons), `ManualLogSheet`, `EntrySaver` (two-stage save + alerts), `SourcePickerCard` (+ `SourceSelection`), `EntryValueRows` (`StepperValueRow`, `TimeEntryRow`), `PickerRow`, `GrindSettingField`, `SliderField`, `SettingsRows` (`EspressoSettingsRows`, `TemperatureSliderField`, shared with Shot edit) |
-| `Views/Guided/` | the guided flow: `GuidedBrewSheet`, `GuidedBrewModel`; `Inputs/` (stopwatch, weight / kettle / gauge tiles, hold-and-slide gesture, typed-value prompt); `Steps/` (one view per page, Setup's plan editor, shared page pieces, line drawings) |
-| `Views/History/` | History tab (with Select mode, over `HistoryFilters`), `ShotCard`, `ShotDetailView` (edit mode over `ShotEditDraft`) and its read-only `ShotNumbersCard`, `ShotBulkEditSheet`, filter + sort sheets |
-| `Views/Beans/` | Beans tab, `BeanDetailView`, `BeanAddForm`, `BeanFormCards` (the cards both bean forms share), `RecipeRows` (shared), `RecipeBlock`, `RecipeSheet`, `RatingChart` |
-| `Views/Hardware/` | Hardware tab, detail, add form |
-| `Views/Onboarding/` | four-step onboarding and `OnboardingSetup` (what finishing saves) |
-| `Views/About/` | `AboutSheet` and its sections: `ExportShotsRow`, `WipeDataSection`, `TipJarSection` |
+```
+Pull State/
+├── Pull_StateApp.swift            @main: opens the store (LogbookStore), creates the app-wide StoreManager, installs SelectAllOnFocus
+├── Pull State.entitlements        the data-protection class (§7)
+├── PrivacyInfo.xcprivacy          the privacy manifest: no tracking, no collected data, no required-reason APIs (§7)
+├── Assets.xcassets/               AppIcon, AccentColor and badc0ffe-logo (§2.2)
+├── Models/
+│   ├── Bean.swift                 a bag: details, photo, both recipes stored as JSON, rating helpers, quickAdd
+│   ├── Shot.swift                 one entry, an espresso shot or a pour over brew (by method); pours, strength
+│   ├── PourStep.swift             one pour: its cumulative scale reading and optional end time
+│   ├── Equipment.swift            a machine, grinder or brewer (by kind) and its entries
+│   ├── AppSettings.swift          the settings row; AppearanceMode, TemperatureUnit
+│   ├── Recipe.swift               Recipe and PourOverRecipe (every field optional), BeanRatingPoint
+│   ├── Enums.swift                Extraction, Roast, BeanProcess, BrewMethod, EquipmentKind, TastingTag, BrewStrength, HistorySort
+│   └── PersistentModel+Detached.swift  isDetached, behind each model's display-safe photo
+├── Resources/
+│   ├── Theme.swift                PSPalette, PSFont, PSFmt (dates, numbers, durations), PSShadow, PSRadius, the environment keys
+│   └── PullState.storekit         the local StoreKit configuration for the tip (§5.4); not copied into the app
+├── Utilities/
+│   ├── BrewDefaults.swift         every tunable logging number: starter recipes, ranges, steps, the tap debounce, the stopwatch's windows
+│   ├── BrewPlan.swift             PourOverPlan / EspressoPlan: the suggested values, recipe first
+│   ├── GuidedBrew.swift           GuidedStep (the page order) and BrewTimeline (the one-button timer)
+│   ├── GuidedFlow.swift           GuidedFlow (moving between pages), PourOverSchedule, EspressoTargets, GuidedCues (what the stopwatch shows)
+│   ├── GuidedText.swift           the guided flow's wording: tile hints, stat strips, the recipe line, Review's rows
+│   ├── EntryDraft.swift           the entry being logged; the only code that builds a Shot
+│   ├── EntrySaving.swift          the data side of saving an entry and answering a recipe prompt
+│   ├── RecipePromptEvaluator.swift  the Save / Adjust recipe rules, espresso and pour over
+│   ├── PourEditing.swift          the pour editor's rules, PourFormat (the "~" display) and PourWeights (the one ordering rule)
+│   ├── TypedNumber.swift          the one strict reader for typed numbers
+│   ├── ContextSaving.swift        saveOrRollBack / saveQuietly and the "Couldn't save" alert
+│   ├── LogbookStore.swift         PullStateSchema; opening the store and recovering from one that won't open
+│   ├── SettingsRow.swift          creates the AppSettings row on first launch, never a second one
+│   ├── EditSession.swift          a form's values as opened and as edited ("unsaved changes?")
+│   ├── ShotEditDraft.swift        Shot edit's draft: loaded as stored, written back only where changed
+│   ├── BeanForm.swift             RecipeCards (which recipe cards a bean shows) and BeanFormDraft
+│   ├── HardwareForm.swift         HardwareFormDraft, BackfillOffer, HardwarePicks, BulkHardwareChoices
+│   ├── HistoryFilters.swift       History's filters, sorts and stat cards; PickerOrder
+│   ├── ShotReassignment.swift     re-filing entries, deleting a bean, "Unknown" clean-up, hardware backfill
+│   ├── DataWiper.swift            Wipe Data's three scopes
+│   ├── ShotCSV.swift              the CSV export and its file
+│   ├── StoreManager.swift         the tip jar (StoreKit 2)
+│   ├── HardwareCatalog.swift      the autocomplete suggestions for machines, grinders and brewers
+│   ├── PSThumbnailCache.swift     photo decoding and downsampling off the main thread, with a cache
+│   ├── HitArea.swift              psExpandedHitArea: a larger tap area without moving anything
+│   ├── UITestSupport.swift        Debug builds only: the UI tests' launch options and demo store (§5.3)
+│   ├── SwipeBackFix.swift         UIKit: swipe-back under a hidden navigation bar, and its unsaved-edit guard (§6.1)
+│   ├── SelectAllOnFocus.swift     UIKit: a text field selects its content on focus (§6.2)
+│   ├── ShareSheet.swift           UIKit: the share sheet for the CSV file (§6.3)
+│   ├── SheetDismissGuard.swift    UIKit: swipe-down attempts on a sheet; keeping the screen awake (§6.4)
+│   ├── DismissKeyboard.swift      UIKit: closing the keyboard from anywhere (§6.5)
+│   └── HoldSlideGesture.swift     UIKit: the guided tiles' tap or hold-and-slide recognizer (§6.6)
+└── Views/
+    ├── RootView.swift             onboarding or the main screen, the colour scheme, the store notice
+    ├── MainTabView.swift          the NavigationStack and NavRoute, the four tabs, the About and Add sheets, the LOG tab menu
+    ├── Components/                views shared by more than one screen
+    │   ├── PSCard, PSField (+ PSValueText, PSTextInput), PSSectionLabel (+ PSSection, PSDisplay),
+    │   │   PSPill, PSRoastBadge, PSPlaceholder, PSPageBackground, PSContentColumn, PSFlowLayout,
+    │   │   PSLabeledField, PSCombobox, PSSegmentedSwitch, PSToggle, PSStars, IconChip (+ StatCard)
+    │   │                          the design system's building blocks (DESIGN.md §5.3)
+    │   ├── PSNavBar               the top bars and their buttons, PSNavMetrics
+    │   ├── PSTabBar               the tab bar, PSTab, BeanIcon
+    │   ├── PSRoundButton, PSIconBtn, PSStepButton, PSPressStyle (+ the accent disc), PSHitArea (psHitArea)
+    │   │                          buttons and their touch areas
+    │   ├── PSPhotoPicker          PSPhotoSourceMenu and the camera wrapper (§6.7)
+    │   ├── PSPhotoCropSheet, PSPhotoThumb, PSEditablePhotoHeader, PSPhotoRow
+    │   │                          the photo crop step and photo displays
+    │   ├── EntryRatingFields, PSNotesEditor, PSOptionalStepperRow, PourEditor
+    │   │                          the rating block and form rows shared by the entry forms
+    │   ├── LogMethodMenu          the LOG tab's Espresso / Pour Over menu and its tap timing
+    │   ├── PSAttentionGlow        the pulse on something still to set up
+    │   └── PSSheetEnvironment     .psSheetEnvironment, the environment every sheet re-applies
+    ├── Log/
+    │   ├── LogScreen              the Log tab: Start and Manual Log
+    │   ├── ManualLogSheet         Manual Log and ManualLogSession (its close and save rules)
+    │   ├── EntrySaver             the two-stage save and its alerts
+    │   ├── SourcePickerCard       the Source card; SourceSelection (pre-selection)
+    │   ├── PickerRow              the inline-expanding picker
+    │   ├── EntryValueRows         StepperValueRow, TimeEntryRow
+    │   ├── GrindSettingField      the grind row
+    │   ├── SliderField            the slider of Manual Log and Shot edit (§6.7)
+    │   └── SettingsRows           EspressoSettingsRows, TemperatureSliderField (Manual Log and Shot edit)
+    ├── Guided/
+    │   ├── GuidedBrewSheet        the guided sheet: header, progress dots, page transitions, closing
+    │   ├── GuidedBrewModel        the sheet's state and its rules
+    │   ├── Inputs/                PSStopwatch, PSWeightTile, PSKettleTile, PSGaugeTile on PSInputTileChrome,
+    │   │                          DragAdjust (psDragAdjust, DragAdjuster, DragAdjustTuning), ValueEntryPrompt
+    │   └── Steps/                 one view per page (Setup, Rinse, Dial In, Prep, the timed pages, Result,
+    │                              Review, Rate), GuidedPlanSheet (Setup's plan editor), GuidedPage (shared
+    │                              page pieces), GuidedIllustrations (line drawings)
+    ├── History/                   HistoryScreen, ShotCard (+ MethodTag), ShotDetailView, ShotNumbersCard,
+    │                              ShotBulkEditSheet, FilterSheet, SortSheet, HistorySheetHeader
+    ├── Beans/                     BeansScreen (+ BeanRowCard), BeanDetailView, BeanAddForm, BeanFormCards,
+    │                              RecipeBlock, RecipeRows, RecipeSheet, RatingChart
+    ├── Hardware/                  HardwareScreen (+ HardwareCard), HardwareDetailView, HardwareAddForm
+    ├── About/                     AboutSheet, ExportShotsRow, WipeDataSection, TipJarSection
+    └── Onboarding/                OnboardingFlow (+ OnboardingSetup, what finishing saves) and the four step views
+```
+
+### 2.2 Assets
+
+- `Assets.xcassets/AppIcon.appiconset/` — one 1024 × 1024 universal iOS icon with two appearances: Any (`AppIcon-light-1024.png`) and Dark (`AppIcon-dark-1024.png`). Xcode makes the other sizes.
+- `Assets.xcassets/badc0ffe-logo.imageset/` — one single-scale 452 px PNG, the About sheet's header.
+- `Assets.xcassets/AccentColor.colorset/` — the system accent; the app's own colours are in `PSPalette`.
+
+The asset catalog holds the only copies of the app's images.
 
 ---
 
-## 3. Architecture in five lines
+## 3. Architecture in brief
 
-1. **One `NavigationStack`** in `MainTabView`; all four tab screens stay mounted (opacity-switched) so each keeps its state across tab changes; detail screens push via `NavRoute(PersistentIdentifier)` and render their own `PSNavBar`. Logging runs in sheets from the Log tab: the guided flow (`GuidedBrewSheet`) or Manual Log.
-2. **Design system via environment.** `\.psPalette` (resolved from `colorScheme`) and `\.psTempUnit` are injected once in `MainTabView`. Sheets do not inherit environment: every `.sheet { }` re-applies both, through `.psSheetEnvironment(palette, tempUnit)` (`Views/Components/PSSheetEnvironment.swift`).
-3. **SwiftData, local only.** Four models; bean→shots and equipment→shots are both nullify, and deleting a bean files its shots under "Unknown" (`ShotReassignment.deleteBean`). Photos use `@Attribute(.externalStorage)`. `AppSettings` is a singleton row created by `SettingsRow`.
-4. **`Recipe` and `PourOverRecipe` are Codable values** stored as JSON on `Bean` (one each per bag); every field optional, nil means "not specified". Temperatures are stored in Celsius everywhere and converted only at the UI edge.
-5. **Eight deliberate UIKit exceptions**: seven in `Utilities/` (swipe-back and its unsaved-edit guard, select-all-on-focus, share sheet, the logging sheets' dismiss guard and the keep-awake, keyboard dismissal, the guided tiles' hold-and-slide recognizer, DESIGN.md §15; the photo cache `PSThumbnailCache`, whose images are `UIImage`s, §5.3) and `SliderField` (pan recognizer). Everything else is SwiftUI.
+1. **One `NavigationStack`** in `MainTabView`. All four tab screens stay mounted (shown or hidden by opacity), so each keeps its state across tab changes. Detail screens push through `NavRoute(PersistentIdentifier)` and draw their own `PSNavBar`. Logging runs in sheets from the Log tab: the guided flow (`GuidedBrewSheet`) or Manual Log.
+2. **Design system through the environment.** `\.psPalette` (resolved from `colorScheme`) and `\.psTempUnit` are injected once in `MainTabView`. A sheet does not inherit them, so every sheet re-applies both (§4).
+3. **SwiftData, local only.** Four models (`Shot`, `Bean`, `Equipment`, `AppSettings`). The relationships from a bean or a piece of hardware to its entries are nullify, and deleting a bean files its entries under "Unknown" (`ShotReassignment.deleteBean`). Photos use `@Attribute(.externalStorage)`. `AppSettings` is one row, created by `SettingsRow`.
+4. **`Recipe` and `PourOverRecipe` are Codable values** stored as JSON on `Bean`, one of each per bag. Every field is optional and nil means "not specified". Temperatures are stored in Celsius and converted only at the UI edge.
+5. **Rules as plain values.** The logging rules (plans, the one-button timeline, page order, stopwatch cues, pour editing, recipe-prompt decisions, the drag maths, the LOG tab's tap timing, History's filters) are plain types in `Utilities/` or beside their view, with no SwiftUI state, so the unit tests cover them directly.
+6. **Swift 6 language mode with `MainActor` as the default isolation**, so nothing repeats `@MainActor`. Pure value types that touch no model, view or UIKit object (the enums, `Recipe`, `PourOverRecipe`, `PourStep`, the plans, the prompt evaluators, `HardwareCatalog`, `PourEditing`, the guided schedule and targets) are `nonisolated`, and `Sendable` when they hold values, so tests and any actor can use them. Types that build or read models (`EntryDraft`, `ShotCSV`, `EntrySaving`) stay on the main actor.
+7. **A few small UIKit pieces** where SwiftUI has no equivalent (§6). Everything else is SwiftUI.
 
 Read DESIGN.md §2–§6 before changing navigation, the logging flow, the data model, the recipe-prompt rules or the guided timer.
 
@@ -76,46 +171,80 @@ Read DESIGN.md §2–§6 before changing navigation, the logging flow, the data 
 
 ## 4. Conventions
 
-- SwiftUI first; add UIKit only as an isolated, documented utility.
-- No force unwraps, no `print`/logging, no `UserDefaults` (settings live in `AppSettings`).
-- New persisted properties on a `@Model` **must carry an inline default** (`var foo: Bool = false`) so SwiftData lightweight migration backfills existing rows.
-- Never call `.navigationBarBackButtonHidden(true)`; it kills the swipe-back gesture.
-- Every photo entry point goes through `PSPhotoSourceMenu` → `PSPhotoCropSheet` (square JPEG).
-- Strings are English-only and hard-coded. Dates on screen go through `PSFmt`, which follows the phone's region and 12/24-hour setting; only the CSV export keeps fixed ISO dates (`yyyy-MM-dd HH:mm`).
-- Fonts go through `PSFont` (Dynamic Type scaled, capped 1.5×); every `PSIconBtn` needs an accessibility label, and so does every `PSToggle` (the parameter is required).
-- Sub-page top bars use the compact `PSNavBar` with `PSNavBackButton` / `PSNavTextButton` / `PSNavSaveButton` (`PSNavMetrics` sizes: 48 pt buttons, 22 pt title, 21 pt actions); don't hand-roll small header buttons.
-- Views **show** photos through the models' `photo`, never `photoData`: once a model is deleted and saved, loading its external-storage photo is a fatal SwiftData error, and SwiftUI may redraw a card for it one last time (DESIGN.md §4.1, §10.3).
-- New entries are built and saved only through `EntryDraft` + `EntrySaver` (both logging sheets use them), so a field can never be stored two ways.
-- Save the context with `saveOrRollBack()` for anything the user did (on false, stay put and show `.psSaveFailedAlert`) or `saveQuietly()` for housekeeping; never `try? context.save()` (DESIGN.md §15.8).
-- Entries are rated through `EntryRatingFields` (Manual Log, guided Rate, Shot edit), so the three never drift. The forms share their rows too: `PSOptionalStepperRow`, `StepperValueRow`, `GrindSettingField`, `PSPhotoRow`, `PSNotesEditor`.
-- Pour weights and bloom water are kept in order by one rule, `PourWeights` (through `EntryDraft.setPourWeight` / `setBloomWater` and `PourEditing`); don't add a second one.
-- A value the user didn't touch is saved back exactly as stored: don't clamp or round on load or save.
-- Tunable logging numbers (starter recipes, grind placeholders, input ranges and steps, the tap debounce, the stopwatch's green windows) live in `BrewDefaults`, never inline. They are suggestions only: never write them into a recipe.
-- Pour over water weights (bloom water, pour readings, total water) display with "~" (`PourFormat`, the `approximate:` option of tiles and rows); so do espresso targets (the target yield); the dose and recorded espresso numbers never do.
-- Pure logic (recipe prompt rules, logging plans, the timeline and page flow, pour editing, gesture math, conversions, formatters) gets a unit test in `Pull StateTests`.
-- Doc comments on every type explain *why* it exists; keep them current when behaviour changes.
-- Naming: shared design-system views in `Views/Components/` carry the `PS` prefix (`PSCard`, `PSLabeledField`, `PSFlowLayout`); shared pieces of one feature are named for it (`EntryRatingFields`, `PourEditor`, `LogMethodMenu`). Exceptions: `IconChip` and `StatCard`. A file is named after its main type; small companions (`PSNavMetrics`, `PSSection`) may share it. A view used by more than one screen folder lives in `Views/Components/`.
-- When a screen's behaviour changes, update the matching DESIGN.md section in the same commit.
+This is the one home of the code rules; CLAUDE.md repeats only the ones an agent must never break.
+
+**Platform and dependencies**
+- SwiftUI only. UIKit views, view controllers and gesture recognizers are allowed only as small, documented utilities (§6), each explaining in its file header why SwiftUI can't do it. Plain UIKit value types (`UIImage`, `UIFontMetrics`) are fine anywhere.
+- No third-party packages, no network calls, no analytics.
+- No force unwraps in shipped code; unwrap with `if let` / `guard`.
+- No `print` or logging of any kind. No `UserDefaults`: settings live in `AppSettings`.
+
+**Data**
+- A new persisted property on a `@Model` carries an inline default (`var foo: Bool = false`) so stores written by older versions still open, and a release that changes a `@Model` adds a migration fixture (§5.2).
+- Save the context with `saveOrRollBack()` for anything the user did (on false, stay put and show `.psSaveFailedAlert`) or `saveQuietly()` for housekeeping; never `try? context.save()` (DESIGN.md §4.7).
+- `Recipe` and `PourOverRecipe` fields are optional and nil means "unset": never write a default over nil. Temperatures are stored in Celsius and converted only at the UI boundary through `\.psTempUnit`.
+- A value the user didn't touch is saved back exactly as stored: no clamping or rounding on load or save.
+- Typed numbers are read through `TypedNumber.parse`, nothing else.
+- Delete beans through `ShotReassignment.deleteBean`, which keeps their entries under "Unknown".
+
+**Logging**
+- New entries are built with `EntryDraft` and saved through `EntrySaver` (the guided flow and Manual Log alike), so a field can never be stored two ways.
+- Wherever an entry is rated, use `EntryRatingFields` (stars first). The entry forms also share their rows: `PSOptionalStepperRow`, `StepperValueRow`, `GrindSettingField`, `PSPhotoRow`, `PSNotesEditor`.
+- Tunable logging numbers (starter recipes, grind placeholders, input ranges and steps, the tap debounce, the stopwatch's green windows) live in `BrewDefaults`, never inline; the feel of the hold-and-slide gesture lives in `DragAdjustTuning`. Starter values are suggestions: they reach a recipe only through a user action (Suggest pours, answering a recipe prompt), never on their own.
+- "~" marks numbers the brewer aims for: every pour over water weight (bloom water, each pour's scale reading, the total water) and the espresso target yield. Numbers that were measured (the dose, a recorded yield, times, temperatures, pressures) never get it. Pour over weights go through `PourFormat` and the `approximate:` option of the tiles and rows (DESIGN.md §3.8).
+- Pour weights and bloom water stay in order under one rule, `PourWeights` (through `EntryDraft.setPourWeight` / `setBloomWater` and `PourEditing`); don't add a second one.
+
+**Views**
+- Every `.sheet` and `.fullScreenCover` re-applies the palette and the temperature unit with `.psSheetEnvironment(palette, tempUnit)`.
+- Never call `.navigationBarBackButtonHidden(true)`: it kills the swipe-back gesture (§6.1).
+- Sub-page top bars use the compact `PSNavBar` with `PSNavBackButton` / `PSNavTextButton` / `PSNavSaveButton` / `PSNavCloseButton`, sized by `PSNavMetrics` (48 pt buttons, 22 pt title, 21 pt actions). Don't hand-roll small header buttons.
+- Every photo entry point goes through `PSPhotoSourceMenu` → `PSPhotoCropSheet`, which stores a square JPEG as `Data?` with `@Attribute(.externalStorage)`.
+- Views show photos through the model's `photo`, never `photoData`: once a model is deleted and saved, loading its external-storage photo is a fatal SwiftData error, and SwiftUI may redraw a card for it one last time (DESIGN.md §4.1). Forms still load and save `photoData`.
+- Dates on screen go through `PSFmt`, which follows the phone's region and 12/24-hour setting; only the CSV export uses fixed ISO dates (`yyyy-MM-dd HH:mm`).
+- Fonts go through `PSFont` (Dynamic Type, capped at 1.5×). Colours come from `PSPalette`, never a hex value in a view.
+- Every `PSIconBtn` and `PSToggle` needs an accessibility label (the parameter is required).
+- Strings are English only and written in the code.
+
+**Naming and files**
+- Shared design-system views in `Views/Components/` carry the `PS` prefix (`PSCard`, `PSLabeledField`, `PSFlowLayout`); shared pieces of one feature are named after it (`EntryRatingFields`, `PourEditor`, `LogMethodMenu`). Exceptions: `IconChip` and `StatCard`.
+- A file is named after its main type; small companions (`PSNavMetrics`, `PSSection`) may share it. A view used by more than one screen folder lives in `Views/Components/`.
+- Every type has a short doc comment saying why it exists; keep it current when behaviour changes.
+
+**Tests and docs**
+- Pure logic (recipe-prompt rules, logging plans, the timeline and page flow, pour editing, gesture maths, conversions, formatters) gets a unit test in `Pull StateTests`. A new touch control gets a UI test (§5.3).
+- A behaviour change updates the matching DESIGN.md section in the same commit; a change to the build, the layout or the tests updates this file.
+- Features on the V2 list (DESIGN.md §13) are out of scope unless explicitly requested.
 
 ---
 
-## 5. Build & ship
+## 5. Build, test and ship
 
-Building needs Xcode on macOS. The scripts in `scripts/` run the builds and tests from the repo root; each prints its failures and a one-line result, and keeps its full log and derived data in the git-ignored `build/`.
+Building needs Xcode on macOS; the scripts also use `jq`, which macOS includes. The scripts in `scripts/` run the builds and tests from the repo root. Each prints its failures and a one-line result, and keeps its full log and derived data in the git-ignored `build/`.
 
 ```bash
 scripts/gate     # the gate before every commit: compiles the app and both test targets
                  # for the Simulator and fails on any warning (about 30 s when incremental)
 scripts/test     # unit tests (Pull StateTests) on the newest iOS simulator (about a minute)
 scripts/uitest   # UI tests (Pull StateUITests) on iOS 26 when installed (about 2.5 minutes;
-                 # see "UI tests" below for when to run them)
+                 # see §5.3 for when to run them)
 scripts/uitest GuidedEspressoUITests   # one UI test file; scripts/test takes a suite the same way
 ```
 
 - **Pre-push hook.** Run `git config core.hooksPath .githooks` once per clone. The hook (`.githooks/pre-push`) runs `scripts/gate` and blocks the push when it fails.
 - **Warnings.** Debug builds treat Swift warnings as errors (`SWIFT_TREAT_WARNINGS_AS_ERRORS`, project level), so the gate catches them; Release does not, so a new Xcode's deprecation warnings never block an upload.
-- **Simulators.** The test scripts use a simulator of their own, an iPhone 17 named "Pull State Tests" plus the runtime, which `scripts/simulator` creates on first use, so a run never shares a device with another one. To run two checkouts at once, give one another name: `PS_SIMULATOR="Pull State Tests 2" scripts/test`. The scripts pass `-collect-test-diagnostics never`, which stops a crashing test from hanging the run.
-- **Build settings** shared by every target (Swift version and isolation, deployment target, team, SDK, device family) live at the project level; targets set only what is their own.
+- **Simulators.** The test scripts use a simulator of their own: an iPhone 17 named "Pull State Tests" followed by its runtime, which `scripts/simulator` creates on first use, so a run never shares a device with another one. To run two checkouts at once, give one of them another name: `PS_SIMULATOR="Pull State Tests 2" scripts/test`. The scripts pass `-collect-test-diagnostics never`, which stops a crashing test from hanging the run.
+- **Build settings** shared by every target (Swift version and isolation, deployment target, team, SDK, device family) live at the project level; each target sets only what is its own (bundle ID, Info.plist keys, entitlements, version).
+
+### 5.1 Versions and releases
+
+- Marketing versions are `<YY>.<major>.<minor>`. `YY` is the last two digits of the current year. `major` goes up only for a major update, with the maintainer's go-ahead, and never resets, not even in a new year. `minor` goes up with each meaningful change (usually each commit that changes the app, not a docs-only one) and goes back to 0 when `major` goes up: 26.2.0 → 26.2.1 → 26.3.0 → 27.3.1.
+- The version lives in `MARKETING_VERSION` in `project.pbxproj` (app target). An upload uses the committed version; a version already on TestFlight is not uploaded again.
+- Commits that raise the version are titled `v<version> <short summary>`; other commits use an imperative title.
+- The build number (`CURRENT_PROJECT_VERSION`) is a `YYYYMMDDHHMM` timestamp set by the release script, which archives, signs with an App Store Connect API key and uploads to TestFlight. That script is not part of this repo.
+- The App Store compares versions number by number (26.1.10 is above 26.1.9) and only needs each release to be higher than the live one, which this scheme always is. An App Store submission uses the version of the build picked for it. TestFlight has only the internal group, so a new version needs no beta review.
+- TestFlight crash reports come from the App Store Connect API: `GET /v1/apps/{id}/betaFeedbackCrashSubmissions`, then `/v1/betaFeedbackCrashSubmissions/{id}/crashLog` (already symbolicated). Pull State's app id is 6765922700.
+
+### 5.2 Unit tests
 
 The unit tests (Swift Testing, `Pull StateTests/`) cover the rules, one file per area:
 
@@ -125,35 +254,39 @@ The unit tests (Swift Testing, `Pull StateTests/`) cover the rules, one file per
 | `GuidedBrewTests` | page order per method and pour count; the one-button timeline (taps, debounce, undo, recorded times) |
 | `GuidedFlowTests` | page navigation, back / next / undo rules, stopwatch cues and windows, the pour schedule, keeping pour weights in order, `GuidedText` wording |
 | `GuidedBrewModelTests` | the guided sheet's model: suggestions per bean, the wall clock, closing rules, full espresso and pour over runs to a saved entry |
-| `GuidedInputTests` | hold-and-slide math (`DragAdjuster`), typed-value parsing, the stopwatch's time format and arcs |
+| `GuidedInputTests` | hold-and-slide maths (`DragAdjuster`), typed-value parsing, the stopwatch's time format and arcs |
 | `EntryDraftTests` | draft → `Shot` for both methods, timeline times to 0.1 s, `applyRating`, recipe-prompt payloads |
 | `EntrySaverTests` | the two-stage save, the bean-name prompt, when recipe prompts ask; failed saves (a read-only store): rolled back, nothing reported as saved, "Couldn't save" shown; Manual Log's starting values |
 | `ManualLogTests` | Manual Log's save-once and ask-before-discarding rules (`ManualLogSession`), out-of-range values kept exactly, slider readouts writing as typed, pour-count changes (bloom water at or below pour 1) |
 | `SourceSelectionTests` | Source card pre-selection and resolving |
 | `BeanFormTests` | which recipe cards a bean shows (`RecipeCards`); the bean forms' draft (trimming, "Untitled", unset roast and process, untouched fields kept) |
 | `HardwareFormTests` | the hardware forms' draft (trimming, default name, untouched fields kept), the backfill offer's wording, filing a new item under its kind |
-| `PourEditingTests` | `PourFormat`, pour editor rules (incl. bloom water in brew edit), legacy brews' suggested pours, Suggest pours |
+| `PourEditingTests` | `PourFormat`, pour editor rules (bloom water in brew edit included), suggested pours for brews without pour data, Suggest pours |
 | `HistoryTests` | History's filters (paper never matches a brew, strength never a shot, tags AND, rating "at least", picking a method, badge count, Clear all, dropping missing items), the rating sorts (unrated last, ties newest first), the stat cards (average over rated entries only), what VoiceOver reads for a card and the rating chart |
-| `ShotEditTests` | "unsaved changes?" (`EditSession`); Shot edit's draft: an untouched load and save leaves every field exactly as stored (out-of-range values, an old brew's 12 pours, tag order, the photo), a change writes only itself, gear and bean picks |
+| `ShotEditTests` | "unsaved changes?" (`EditSession`); Shot edit's draft: an untouched load and save leaves every field exactly as stored (out-of-range values, a brew with 12 pours, tag order, the photo), a change writes only itself, gear and bean picks |
 | `LogTabTapDetectorTests` | the LOG tab's tap, double tap and hold timing |
-| `RecipePromptEvaluatorTests`, `PourOverPromptEvaluatorTests` | Save / Adjust recipe rules and what they write |
+| `RecipePromptEvaluatorTests`, `PourOverPromptEvaluatorTests` | the Save / Adjust recipe rules and what they write |
 | `OnboardingSetupTests` | what finishing onboarding saves: trimmed names, hardware only for the picked methods, a bag number only for a saved bean, the Log method, nothing saved twice |
 | `PSFlowLayoutTests` | the tag-cloud layout: lines fill before wrapping, an oversized item gets its own line, the measured size is the drawn size |
 | `PhotoCropTests` | the crop step's photo maths: preparing a picked or captured photo (downsampled once, upright), the square to cut, the stored 1200 px JPEG |
-| `ModelAndFormatTests` | `Recipe` Codable, temperature conversion, hardware catalog, formatters (incl. entry counts), shot pour data, model helpers (ratio, bean ratings and methods, `countNoun`), typed numbers, bag numbers, the settings row, the photo cache's cost |
-| `ShotCSVTests` | CSV export format and file |
-| `ReassignmentAndWipeTests` | re-filing shots, "Unknown" clean-up, backfill, bean delete, every wipe scope (in-memory store) |
+| `ModelAndFormatTests` | `Recipe` Codable, temperature conversion, hardware catalog, formatters (entry counts included), shot pour data, model helpers (ratio, bean ratings and methods, `countNoun`), typed numbers, bag numbers, the settings row, the photo cache's cost |
+| `ShotCSVTests` | the CSV export's format and file |
+| `ReassignmentAndWipeTests` | re-filing entries, "Unknown" clean-up, backfill, bean delete, every wipe scope (in-memory store) |
 | `LiveDeleteTests` | wipes and deletes under the real `RootView` in a window over an on-disk store with photos |
-| `StoreOpenTests` | opening the store at launch: a healthy store untouched, an unreadable or unmigratable one moved aside, one that can't be read right now left alone (in memory); the App Store release's store (`Fixtures/`) migrating with every row |
+| `StoreOpenTests` | opening the store at launch: a healthy store untouched, an unreadable or unmigratable one moved aside, one that can't be read right now left alone (in memory); `ReleaseStoreMigrationTests`, the App Store release's store (`Fixtures/`) migrating with every row |
 
 **Migration fixtures.** `Pull StateTests/Fixtures/Store-<version>.sqlite` is a small store written by a released version's own schema (now 26.1.5, the App Store release), and `ReleaseStoreMigrationTests` opens it with today's schema and checks every row. Add a new fixture, and a test like it, whenever a release changes a `@Model`, so every shipped schema keeps opening. To make one:
 
 1. `git worktree add --detach <scratch folder> <release commit>`.
-2. In that checkout add a temporary test that builds a `ModelContainer` over `ModelConfiguration(schema:url:)` at a path on the Mac (the simulator can write there) and saves a few rows of every model: settings, a machine and a grinder (a brewer once it exists), a bean with a recipe and a placeholder bean, entries of each method with gear and without. Use tiny photo bytes so photos stay inside the file instead of the external-storage folder.
+2. In that checkout add a temporary test that builds a `ModelContainer` over `ModelConfiguration(schema:url:)` at a path on the Mac (the simulator can write there) and saves a few rows of every model: settings, a machine, a grinder and a brewer (where that release has them), a bean with a recipe and a placeholder bean, entries of each method with gear and without. Use tiny photo bytes so photos stay inside the file instead of the external-storage folder.
 3. Run only that test, then fold the store into one file: `sqlite3 <store> "PRAGMA journal_mode=DELETE; VACUUM;"`.
 4. Copy the store to `Pull StateTests/Fixtures/Store-<version>.sqlite`, and remove the scratch worktree.
 
-**UI tests** (`Pull StateUITests/`, XCUITest) drive the real app on the simulator: every touch control of the guided flow answers both a tap and its slide or stepper, and each method runs end to end to a saved entry in History. They take about two and a half minutes on the iPhone 17 simulator (five tests, each 13–42 s), so they are not part of the every-commit gate: run them before an upload and whenever a change touches gestures, controls or navigation; one file is enough when the change stays in one method's pages. The app starts from an in-memory demo store when launched with `-uiTestStore` (`Utilities/UITestSupport.swift`, compiled into Debug builds only), so the tests never see or change a real logbook.
+### 5.3 UI tests
+
+The UI tests (`Pull StateUITests/`, XCUITest) drive the real app on the simulator: every touch control of the guided flow answers both a tap and its slide or stepper, and each method runs end to end to a saved entry in History. They take about two and a half minutes on the iPhone 17 simulator, so they are not part of the every-commit gate: run them before an upload and whenever a change touches gestures, controls or navigation; one file is enough when the change stays in one method's pages.
+
+The app starts from an in-memory demo store when launched with `-uiTestStore`, and with the Log tab on pour over when `-uiTestPourOver` is added (`Utilities/UITestSupport.swift`, compiled into Debug builds only), so the tests never see or change a real logbook.
 
 | File | Covers |
 |---|---|
@@ -164,51 +297,102 @@ The unit tests (Swift Testing, `Pull StateTests/`) cover the rules, one file per
 
 To cover a new screen: give each control an `accessibilityIdentifier`, reach the screen through `PullStateApp`, and call the matching `Touch.assert…` for each control. A control with a new kind of touch gets one new `Touch` check, used everywhere that kind appears.
 
-- Releases are archived, signed with an App Store Connect API key and uploaded to TestFlight by the maintainer's release script, which is not part of this repo.
-- Build number (`CURRENT_PROJECT_VERSION`) is a `YYYYMMDDHHMM` timestamp set by the release script.
-- Marketing versions are `<YY>.<major>.<minor>` (1.0–1.4 were plain `1.x`). `YY` is the last two digits of the current year. `major` goes up only for major updates, with the maintainer's go-ahead, and never resets, not even on a new year. `minor` goes up with each meaningful change (usually each commit that changes the app, not a docs-only one) and goes back to 0 when `major` goes up: 26.2.0 → 26.2.1 → 26.3.0 → 27.3.1.
-- The version lives in `MARKETING_VERSION` in `project.pbxproj` (app target), and the release script is passed the same version. A version already on TestFlight is not uploaded again.
-- The App Store compares versions number by number (26.1.10 is above 26.1.9) and only needs each release to be higher than the live one, which this scheme always is; no 1.x version can be submitted again. An App Store submission uses the version of the build picked for it. TestFlight has only the internal group, so a new version needs no beta review.
+### 5.4 Testing the tip jar locally
 
-The shared scheme already selects `PullState.storekit` (Run → Options → StoreKit Configuration), so the tip jar works in the Simulator.
+`Resources/PullState.storekit` defines the tip product, so the purchase sheet works in the Simulator without App Store Connect. The shared scheme selects it (Run → Options → StoreKit Configuration), so every Debug run uses it. The file is kept out of the app target (a membership exception in `project.pbxproj`), so it is never copied into the app; a build from the App Store uses the live product with the same ID, with no code change.
 
 ---
 
-## 6. Where to look when…
+## 6. UIKit utilities
+
+Each is a narrow exception to "SwiftUI only", kept small so the rest of the code stays declarative, and each file header says why SwiftUI can't do it. Plain UIKit value types are not on this list: `UIImage` in the photo pipeline (`PSThumbnailCache`, `PSPhotoThumb`, `PSPhotoCropSheet`) and `UIFontMetrics` in `PSFont`.
+
+### 6.1 Swipe-back (`Utilities/SwipeBackFix.swift`)
+
+Hiding the toolbar with `.toolbar(.hidden, for: .navigationBar)` makes UIKit disable the swipe-from-edge pop gesture (its default trigger, the back button, isn't visible). `UINavigationController` retroactively conforms to `UIGestureRecognizerDelegate`, sets the `interactivePopGestureRecognizer.delegate` to `self` in `viewDidLoad` (skipping `UIImagePickerController`, so system pickers keep their own behaviour), and returns `true` from `gestureRecognizerShouldBegin` only when the stack has more than one controller **and no push or pop transition is in flight** (`transitionCoordinator == nil`). Detail views hide the toolbar but never call `.navigationBarBackButtonHidden(true)`, which would break the gesture for a different reason.
+
+The same callback holds the swipe on a page with unsaved edits (DESIGN.md §2.3): `SwipeBackGuard`, an invisible `UIViewControllerRepresentable` that the page puts in its background through `psConfirmsDiscardOnSwipeBack`, is active while the edit has changes. When the top page holds an active guard, `gestureRecognizerShouldBegin` calls the guard's `onAttempt` (the page shows "Discard changes?") and returns `false`. iOS 26's full-width content swipe (`interactiveContentPopGestureRecognizer`) doesn't go through this delegate, so an active guard switches it off and restores it when the guard turns off or the page goes away. `NavigationStack` has no hook of its own for this.
+
+### 6.2 Select-all on focus (`Utilities/SelectAllOnFocus.swift`)
+
+`install()`, called once from `Pull_StateApp.init()` and idempotent, adds one observer for `UITextField.textDidBeginEditingNotification` that calls `selectAll(_:)` on the field when it already has content. SwiftUI has no modifier for this. Multi-line `UITextView`s (the notes editors) are left alone.
+
+### 6.3 Share sheet (`Utilities/ShareSheet.swift`)
+
+`ShareSheetPresenter` is an invisible `UIViewControllerRepresentable` anchor that presents `UIActivityViewController` for a file URL as soon as its `fileURL` becomes non-nil, and calls `onDone` when the sheet closes. About → Export Shots must ask first (DESIGN.md §3.5.2), and SwiftUI's `ShareLink` can only open the sheet from its own tap. It always shares a real file (written by `ShotCSV.writeFile`), so the name and `.csv` survive. UIKit shows a share sheet only once its content has loaded, so `presentingViewController` stays nil for a moment after `present`; the coordinator keeps a weak reference to the sheet in flight so it never opens a second one, and drops it when the sheet closes or the caller clears `fileURL`. About clears `fileURL` before each export so every export counts as a change. On iPad the popover is anchored to the Export Shots row.
+
+### 6.4 Sheet dismiss guard and keeping the screen awake (`Utilities/SheetDismissGuard.swift`)
+
+- **`SheetDismissGuard`** — SwiftUI's `.interactiveDismissDisabled` stops a swipe-down but gives no callback when the user tries one. This invisible `UIViewControllerRepresentable`, placed in the sheet's background, puts a coordinator in front of SwiftUI's own presentation-controller delegate: it reports `presentationControllerDidAttemptToDismiss` to the sheet (which then asks "Discard this brew?", or in the guided flow finishes the saved entry) and forwards every other delegate call unchanged, so SwiftUI keeps managing the sheet. The add forms and the Recipe sheet use it through `.psConfirmsDiscard(hasChanges:isAsking:message:onDiscard:)`, which also holds the swipe while there are changes and shows the one "Discard changes?" alert (`psDiscardChangesAlert`: Discard / Keep Editing).
+- **`.psKeepsScreenAwake()`** — sets `UIApplication.isIdleTimerDisabled` while the view is on screen and restores the previous value when it leaves, so the phone doesn't lock mid-brew. SwiftUI has no equivalent.
+
+### 6.5 Keyboard dismissal (`Utilities/DismissKeyboard.swift`)
+
+`dismissKeyboard()` sends `resignFirstResponder` up the responder chain, closing the keyboard whichever field has it. A logging form has many text fields spread over child views (grind, typed times, slider readouts), and SwiftUI can only unfocus a field through a `FocusState` they would all have to share. Manual Log calls it on a tap anywhere on the form and on Save; the guided sheet calls it when moving to the next page, on Save, on Review's Edit / Done, and when closing.
+
+### 6.6 Hold-and-slide recognizer (`Utilities/HoldSlideGesture.swift`)
+
+`HoldSlideGesture` is a `UIGestureRecognizerRepresentable` around one small `UIGestureRecognizer` subclass that decides a tile's touch by itself: lifted before `DragAdjustTuning.holdDuration` without moving → a tap; held that long within `holdSlop` → sliding starts and the finger is tracked anywhere on screen until it lifts; moved more than `holdSlop` first → the recognizer fails and the page's scroll view takes the touch. `psDragAdjust` (DESIGN.md §5.3) turns its events into steps. SwiftUI's composed gestures (a long press sequenced before a drag, exclusive with a tap) swallowed quick taps, so a tile could not open its typed prompt. A second finger on the same tile is ignored; times are wall-clock seconds.
+
+### 6.7 In the views
+
+- **`SliderField`** (`Views/Log/SliderField.swift`) — a UIKit `HorizontalDragRecognizer` in a transparent `UIViewRepresentable` overlay, so the slider can refuse taps away from its thumb and let vertical drags scroll the page (DESIGN.md §5.3).
+- **`CameraImagePicker`** (`Views/Components/PSPhotoPicker.swift`) — wraps `UIImagePickerController(.camera)`, since SwiftUI has no camera capture view (DESIGN.md §11).
+
+---
+
+## 7. Privacy and App Store settings
+
+What the app promises is in DESIGN.md §12; these settings and files keep the promises. Check them before an App Store submission.
+
+- **Privacy manifest** — `Pull State/PrivacyInfo.xcprivacy` declares `NSPrivacyTracking: false`, no tracking domains, no collected data types and no required-reason API access. Using a required-reason API (such as `systemUptime` or `UserDefaults`) would have to be declared there; the app uses none.
+- **Encryption flag** — `INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO` on the app target: the app uses no encryption of its own beyond the system's file protection, and without the key App Store Connect asks the encryption question on every upload.
+- **File protection** — `Pull State/Pull State.entitlements` sets `com.apple.developer.default-data-protection` to `NSFileProtectionCompleteUnlessOpen`, wired through `CODE_SIGN_ENTITLEMENTS` on the app target.
+- **Usage strings** (`INFOPLIST_KEY_*` on the app target):
+  - `NSCameraUsageDescription` — "Pull State uses the camera to take photos of beans, hardware, and shots."
+  - `NSPhotoLibraryUsageDescription` — "Pull State adds selected photos to beans, hardware, and shots."
+- **No file sharing** — `UIFileSharingEnabled` and `LSSupportsOpeningDocumentsInPlace` are not set, so the Files app and Finder don't expose the app's files.
+- **No App Transport Security exceptions** — `NSAppTransportSecurity` is not set; the app makes no network requests.
+- **StoreKit verification** — `StoreManager` accepts only verified transactions, for purchases and restores; unverified ones are discarded.
+- **Repository** — `.gitignore` keeps signing material, secrets, build output, Xcode user data and local notes (`CLAUDE.local.md`, `.claude/`) out of git. `SECURITY.md` says how to report a vulnerability.
+
+---
+
+## 8. Where to look when…
 
 | Task | Start at |
 |---|---|
-| Change what happens after Save Shot / Save Brew | `Views/Log/EntrySaver.swift` (the two-stage save and its alerts), `Utilities/EntrySaving.swift` (its data side), `Utilities/RecipePromptEvaluator.swift` (prompt rules; DESIGN.md §3.1.5, tests in `RecipePromptEvaluatorTests`, `PourOverPromptEvaluatorTests`, `EntrySaverTests`) |
+| Change what happens after Save Shot / Save Brew | `Views/Log/EntrySaver.swift` (the two-stage save and its alerts), `Utilities/EntrySaving.swift` (its data side), `Utilities/RecipePromptEvaluator.swift` (prompt rules; DESIGN.md §3.1.5; tests in `RecipePromptEvaluatorTests`, `PourOverPromptEvaluatorTests`, `EntrySaverTests`) |
 | The guided flow (pages, order, back / next, closing) | `Views/Guided/GuidedBrewSheet.swift`, `GuidedBrewModel.swift`, `Steps/`; rules in `Utilities/GuidedBrew.swift` (`GuidedStep`, `BrewTimeline`) and `GuidedFlow.swift` (`GuidedFlow`); wording in `GuidedText.swift` (DESIGN.md §3.1.1) |
-| Timer / stopwatch guidance (taps, windows, cue texts, arcs) | `BrewTimeline` in `Utilities/GuidedBrew.swift`, `GuidedCues` + `PourOverSchedule` in `Utilities/GuidedFlow.swift`, the face in `Views/Guided/Inputs/PSStopwatch.swift`, windows in `BrewDefaults` (DESIGN.md §6) |
-| Hold-and-slide tiles, typed values | `Views/Guided/Inputs/DragAdjust.swift` (`DragAdjustTuning` for the feel), the touch itself in `Utilities/HoldSlideGesture.swift` (DESIGN.md §15.9), `PSInputTileChrome` + the weight / kettle / gauge tiles, `ValueEntryPrompt.swift` (tests in `GuidedInputTests` and the UI tests; DESIGN.md §5.3) |
-| Starter values and suggested numbers | `Utilities/BrewDefaults.swift` (every tunable number), `Utilities/BrewPlan.swift` (how recipe and starter values combine; DESIGN.md §3.1.4, tests in `BrewPlanTests`) |
-| Manual Log | `Views/Log/ManualLogSheet.swift`, rows in `EntryValueRows.swift` (DESIGN.md §3.1.2) |
-| LOG tab menu (Espresso / Pour Over) | `Views/Components/LogMethodMenu.swift` (menu, layer, `LogTabTapDetector`), the LOG item in `PSTabBar.swift`, wiring in `MainTabView` (DESIGN.md §2, tests in `LogTabTapDetectorTests`) |
-| Source card, which gear and bean are pre-picked | `Views/Log/SourcePickerCard.swift` (`SourceSelection`; DESIGN.md §3.1.3, tests in `SourceSelectionTests`) |
+| Setup's plan editor | `Views/Guided/Steps/GuidedPlanSheet.swift`, the setters in `GuidedBrewModel` (DESIGN.md §3.1.1) |
+| Timer / stopwatch guidance (taps, windows, cue texts, arcs) | `BrewTimeline` in `Utilities/GuidedBrew.swift`, `GuidedCues` and `PourOverSchedule` in `Utilities/GuidedFlow.swift`, the face in `Views/Guided/Inputs/PSStopwatch.swift`, windows in `BrewDefaults` (DESIGN.md §6) |
+| Hold-and-slide tiles, typed values | `Views/Guided/Inputs/DragAdjust.swift` (`DragAdjustTuning` for the feel), the touch itself in `Utilities/HoldSlideGesture.swift` (§6.6), `PSInputTileChrome` and the weight / kettle / gauge tiles, `ValueEntryPrompt.swift` (DESIGN.md §5.3; tests in `GuidedInputTests` and the UI tests) |
+| Starter values and suggested numbers | `Utilities/BrewDefaults.swift` (every tunable number), `Utilities/BrewPlan.swift` (how recipe and starter values combine; DESIGN.md §3.1.4; tests in `BrewPlanTests`) |
+| Manual Log | `Views/Log/ManualLogSheet.swift`, rows in `EntryValueRows.swift` and `SettingsRows.swift` (DESIGN.md §3.1.2) |
+| LOG tab menu (Espresso / Pour Over) | `Views/Components/LogMethodMenu.swift` (menu, layer, `LogTabTapDetector`), the LOG item in `PSTabBar.swift`, wiring in `MainTabView` (DESIGN.md §2.2; tests in `LogTabTapDetectorTests`) |
+| Source card, which gear and bean are pre-picked | `Views/Log/SourcePickerCard.swift` (`SourceSelection`; DESIGN.md §3.1.3; tests in `SourceSelectionTests`) |
 | Pour over (anything) | DESIGN.md §3.8; `Shot.method` / `pours`, `PourStep`, `PourOverRecipe` (pour targets), `PourOverPlan`, `PourOverPromptEvaluator` (in `RecipePromptEvaluator.swift`) |
-| Editing pours (brew edit, recipe targets) | `Views/Components/PourEditor.swift`, rules and display in `Utilities/PourEditing.swift` (`PourEditing`, `PourFormat`; tests in `PourEditingTests`; DESIGN.md §3.8); the ordering rule is `PourWeights`, at the end of the same file (DESIGN.md §3.1.4) |
-| Add a field to a shot | `Models/Shot.swift` (inline default!), `Utilities/EntryDraft.swift` (`makeShot`, and `applyRating` if it is rated), the input in Manual Log and the guided page or Review, `Utilities/ShotEditDraft.swift` (Shot edit's load and write-back), `ShotCSV`, DESIGN.md §4.2 |
-| Add a recipe field | `Models/Recipe.swift` (CodingKeys + decodeIfPresent), `RecipeBlock` + `RecipeSheet` (rows from `RecipeRows.swift`), how it suggests a value in `Utilities/BrewPlan.swift`, the prompts in `RecipePromptEvaluator.swift` |
+| Editing pours (brew edit, recipe targets) | `Views/Components/PourEditor.swift`; rules and display in `Utilities/PourEditing.swift` (`PourEditing`, `PourFormat`; tests in `PourEditingTests`; DESIGN.md §3.8); the ordering rule is `PourWeights`, in the same file (DESIGN.md §3.1.4) |
+| Recipe cards and "+ … recipe" buttons | `RecipeCards` in `Utilities/BeanForm.swift`, `Views/Beans/RecipeBlock.swift`, `BeanDetailView`, `BeanAddForm`, `RecipeSheet` (DESIGN.md §3.8; tests in `BeanFormTests`) |
+| Asking before discarding edits | `Utilities/EditSession.swift`, `psConfirmsDiscard` / `psConfirmsDiscardOnSwipeBack` (§6.1, §6.4; DESIGN.md §2.3) |
+| Add a field to a shot | `Models/Shot.swift` (inline default), `Utilities/EntryDraft.swift` (`makeShot`, and `applyRating` if it is rated), the input in Manual Log and the guided page or Review, `Utilities/ShotEditDraft.swift` (Shot edit's load and write-back), `ShotCSV`, DESIGN.md §4.2 |
+| Add a recipe field | `Models/Recipe.swift` (CodingKeys and `decodeIfPresent`), `RecipeBlock` and `RecipeSheet` (rows from `RecipeRows.swift`), how it suggests a value in `Utilities/BrewPlan.swift`, the prompts in `RecipePromptEvaluator.swift` |
 | The rating block (stars, extraction, strength, tags) | `Views/Components/EntryRatingFields.swift` (DESIGN.md §7) |
-| Tweak colours or type | `Resources/Theme.swift` |
+| History's filters, sorts and stats | `Utilities/HistoryFilters.swift`, `Views/History/` (DESIGN.md §3.2; tests in `HistoryTests`) |
+| Colours, type, corner radii | `Resources/Theme.swift` (DESIGN.md §5.1, §5.2) |
 | Saving with no setup, the bean-name prompt | `EntrySaver.insert` and `.entrySaverAlerts` in `Views/Log/EntrySaver.swift`, `Bean.quickAdd` (DESIGN.md §3.1.5) |
-| Deleting a bean (shots move to "Unknown") | `ShotReassignment.deleteBean`, `BeanDetailView.deleteMessage` (DESIGN.md §3.3, §4) |
+| A save that fails | `Utilities/ContextSaving.swift` (DESIGN.md §4.7; tests in `EntrySaverTests`) |
+| Opening the store, the "Logbook reset" / "Logbook unavailable" alerts | `Utilities/LogbookStore.swift`, `RootView` (DESIGN.md §4.7; tests in `StoreOpenTests`) |
+| Deleting a bean (entries move to "Unknown") | `ShotReassignment.deleteBean`, `BeanDetailView.deleteMessage` (DESIGN.md §3.3, §4.1) |
 | Date formats | `PSFmt` in `Resources/Theme.swift` (tests in `ModelAndFormatTests`; DESIGN.md §5.2) |
-| Moving shots between beans / hardware | `Utilities/ShotReassignment.swift`, `ShotDetailView` edit mode, `ShotBulkEditSheet`, `HardwareAddForm` backfill (DESIGN.md §3.2, §3.4) |
-| CSV export columns / format | `Utilities/ShotCSV.swift` (tests in `ShotCSVTests`; DESIGN.md §10.3) |
-| How the export reaches the share sheet | `Views/About/ExportShotsRow.swift`, `Utilities/ShareSheet.swift` (DESIGN.md §10.3, §15.5) |
-| Wipe Data | `Utilities/DataWiper.swift`, `Views/About/WipeDataSection.swift` (DESIGN.md §10.3; UI-level tests in `LiveDeleteTests`) |
-| A crash reading a photo after a delete | `Models/PersistentModel+Detached.swift`; show photos via `photo` (DESIGN.md §4.1) |
-| Top bar sizes and layout (tabs and sub-pages) | `Views/Components/PSNavBar.swift` (`PSNavMetrics`, DESIGN.md §5.3) |
-| Reading TestFlight crash reports | App Store Connect API: `GET /v1/apps/{id}/betaFeedbackCrashSubmissions`, then `/v1/betaFeedbackCrashSubmissions/{id}/crashLog` (already symbolicated). Pull State's app id is 6765922700 |
-| Hardware autocomplete list | `Utilities/HardwareCatalog.swift` |
-| IAP | `Utilities/StoreManager.swift`, `Views/About/TipJarSection.swift`, `PullState.storekit` |
-| Privacy / App Store compliance | `PrivacyInfo.xcprivacy`, entitlements, `INFOPLIST_KEY_*` in pbxproj, `docs/privacy.html` |
+| Moving entries between beans and hardware | `Utilities/ShotReassignment.swift`, `ShotDetailView` edit mode, `ShotBulkEditSheet`, `HardwareAddForm` backfill (DESIGN.md §3.2, §3.4) |
+| CSV export columns and format | `Utilities/ShotCSV.swift` (tests in `ShotCSVTests`; DESIGN.md §3.5.2) |
+| How the export reaches the share sheet | `Views/About/ExportShotsRow.swift`, `Utilities/ShareSheet.swift` (§6.3; DESIGN.md §3.5.2) |
+| Wipe Data | `Utilities/DataWiper.swift`, `Views/About/WipeDataSection.swift` (DESIGN.md §3.5.2; tests in `ReassignmentAndWipeTests`, `LiveDeleteTests`) |
+| Photos: picking, cropping, showing | `Views/Components/PSPhotoPicker.swift`, `PSPhotoCropSheet.swift`, `PSPhotoThumb.swift`, `Utilities/PSThumbnailCache.swift` (DESIGN.md §11; tests in `PhotoCropTests`) |
+| A crash reading a photo after a delete | `Models/PersistentModel+Detached.swift`; show photos through `photo` (DESIGN.md §4.1) |
+| Top bar sizes and layout (tabs and sub-pages) | `Views/Components/PSNavBar.swift` (`PSNavMetrics`; DESIGN.md §5.3) |
+| Hardware autocomplete list | `Utilities/HardwareCatalog.swift` (DESIGN.md §10) |
+| Tip jar | `Utilities/StoreManager.swift`, `Views/About/TipJarSection.swift`, `Resources/PullState.storekit` (DESIGN.md §3.5.1; testing it locally: §5.4) |
+| Privacy and App Store compliance | §7, `docs/privacy.html` |
 | Pending work | `docs/TODO.md` |
-
----
-
-## 7. Deferred (V2) — do not build without scoping
-
-Barcode scanning, AI shot diagnosis, iCloud sync, Home Screen widget, share-as-image, cross-bean charts, other brew methods, Bluetooth devices. See DESIGN.md §17.

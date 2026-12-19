@@ -10,7 +10,7 @@ Pull State is a local-only iOS app. It has no backend, no accounts, no network c
 
 ## Reporting a vulnerability
 
-If you discover a security issue in the app or this repository, please open a GitHub issue describing the problem. For sensitive findings, contact the maintainer privately via GitHub rather than disclosing publicly.
+If you discover a security issue in the app or this repository, please open a GitHub issue describing the problem. For sensitive findings, email info@badc0ffe.net instead (the address shown in the app's About sheet), and do not post them as a public issue.
 
 There is no bug bounty programme.
 

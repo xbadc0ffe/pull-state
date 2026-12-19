@@ -278,7 +278,7 @@ struct BeanAddForm: View {
             recipe: recipe,
             pourOverRecipe: pourOverRecipe,
             photoData: photoData,
-            tastingTags: Array(tastingTags)
+            tastingTags: TastingTag.allCases.filter(tastingTags.contains)
         )
         context.insert(bean)
         guard context.saveOrRollBack() else {

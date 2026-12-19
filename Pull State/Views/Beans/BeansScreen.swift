@@ -14,7 +14,7 @@ struct BeansScreen: View {
     var body: some View {
         VStack(spacing: 0) {
             PSNavBar(title: "Beans",
-                     subtitle: beans.isEmpty ? nil : "\(beans.count) BAGS LOGGED",
+                     subtitle: beans.isEmpty ? nil : "\(beans.count) \(beans.count == 1 ? "BAG" : "BAGS") LOGGED",
                      large: true) {
                 EmptyView()
             } trailing: {

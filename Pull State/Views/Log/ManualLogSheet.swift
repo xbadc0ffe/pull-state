@@ -303,12 +303,11 @@ struct ManualLogSheet: View {
         Binding(
             get: { Double(draft.pours.count) },
             set: { newValue in
-                let plan = PourOverPlan.suggested(
-                    recipe: bean?.pourOverRecipe ?? PourOverRecipe(),
-                    dose: draft.dose,
-                    pourCount: Int(newValue.rounded())
+                draft = Self.changingPourCount(
+                    of: draft,
+                    to: Int(newValue.rounded()),
+                    recipe: bean?.pourOverRecipe ?? PourOverRecipe()
                 )
-                setPours(plan.pours)
             }
         )
     }
@@ -451,10 +450,28 @@ struct ManualLogSheet: View {
     /// Takes the weights of `planned`, keeping any end time already typed for
     /// a pour at the same position.
     private func setPours(_ planned: [PourStep]) {
-        let typedTimes = draft.pours.map(\.endTime)
-        draft.pours = planned.enumerated().map { i, step in
-            PourStep(weight: step.weight, endTime: typedTimes.indices.contains(i) ? typedTimes[i] : nil)
+        draft.pours = Self.pours(planned, keepingTimesOf: draft.pours)
+    }
+
+    /// The weights of `planned` with the end times of `current` at the same
+    /// positions (typed times survive a re-suggestion).
+    static func pours(_ planned: [PourStep], keepingTimesOf current: [PourStep]) -> [PourStep] {
+        planned.enumerated().map { i, step in
+            PourStep(weight: step.weight, endTime: current.indices.contains(i) ? current[i].endTime : nil)
         }
+    }
+
+    /// Pour over, a new pour count: the plan's pours for `count` (typed end
+    /// times kept by position), with the bloom water kept as set. The plan
+    /// spreads the pours from its own bloom water, so a hand-set bloom
+    /// above pour 1 then lifts the pours below it (`setBloomWater`), and
+    /// the bloom stays at or below pour 1.
+    static func changingPourCount(of draft: EntryDraft, to count: Int, recipe: PourOverRecipe) -> EntryDraft {
+        var changed = draft
+        let plan = PourOverPlan.suggested(recipe: recipe, dose: draft.dose, pourCount: count)
+        changed.pours = pours(plan.pours, keepingTimesOf: draft.pours)
+        if let bloom = draft.bloomWater { changed.setBloomWater(bloom) }
+        return changed
     }
 
     private func recipeIsEmpty(_ bean: Bean) -> Bool {

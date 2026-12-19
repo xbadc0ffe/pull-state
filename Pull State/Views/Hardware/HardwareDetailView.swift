@@ -17,9 +17,7 @@ struct HardwareDetailView: View {
     @State private var showDeleteConfirm = false
     @State private var saveFailed = false
 
-    @State private var dName: String = ""
-    @State private var dBrand: String = ""
-    @State private var dPhotoData: Data? = nil
+    @State private var draft = HardwareFormDraft()
 
     init(hardwareID: PersistentIdentifier) {
         self.hardwareID = hardwareID
@@ -98,7 +96,7 @@ struct HardwareDetailView: View {
     @ViewBuilder
     private func photoView(for item: Equipment) -> some View {
         if editing {
-            PSEditablePhotoHeader(data: $dPhotoData, label: item.kind.singular.uppercased())
+            PSEditablePhotoHeader(data: $draft.photoData, label: item.kind.singular.uppercased())
         } else {
             PSPhotoThumb(data: item.photo, label: item.kind.singular.uppercased(), radius: 14, hero: true)
                 .frame(maxWidth: .infinity)
@@ -154,10 +152,10 @@ struct HardwareDetailView: View {
             PSCard {
                 VStack(spacing: 0) {
                     PSField(label: "Name") {
-                        PSTextInput(text: $dName, placeholder: item.kind.examplePlaceholder, alignment: .trailing)
+                        PSTextInput(text: $draft.name, placeholder: item.kind.examplePlaceholder, alignment: .trailing)
                     }
                     PSField(label: "Brand", last: true) {
-                        PSTextInput(text: $dBrand, placeholder: item.kind.exampleBrandPlaceholder, alignment: .trailing)
+                        PSTextInput(text: $draft.brand, placeholder: item.kind.exampleBrandPlaceholder, alignment: .trailing)
                     }
                 }
             }
@@ -165,17 +163,14 @@ struct HardwareDetailView: View {
     }
 
     private func load(from item: Equipment) {
-        dName = item.name
-        dBrand = item.brand
-        dPhotoData = item.photoData
+        draft = HardwareFormDraft(item: item)
     }
 
-    /// Writes the edit into `item` and saves; false when the save failed
-    /// (nothing changed, the edit stays open).
+    /// Writes the edit into `item` (trimmed, a blank name becoming the
+    /// default) and saves; false when the save failed (nothing changed, the
+    /// edit stays open).
     private func commit(into item: Equipment) -> Bool {
-        item.name = dName.isEmpty ? item.kind.defaultName : dName
-        item.brand = dBrand
-        item.photoData = dPhotoData
+        draft.apply(to: item)
         return context.saveOrRollBack()
     }
 }

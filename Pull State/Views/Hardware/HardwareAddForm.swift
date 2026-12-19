@@ -9,7 +9,8 @@ import SwiftData
 ///
 /// After saving, if any logged shots have no item of this kind yet (only
 /// espresso shots count for a machine, only pour over brews for a brewer), the
-/// form offers to attach the new item to all of them before closing — that is
+/// form offers to attach the new item to all of them before closing
+/// (`BackfillOffer` words it, counting shots and brews apart) — that is
 /// how shots logged before any hardware existed get filled in. History's bulk
 /// edit passes `offerBackfill: false`, since the user is already choosing
 /// which shots to change. `onSaved` receives the new item so the opener can
@@ -23,16 +24,11 @@ struct HardwareAddForm: View {
     @Environment(\.modelContext) private var context
     @Environment(\.psPalette) private var palette
 
-    @State private var name = ""
-    @State private var brand = ""
-    @State private var photoData: Data? = nil
+    @State private var draft = HardwareFormDraft()
     @State private var savedItem: Equipment? = nil
-    @State private var backfillCount = 0
+    @State private var backfill: BackfillOffer? = nil
     @State private var showBackfill = false
     @State private var saveFailed = false
-
-    /// "shot" / "brew" for the backfill alert.
-    private var noun: String { kind == .brewer ? BrewMethod.pourOver.entryNoun : BrewMethod.espresso.entryNoun }
 
     private var footnote: String {
         switch kind {
@@ -55,22 +51,22 @@ struct HardwareAddForm: View {
 
                 ScrollView {
                     VStack(alignment: .leading, spacing: 14) {
-                        PSEditablePhotoHeader(data: $photoData, label: kind.singular.uppercased())
+                        PSEditablePhotoHeader(data: $draft.photoData, label: kind.singular.uppercased())
 
                         PSSection(kind == .machine ? "Espresso Machine" : kind.singular) {
                             VStack(alignment: .leading, spacing: 12) {
                                 OnbCombobox(
                                     label: "Name",
-                                    text: $name,
+                                    text: $draft.name,
                                     placeholder: "Search or type a model…",
                                     options: HardwareCatalog.entries(for: kind).map(\.name),
                                     onSelect: { picked in
                                         if let b = HardwareCatalog.brand(forName: picked, kind: kind) {
-                                            brand = b
+                                            draft.brand = b
                                         }
                                     }
                                 )
-                                OnbField(label: "Brand", text: $brand, placeholder: "e.g. \(kind.exampleBrandPlaceholder)")
+                                OnbField(label: "Brand", text: $draft.brand, placeholder: "e.g. \(kind.exampleBrandPlaceholder)")
                             }
                         }
 
@@ -88,8 +84,8 @@ struct HardwareAddForm: View {
                 .scrollIndicators(.hidden)
             }
         }
-        .alert("Use \(savedItem?.name ?? kind.singular) for past \(noun)s?", isPresented: $showBackfill) {
-            Button("Assign to \(backfillCount) \(noun)\(backfillCount == 1 ? "" : "s")") {
+        .alert(backfill?.title(itemName: savedItem?.name ?? kind.singular) ?? "", isPresented: $showBackfill) {
+            Button(backfill?.assignButton ?? "Assign") {
                 if let savedItem, !ShotReassignment.backfill(savedItem, in: context) {
                     saveFailed = true
                     return
@@ -98,7 +94,7 @@ struct HardwareAddForm: View {
             }
             Button("Not now", role: .cancel) { finish() }
         } message: {
-            Text("\(backfillCount) logged \(noun)\(backfillCount == 1 ? " has" : "s have") no \(kind.singular.lowercased()) yet. You can still change any \(noun) later.")
+            Text(backfill?.message ?? "")
         }
         .psSaveFailedAlert(isPresented: $saveFailed) {
             // A failed backfill (the item itself is saved) asks again.
@@ -113,14 +109,7 @@ struct HardwareAddForm: View {
     private func save() {
         // The backfill alert keeps the form on screen; never insert twice.
         guard savedItem == nil else { return }
-        let finalName = name.trimmingCharacters(in: .whitespaces)
-        let finalBrand = brand.trimmingCharacters(in: .whitespaces)
-        let item = Equipment(
-            name: finalName.isEmpty ? kind.defaultName : finalName,
-            brand: finalBrand,
-            kind: kind,
-            photoData: photoData
-        )
+        let item = draft.makeItem(kind: kind)
         context.insert(item)
         guard context.saveOrRollBack() else {
             saveFailed = true
@@ -129,9 +118,10 @@ struct HardwareAddForm: View {
         savedItem = item
 
         if offerBackfill {
-            let missing = ShotReassignment.shotsMissing(kind, in: context).count
-            if missing > 0 {
-                backfillCount = missing
+            let missing = ShotReassignment.shotsMissing(kind, in: context)
+            let brews = missing.filter { $0.method == .pourOver }.count
+            if !missing.isEmpty {
+                backfill = BackfillOffer(kind: kind, shots: missing.count - brews, brews: brews)
                 showBackfill = true
                 return
             }

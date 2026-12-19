@@ -106,7 +106,7 @@ struct HardwareCard: View {
                         Text("\(item.shotCount)")
                             .font(PSFont.mono(11, weight: .bold))
                             .foregroundStyle(palette.accent)
-                        Text("\(item.countNoun.uppercased())S")
+                        Text((item.shotCount == 1 ? item.countNoun : "\(item.countNoun)s").uppercased())
                             .font(PSFont.mono(9))
                             .tracking(1)
                             .foregroundStyle(palette.inkMuted)

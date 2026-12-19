@@ -189,7 +189,7 @@ struct BeanDetailView: View {
             }
         } else {
             ratingSection("Rating trend", points: bean.ratingTrend,
-                          empty: methods == [.pourOver] ? "No rated brews yet" : "No shots yet", topPad: 20)
+                          empty: methods.first.map { "No rated \($0.entryNoun)s yet" } ?? "No shots yet", topPad: 20)
         }
 
         if !bean.notes.isEmpty {
@@ -544,7 +544,8 @@ struct BeanDetailView: View {
         bean.purchaseDate = dPurchaseDate
         bean.notes = dNotes
         bean.photoData = dPhotoData
-        bean.tastingTags = Array(dTastingTags)
+        // Stable order, as entries save theirs.
+        bean.tastingTags = TastingTag.allCases.filter(dTastingTags.contains)
         return context.saveOrRollBack()
     }
 }

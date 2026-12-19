@@ -43,10 +43,10 @@ Notes about a particular machine (build server, ship script, local paths) go in 
 
 | Folder | Contents |
 |---|---|
-| `Pull_StateApp.swift` | `@main`; builds the `ModelContainer`, installs `SelectAllOnFocus` |
+| `Pull_StateApp.swift` | `@main`; opens the store (`LogbookStore`), installs `SelectAllOnFocus` |
 | `Models/` | SwiftData `@Model`s: `Shot` (espresso shot or pour over brew, by `method`), `Bean`, `Equipment`, `AppSettings`; value types `Recipe`, `PourOverRecipe`, `PourStep`, `BeanRatingPoint`; enums (incl. `BrewMethod`, `BrewStrength`); `PersistentModel.isDetached` (behind the display-safe `photo`) |
 | `Resources/` | `Theme.swift` (palette, fonts, formatters, env keys), `PullState.storekit` |
-| `Utilities/` | Logging rules as plain values: `BrewDefaults` (every tunable logging number), `BrewPlan` (suggested values), `GuidedBrew` (page order, one-button timeline), `GuidedFlow` (navigation, stopwatch cues, pour schedule), `GuidedText` (the guided flow's wording), `EntryDraft` (entry → `Shot`), `PourEditing` (pour editor rules, `PourFormat`), `RecipePromptEvaluator` (prompt rules). Also `StoreManager` (StoreKit 2), `ShotReassignment` (re-filing shots, "Unknown" clean-up, hardware backfill), `ShotCSV` (CSV export + file), `DataWiper` (Wipe Data scopes), `PSThumbnailCache`, `SeedData`, `HardwareCatalog`, and the UIKit utilities (§3) |
+| `Utilities/` | Logging rules as plain values: `BrewDefaults` (every tunable logging number), `BrewPlan` (suggested values), `GuidedBrew` (page order, one-button timeline), `GuidedFlow` (navigation, stopwatch cues, pour schedule), `GuidedText` (the guided flow's wording), `EntryDraft` (entry → `Shot`), `EntrySaving` (the data side of saving an entry), `PourEditing` (pour editor rules, `PourFormat`), `RecipePromptEvaluator` (prompt rules). Also `LogbookStore` (opening the store, `PullStateSchema`, recovery; DESIGN.md §15.4), `StoreManager` (StoreKit 2), `ShotReassignment` (re-filing shots, "Unknown" clean-up, hardware backfill), `ShotCSV` (CSV export + file), `DataWiper` (Wipe Data scopes), `PSThumbnailCache`, `SeedData`, `HardwareCatalog`, and the UIKit utilities (§3) |
 | `Views/RootView.swift` | onboarding ↔ main switch, applies colour scheme |
 | `Views/MainTabView.swift` | the single `NavigationStack`, `NavRoute`, tab switch, About/Add sheets, the LOG tab's method menu |
 | `Views/Components/` | `PS*` design-system views (card, field, pill, stars, nav bar, tab bar, photo picker/crop/thumb, toggle, attention glow, layout); `EntryRatingFields` (rating block), `PourEditor`, the shared form rows `PSOptionalStepperRow`, `PSPhotoRow` and `PSNotesEditor`, `LogMethodMenu` (LOG tab menu + tap timing) |
@@ -128,6 +128,7 @@ The unit tests (Swift Testing, `Pull StateTests/`) cover the rules, one file per
 | `ShotCSVTests` | CSV export format and file |
 | `ReassignmentAndWipeTests` | re-filing shots, "Unknown" clean-up, backfill, bean delete, every wipe scope (in-memory store) |
 | `LiveDeleteTests` | wipes and deletes under the real `RootView` in a window over an on-disk store with photos |
+| `StoreOpenTests` | opening the store at launch: a healthy store untouched, an unreadable or unmigratable one moved aside, one that can't be read right now left alone (in memory) |
 
 - Releases are archived, signed with an App Store Connect API key and uploaded to TestFlight by the maintainer's release script, which is not part of this repo.
 - Build number (`CURRENT_PROJECT_VERSION`) is a `YYYYMMDDHHMM` timestamp set by the release script.
@@ -143,7 +144,7 @@ The shared scheme already selects `PullState.storekit` (Run → Options → Stor
 
 | Task | Start at |
 |---|---|
-| Change what happens after Save Shot / Save Brew | `Views/Log/EntrySaver.swift` (the two-stage save and its alerts), `Utilities/RecipePromptEvaluator.swift` (prompt rules; DESIGN.md §3.1.5, tests in `RecipePromptEvaluatorTests`, `PourOverPromptEvaluatorTests`, `EntrySaverTests`) |
+| Change what happens after Save Shot / Save Brew | `Views/Log/EntrySaver.swift` (the two-stage save and its alerts), `Utilities/EntrySaving.swift` (its data side), `Utilities/RecipePromptEvaluator.swift` (prompt rules; DESIGN.md §3.1.5, tests in `RecipePromptEvaluatorTests`, `PourOverPromptEvaluatorTests`, `EntrySaverTests`) |
 | The guided flow (pages, order, back / next, closing) | `Views/Guided/GuidedBrewSheet.swift`, `GuidedBrewModel.swift`, `Steps/`; rules in `Utilities/GuidedBrew.swift` (`GuidedStep`, `BrewTimeline`) and `GuidedFlow.swift` (`GuidedFlow`); wording in `GuidedText.swift` (DESIGN.md §3.1.1) |
 | Timer / stopwatch guidance (taps, windows, cue texts, arcs) | `BrewTimeline` in `Utilities/GuidedBrew.swift`, `GuidedCues` + `PourOverSchedule` in `Utilities/GuidedFlow.swift`, the face in `Views/Guided/Inputs/PSStopwatch.swift`, windows in `BrewDefaults` (DESIGN.md §6) |
 | Hold-and-slide tiles, typed values | `Views/Guided/Inputs/DragAdjust.swift` (`DragAdjustTuning` for the feel), `PSInputTileChrome` + the weight / kettle / gauge tiles, `ValueEntryPrompt.swift` (tests in `GuidedInputTests`; DESIGN.md §5.3) |

@@ -1003,9 +1003,14 @@ A global, idempotent `install()` (called once from `Pull_StateApp.init()`) adds 
 
 Creates the `AppSettings` singleton on first launch only. The app starts empty — no demo beans, hardware, or shots. Bag #1 is the user's first real bag.
 
-### 15.4 Store recovery (`Pull_StateApp.swift`)
+### 15.4 Store recovery (`Utilities/LogbookStore.swift`)
 
-If the persistent `ModelContainer` cannot be opened (corruption, an impossible migration), the store files (`default.store`, `-shm`, `-wal`, and the external-storage folder) are moved into a timestamped `Unreadable-<epoch>` sibling folder and a fresh store is created; `RootView` shows a one-time "Logbook reset" alert. If even that fails the app runs in memory for the session. A crash loop on launch is never acceptable.
+`Pull_StateApp` opens the store through `LogbookStore.open`, with the app's one model list (`PullStateSchema`). When the `ModelContainer` can't be opened, SwiftData only reports an opaque load error, so `LogbookStore.failure(of:storeAt:schema:)` examines the file itself, read-only:
+
+- **Unreadable** — the file's bytes can be read but it isn't a store this version can use: Core Data rejects it (not in the correct format, `NSFileReadCorruptFileError`; SQLite `SQLITE_CORRUPT` / `SQLITE_NOTADB`; a store-type, schema or migration error), or it is a store of a model this version can't migrate from. The store files (`default.store`, `-shm`, `-wal`, and the external-storage folder) are moved into a timestamped `Unreadable-<seconds>` folder beside it and a fresh store is created. `RootView` shows a one-time **"Logbook reset"** alert: *"Pull State couldn't read its saved logbook, so it started a new, empty one. The old files were kept on this device, not deleted."*
+- **Unavailable** — anything else: the file is missing, can't be read right now (no permission, file protection while the device is locked, an I/O error), or the disk is full. Nothing is moved. The app runs on an in-memory store for the session, skipping onboarding, and shows **"Logbook unavailable"**: *"Pull State couldn't open your logbook right now. Nothing was deleted. Entries you add won't be saved until you close Pull State and open it again."*
+
+If a fresh store can't be created after moving the old one aside, the app also runs in memory and the alert says both. A crash loop on launch is never acceptable. `StoreOpenTests` covers each path on real files.
 
 ### 15.5 Share sheet (`Utilities/ShareSheet.swift`)
 
@@ -1064,7 +1069,7 @@ These are deliberate omissions, not unbuilt features. The data model and archite
 
 ```
 Pull State/
-├── Pull_StateApp.swift            (@main, ModelContainer + store recovery, app-wide StoreManager, SelectAllOnFocus.install())
+├── Pull_StateApp.swift            (@main, opens the store through LogbookStore, app-wide StoreManager, SelectAllOnFocus.install())
 ├── Pull State.entitlements        (data-protection class — see §16)
 ├── PrivacyInfo.xcprivacy          (no tracking, no collection — see §16)
 ├── Models/
@@ -1086,6 +1091,8 @@ Pull State/
 │   ├── GuidedFlow.swift           (GuidedFlow navigation, PourOverSchedule, GuidedCues, PourWeights)
 │   ├── GuidedText.swift           (the guided flow's titles, hints, stat strips and Review rows)
 │   ├── EntryDraft.swift           (the entry being logged; the only code that builds a Shot from one)
+│   ├── EntrySaving.swift          (the data side of saving an entry and answering a recipe prompt)
+│   ├── LogbookStore.swift         (PullStateSchema, opening the store at launch and recovering from one that won't open, §15.4)
 │   ├── PourEditing.swift          (pour editor rules + PourFormat, the "~" display)
 │   ├── RecipePromptEvaluator.swift (pure Save/Adjust-recipe rules + apply strategies, espresso and pour over)
 │   ├── SeedData.swift             (creates AppSettings singleton)

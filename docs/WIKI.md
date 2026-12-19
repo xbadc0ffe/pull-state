@@ -49,14 +49,14 @@ Notes about a particular machine (build server, ship script, local paths) go in 
 | `Utilities/` | Logging rules as plain values: `BrewDefaults` (every tunable logging number), `BrewPlan` (suggested values), `GuidedBrew` (page order, one-button timeline), `GuidedFlow` (navigation, stopwatch cues, pour schedule), `GuidedText` (the guided flow's wording), `EntryDraft` (entry → `Shot`), `EntrySaving` (the data side of saving an entry), `ContextSaving` (`saveOrRollBack` / `saveQuietly`, the "Couldn't save" alert), `TypedNumber` (reading typed numbers), `PourEditing` (pour editor rules, `PourFormat`), `RecipePromptEvaluator` (prompt rules). Also `LogbookStore` (opening the store, `PullStateSchema`, recovery; DESIGN.md §15.4), `StoreManager` (StoreKit 2), `ShotReassignment` (re-filing shots, "Unknown" clean-up, hardware backfill), `ShotCSV` (CSV export + file), `DataWiper` (Wipe Data scopes), `PSThumbnailCache`, `SettingsRow`, `HardwareCatalog`, and the UIKit utilities (§3) |
 | `Views/RootView.swift` | onboarding ↔ main switch, applies colour scheme |
 | `Views/MainTabView.swift` | the single `NavigationStack`, `NavRoute`, tab switch, About/Add sheets, the LOG tab's method menu |
-| `Views/Components/` | `PS*` design-system views (card, field, pill, stars, nav bar, tab bar, photo picker/crop/thumb, toggle, attention glow, layout); `EntryRatingFields` (rating block), `PourEditor`, the shared form rows `PSOptionalStepperRow`, `PSPhotoRow` and `PSNotesEditor`, `LogMethodMenu` (LOG tab menu + tap timing) |
+| `Views/Components/` | `PS*` design-system views (card, field, pill, stars, nav bar, tab bar, photo picker/crop/thumb, toggle, segmented switch, hit area, attention glow, layout); `EntryRatingFields` (rating block), `PourEditor`, the shared form rows `PSOptionalStepperRow`, `PSPhotoRow` and `PSNotesEditor`, `LogMethodMenu` (LOG tab menu + tap timing) |
 | `Views/Log/` | Log tab: `LogScreen` (Start and Manual Log buttons), `ManualLogSheet`, `EntrySaver` (two-stage save + alerts), `SourcePickerCard` (+ `SourceSelection`), `EntryValueRows` (`StepperValueRow`, `TimeEntryRow`), `PickerRow`, `GrindSettingField`, `SliderField` |
 | `Views/Guided/` | the guided flow: `GuidedBrewSheet`, `GuidedBrewModel`; `Inputs/` (stopwatch, weight / kettle / gauge tiles, hold-and-slide gesture, typed-value prompt); `Steps/` (one view per page, shared page pieces, line drawings) |
 | `Views/History/` | History tab (with Select mode), `ShotCard`, `ShotDetailView`, `ShotBulkEditSheet`, filter + sort sheets |
 | `Views/Beans/` | Beans tab, `BeanDetailView`, `BeanAddForm`, `RecipeRows` (shared), `RecipeBlock`, `RecipeSheet`, `RatingChart` |
 | `Views/Hardware/` | Hardware tab, detail, add form |
 | `Views/Onboarding/` | four-step onboarding; also home of `OnbField` / `OnbCombobox` |
-| `Views/About/` | About sheet, `ModeSwitch`, `TempUnitSwitch` |
+| `Views/About/` | `AboutSheet` and its sections: `ExportShotsRow`, `WipeDataSection`, `TipJarSection` |
 
 ---
 
@@ -80,7 +80,7 @@ Read DESIGN.md §2–§6 before changing navigation, the logging flow, the data 
 - Never call `.navigationBarBackButtonHidden(true)`; it kills the swipe-back gesture.
 - Every photo entry point goes through `PSPhotoSourceMenu` → `PSPhotoCropSheet` (square JPEG).
 - Strings are English-only and hard-coded. Dates on screen go through `PSFmt`, which follows the phone's region and 12/24-hour setting; only the CSV export keeps fixed ISO dates (`yyyy-MM-dd HH:mm`).
-- Fonts go through `PSFont` (Dynamic Type scaled, capped 1.5×); every `PSIconBtn` needs an accessibility label; `PSToggle` takes one too.
+- Fonts go through `PSFont` (Dynamic Type scaled, capped 1.5×); every `PSIconBtn` needs an accessibility label, and so does every `PSToggle` (the parameter is required).
 - Sub-page top bars use the compact `PSNavBar` with `PSNavBackButton` / `PSNavTextButton` / `PSNavSaveButton` (`PSNavMetrics` sizes: 48 pt buttons, 22 pt title, 21 pt actions); don't hand-roll small header buttons.
 - Views **show** photos through the models' `photo`, never `photoData`: once a model is deleted and saved, loading its external-storage photo is a fatal SwiftData error, and SwiftUI may redraw a card for it one last time (DESIGN.md §4.1, §10.3).
 - New entries are built and saved only through `EntryDraft` + `EntrySaver` (both logging sheets use them), so a field can never be stored two ways.
@@ -171,13 +171,13 @@ The shared scheme already selects `PullState.storekit` (Run → Options → Stor
 | Date formats | `PSFmt` in `Resources/Theme.swift` (tests in `ModelAndFormatTests`; DESIGN.md §5.2) |
 | Moving shots between beans / hardware | `Utilities/ShotReassignment.swift`, `ShotDetailView` edit mode, `ShotBulkEditSheet`, `HardwareAddForm` backfill (DESIGN.md §3.2, §3.4) |
 | CSV export columns / format | `Utilities/ShotCSV.swift` (tests in `ShotCSVTests`; DESIGN.md §10.3) |
-| How the export reaches the share sheet | `AboutSheet.exportRow` / `exportShots`, `Utilities/ShareSheet.swift` (DESIGN.md §10.3, §15.5) |
-| Wipe Data | `Utilities/DataWiper.swift`, `AboutSheet` Wipe Data button (DESIGN.md §10.3; UI-level tests in `LiveDeleteTests`) |
+| How the export reaches the share sheet | `Views/About/ExportShotsRow.swift`, `Utilities/ShareSheet.swift` (DESIGN.md §10.3, §15.5) |
+| Wipe Data | `Utilities/DataWiper.swift`, `Views/About/WipeDataSection.swift` (DESIGN.md §10.3; UI-level tests in `LiveDeleteTests`) |
 | A crash reading a photo after a delete | `Models/PersistentModel+Detached.swift`; show photos via `photo` (DESIGN.md §4.1) |
 | Top bar sizes and layout (tabs and sub-pages) | `Views/Components/PSNavBar.swift` (`PSNavMetrics`, DESIGN.md §5.3) |
 | Reading TestFlight crash reports | App Store Connect API: `GET /v1/apps/{id}/betaFeedbackCrashSubmissions`, then `/v1/betaFeedbackCrashSubmissions/{id}/crashLog` (already symbolicated). Pull State's app id is 6765922700 |
 | Hardware autocomplete list | `Utilities/HardwareCatalog.swift` |
-| IAP | `Utilities/StoreManager.swift`, `AboutSheet`, `PullState.storekit` |
+| IAP | `Utilities/StoreManager.swift`, `Views/About/TipJarSection.swift`, `PullState.storekit` |
 | Privacy / App Store compliance | `PrivacyInfo.xcprivacy`, entitlements, `INFOPLIST_KEY_*` in pbxproj, `docs/privacy.html` |
 | Pending work | `docs/TODO.md` |
 

@@ -2,7 +2,8 @@ import SwiftUI
 
 /// The four launch-time tabs, in display order. `beans` returns "" for
 /// `systemImage` because the Beans tab uses the Canvas-drawn `BeanIcon`
-/// instead of an SF Symbol (no coffee-bean glyph exists).
+/// instead of an SF Symbol (no coffee-bean glyph exists). SF Symbols has no
+/// espresso machine either, so Hardware shows a cup.
 enum PSTab: String, CaseIterable, Identifiable {
     case log, history, beans, hardware
 
@@ -15,7 +16,7 @@ enum PSTab: String, CaseIterable, Identifiable {
         case .log:      return "doc.text"
         case .history:  return "clock.arrow.circlepath"
         case .beans:    return ""
-        case .hardware: return "espresso.machine"
+        case .hardware: return "cup.and.saucer.fill"
         }
     }
 }

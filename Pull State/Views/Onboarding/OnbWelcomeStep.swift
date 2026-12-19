@@ -70,7 +70,7 @@ struct OnbWelcomeStep: View {
                     .font(PSFont.mono(12, weight: .bold))
                     .tracking(1.4)
                     .foregroundStyle(palette.inkSoft)
-                TempUnitSwitch(unit: $temperatureUnit)
+                PSSegmentedSwitch(options: TemperatureUnit.allCases, selection: $temperatureUnit, title: \.pickerLabel)
             }
             .padding(18)
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -86,7 +86,7 @@ struct OnbWelcomeStep: View {
                     .font(PSFont.mono(12, weight: .bold))
                     .tracking(1.4)
                     .foregroundStyle(palette.inkSoft)
-                ModeSwitch(appearance: $appearance)
+                PSSegmentedSwitch(options: AppearanceMode.allCases, selection: $appearance, title: \.label)
                 Text("Change anytime from the About menu.")
                     .font(PSFont.body(12))
                     .foregroundStyle(palette.inkMuted)

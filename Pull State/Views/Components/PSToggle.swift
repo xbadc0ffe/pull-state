@@ -3,10 +3,10 @@ import SwiftUI
 /// Custom switch matching the warm palette. `label` is only used for
 /// VoiceOver (the visible label is rendered by the caller's row), via an
 /// accessibility representation so the control reads as a real switch with
-/// an on/off value.
+/// an on/off value; it is required so no switch is ever unnamed.
 struct PSToggle: View {
     @Binding var isOn: Bool
-    var label: String = ""
+    let label: String
     @Environment(\.psPalette) private var palette
 
     var body: some View {
@@ -29,6 +29,7 @@ struct PSToggle: View {
                     .shadow(color: .black.opacity(0.25), radius: 1.5, y: 1)
                     .padding(.horizontal, 2)
             }
+            .psHitArea(minHeight: 44)
         }
         .buttonStyle(.plain)
         .accessibilityRepresentation {

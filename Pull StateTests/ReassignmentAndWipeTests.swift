@@ -314,4 +314,23 @@ struct DataWiperTests {
         #expect(settings.autoRecipePromptEnabled)
         #expect(!settings.hasTipped)
     }
+
+    /// About's full reset: everything is deleted and reset (and saved) while
+    /// the sheet is open; the switch to onboarding comes after it closes.
+    @Test func aDeferredFullResetLeavesOnlyTheOnboardingSwitch() throws {
+        let settings = try seed()
+        try DataWiper.wipe(.everything, in: context, settings: settings, deferOnboarding: true)
+        #expect(try count(Shot.self) == 0)
+        #expect(try count(Bean.self) == 0)
+        #expect(try count(Equipment.self) == 0)
+        #expect(settings.nextBagNumber == 1)
+        #expect(settings.appearance == .system)
+        #expect(!settings.hasTipped)
+        #expect(settings.hasCompletedOnboarding)
+        #expect(!context.hasChanges)
+
+        DataWiper.returnToOnboarding(settings: settings, in: context)
+        #expect(!settings.hasCompletedOnboarding)
+        #expect(!context.hasChanges)
+    }
 }

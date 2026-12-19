@@ -117,6 +117,108 @@ struct GuidedBrewModelTests {
         #expect(m.draft.yield == 36)
     }
 
+    /// As in Manual Log: once the bloom water or a pour weight was set by
+    /// hand, a dose change keeps them; a pour-count change still
+    /// re-suggests the pours but keeps the bloom water.
+    @Test func amountsSetByHandSurviveADoseChange() {
+        let m = model(.pourOver)
+        m.setBloomWater(50)
+        m.setDose(15)
+        #expect(m.draft.dose == 15)
+        #expect(m.draft.bloomWater == 50)
+        #expect(m.draft.pours.map(\.weight) == [125, 210, 300])
+
+        m.setPourCount(4)
+        #expect(m.draft.bloomWater == 50)
+        #expect(m.draft.pours.count == 4)
+        #expect(m.draft.pours.allSatisfy { $0.weight >= 50 })
+
+        // A pour weight counts too.
+        let n = model(.pourOver)
+        n.setPourWeight(130, at: 0)
+        n.setDose(25)
+        #expect(n.draft.pours.first?.weight == 130)
+    }
+
+    @Test func aReloadedRecipeForgetsTheHandSetAmounts() {
+        let b = bean(pourOver: blackGoldPourOver)
+        let m = model(.pourOver)
+        m.setBloomWater(60)
+        b.pourOverRecipe = PourOverRecipe(dose: 18, bloomWater: 36)
+        m.beanChanged(b)
+        #expect(!m.amountsSetByHand)
+        m.setDose(20)
+        #expect(m.draft.bloomWater == 40)
+    }
+
+    /// The hints compare with the recipe, whatever the user dialled in.
+    @Test func hintsComeFromTheRecipePlanNotTheCurrentOne() {
+        bean(pourOver: blackGoldPourOver)
+        let m = model(.pourOver)
+        m.setDose(15)
+        m.setPourCount(5)
+        #expect(m.suggestedDose == 20)
+        #expect(m.doseHint == "recipe 20 g")
+        #expect(m.tempHint(unit: .celsius) == "recipe 94 °C")
+        #expect(m.pourOverRecipePlan.pours.count == 3)
+        #expect(m.pourOverPlan.pours.count == 5)
+
+        let e = model(.espresso)
+        e.setDose(20)
+        #expect(e.suggestedDose == 18)
+        #expect(e.doseHint == "starter 18 g")
+        #expect(e.preInfPressureHint == "starter 2.0 bar")
+        #expect(e.pullPressureHint == "starter 9.0 bar")
+    }
+
+    /// The plan editor's target yield: set at one dose, it keeps its ratio
+    /// when the dose changes, and the pull's target follows.
+    @Test func aTargetYieldKeepsItsRatio() {
+        let m = model(.espresso)
+        m.setTargetYield(45)
+        #expect(m.draft.yield == 45)
+        #expect(m.espressoTargets.yield == 45)
+        m.setDose(20)
+        #expect(m.draft.yield == 50)
+        #expect(m.espressoTargets.yield == 50)
+        // After the start the target is fixed.
+        toTimer(m)
+        m.tapTimer(now: t0)
+        m.setTargetYield(30)
+        #expect(m.targetYield == 50)
+    }
+
+    @Test func theBindingHelpersReadAndWriteThroughTheRules() {
+        let m = model(.pourOver)
+        #expect(m[pourWeight: 7] == 0)
+        m[pourWeight: 0] = 250
+        // Kept in order: later readings rise with it.
+        #expect(m.draft.pours.map(\.weight) == [250, 250, 300])
+        #expect(m.amountsSetByHand)
+        m[pourTime: 1] = 95
+        #expect(m.draft.pours[1].endTime == 95)
+        m[pourTime: 9] = 10
+        #expect(m.draft.pours.count == 3)
+        m.pourCountValue = 2
+        #expect(m.flow.pourCount == 2)
+        m.doseValue = 18
+        #expect(m.draft.dose == 18)
+        m.bloomWaterValue = 45
+        #expect(m.draft.bloomWater == 45)
+    }
+
+    @Test func theSourceNamesAreTheResolvedGearAndBean() {
+        gear(.brewer, "Hario V60")
+        gear(.grinder, "J-Ultra")
+        bean()
+        let m = model(.pourOver)
+        let names = m.sourceNames(context: context)
+        #expect(names.brewer == "Hario V60")
+        #expect(names.grinder == "J-Ultra")
+        #expect(names.bean == "Black Gold")
+        #expect(names.machine == nil)
+    }
+
     @Test func aNewBeanReloadsOnlyBeforeTheStartAndOncePerBean() {
         let first = bean(pourOver: blackGoldPourOver)
         let second = bean(pourOver: PourOverRecipe(dose: 15), name: "Geisha")

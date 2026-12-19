@@ -66,9 +66,8 @@ nonisolated struct PourOverPlan: Equatable, Sendable {
         let bloomTime = recipe.bloomTime ?? BrewDefaults.PourOver.bloomTime
 
         let recipeWeights = recipe.pourWeights.flatMap { $0.isEmpty ? nil : $0 }
-        let range = BrewDefaults.PourOver.pourCountRange
         let wanted = pourCount ?? recipeWeights?.count ?? recipe.pours ?? BrewDefaults.PourOver.pourCount
-        let count = min(max(wanted, range.lowerBound), range.upperBound)
+        let count = BrewDefaults.PourOver.clampedPourCount(wanted)
 
         let weights: [Double]
         let reference = BrewDefaults.PourOver.referencePourWeights

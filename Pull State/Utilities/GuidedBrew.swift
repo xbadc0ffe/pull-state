@@ -31,8 +31,7 @@ nonisolated enum GuidedStep: Hashable, Sendable {
     static func steps(for method: BrewMethod, pourCount: Int) -> [GuidedStep] {
         switch method {
         case .pourOver:
-            let range = BrewDefaults.PourOver.pourCountRange
-            let n = min(max(pourCount, range.lowerBound), range.upperBound)
+            let n = BrewDefaults.PourOver.clampedPourCount(pourCount)
             return [.setup, .rinse, .dial, .bloom]
                 + (0..<n).map { GuidedStep.pour($0) }
                 + [.drawdown, .review, .rate]
@@ -61,8 +60,8 @@ extension GuidedStep {
 /// pour (drawdown begins); tap n+2 ends the drawdown (done). Espresso: tap 0
 /// starts (pre-infusion), tap 1 is the first drip (pull), tap 2 stops (done).
 ///
-/// The view owns the clock and passes the elapsed seconds into `tap`; the
-/// start itself is elapsed 0. A tap within `BrewDefaults.tapDebounce` of the
+/// The caller (`GuidedBrewModel`, through `GuidedFlow`) owns the clock and
+/// passes the elapsed seconds into `tap`; the start itself is elapsed 0. A tap within `BrewDefaults.tapDebounce` of the
 /// previous one is ignored, so a double tap can't skip a phase.
 nonisolated struct BrewTimeline: Equatable, Sendable {
     nonisolated enum Phase: Equatable, Sendable {
@@ -85,7 +84,7 @@ nonisolated struct BrewTimeline: Equatable, Sendable {
             if started {
                 pourCount = oldValue
             } else {
-                pourCount = Self.clampedPourCount(pourCount)
+                pourCount = BrewDefaults.PourOver.clampedPourCount(pourCount)
             }
         }
     }
@@ -96,7 +95,7 @@ nonisolated struct BrewTimeline: Equatable, Sendable {
 
     init(method: BrewMethod, pourCount: Int = BrewDefaults.PourOver.pourCount) {
         self.method = method
-        self.pourCount = Self.clampedPourCount(pourCount)
+        self.pourCount = BrewDefaults.PourOver.clampedPourCount(pourCount)
     }
 
     /// Taps after the start that finish the run.
@@ -197,10 +196,5 @@ nonisolated struct BrewTimeline: Equatable, Sendable {
     var pullTime: Double? {
         guard method == .espresso, marks.count >= 2 else { return nil }
         return marks[1] - marks[0]
-    }
-
-    private static func clampedPourCount(_ n: Int) -> Int {
-        let range = BrewDefaults.PourOver.pourCountRange
-        return min(max(n, range.lowerBound), range.upperBound)
     }
 }

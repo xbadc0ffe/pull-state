@@ -84,7 +84,7 @@ struct GuidedTimedStep: View {
             case .bloom:
                 PSWeightTile(
                     label: "Bloom water",
-                    value: bloomWater,
+                    value: $model.bloomWaterValue,
                     range: BrewDefaults.PourOver.bloomWaterRange,
                     step: BrewDefaults.PourOver.weightDragStep,
                     decimals: 0,
@@ -98,7 +98,7 @@ struct GuidedTimedStep: View {
             case .pour(let i):
                 PSWeightTile(
                     label: "Pour to",
-                    value: pourWeight(i),
+                    value: $model[pourWeight: i],
                     range: BrewDefaults.PourOver.pourWeightRange,
                     step: BrewDefaults.PourOver.weightDragStep,
                     decimals: 0,
@@ -132,18 +132,6 @@ struct GuidedTimedStep: View {
         return .asymmetric(
             insertion: .move(edge: slideForward ? .trailing : .leading).combined(with: .opacity),
             removal: .move(edge: slideForward ? .leading : .trailing).combined(with: .opacity)
-        )
-    }
-
-    private var bloomWater: Binding<Double> {
-        Binding(get: { model.draft.bloomWater ?? 0 }, set: { model.setBloomWater($0) })
-    }
-
-    /// Bounds-checked: a pour's page can be drawn once more while it leaves.
-    private func pourWeight(_ index: Int) -> Binding<Double> {
-        Binding(
-            get: { model.draft.pours.indices.contains(index) ? model.draft.pours[index].weight : 0 },
-            set: { model.setPourWeight($0, at: index) }
         )
     }
 

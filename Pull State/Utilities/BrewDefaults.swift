@@ -54,6 +54,14 @@ nonisolated enum BrewDefaults {
         static let waterRatio: Double = 15
         static let pourCount = 3
         static let pourCountRange: ClosedRange<Int> = 1...6
+        /// `pourCountRange` as a stepper row's range (rows step Doubles).
+        static let pourCountStepperRange: ClosedRange<Double> =
+            Double(pourCountRange.lowerBound)...Double(pourCountRange.upperBound)
+
+        /// `n` brought into `pourCountRange`.
+        static func clampedPourCount(_ n: Int) -> Int {
+            min(max(n, pourCountRange.lowerBound), pourCountRange.upperBound)
+        }
         /// The dose `referencePourWeights` were written for.
         static let referenceDose: Double = 20
         /// Cumulative scale readings for three pours at `referenceDose`.

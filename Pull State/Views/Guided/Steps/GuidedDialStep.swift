@@ -12,7 +12,6 @@ struct GuidedDialStep: View {
     let nextTitle: String
     let onNext: () -> Void
 
-    @Environment(\.psPalette) private var palette
     @Environment(\.psTempUnit) private var tempUnit
 
     private var isPourOver: Bool { model.method == .pourOver }
@@ -29,9 +28,9 @@ struct GuidedDialStep: View {
                         StepperValueRow(
                             label: "Pours",
                             sublabel: GuidedText.pourList(model.draft.pours.map(\.weight)),
-                            value: pourCount,
+                            value: $model.pourCountValue,
                             step: 1,
-                            range: Double(BrewDefaults.PourOver.pourCountRange.lowerBound)...Double(BrewDefaults.PourOver.pourCountRange.upperBound),
+                            range: BrewDefaults.PourOver.pourCountStepperRange,
                             spokenUnit: model.draft.pours.count == 1 ? "pour" : "pours",
                             typeable: false,
                             last: true
@@ -45,11 +44,11 @@ struct GuidedDialStep: View {
             HStack(spacing: 12) {
                 PSWeightTile(
                     label: isPourOver ? "Coffee" : "Dose",
-                    value: dose,
+                    value: $model.doseValue,
                     range: isPourOver ? BrewDefaults.PourOver.doseRange : BrewDefaults.Espresso.doseRange,
                     step: isPourOver ? BrewDefaults.PourOver.doseStep : BrewDefaults.Espresso.doseStep,
                     decimals: 1,
-                    hint: GuidedText.hint(fromRecipe: recipeHasDose, GuidedText.grams(model.suggestedDose)),
+                    hint: model.doseHint,
                     onAdjusting: model.tileAdjusting
                 )
                 .accessibilityIdentifier("guided.dial.dose")
@@ -58,7 +57,7 @@ struct GuidedDialStep: View {
                     celsius: $model.draft.temp,
                     rangeCelsius: BrewDefaults.tempRange,
                     onAdjusting: model.tileAdjusting,
-                    hint: GuidedText.hint(fromRecipe: recipeHasTemp, GuidedText.temperature(model.suggestedTemp, unit: tempUnit))
+                    hint: model.tempHint(unit: tempUnit)
                 )
                 .accessibilityIdentifier("guided.dial.temp")
             }
@@ -69,24 +68,5 @@ struct GuidedDialStep: View {
         } footer: {
             GuidedNextButton(nextTitle: nextTitle, action: onNext)
         }
-    }
-
-    private var recipeHasDose: Bool {
-        isPourOver ? model.pourOverRecipe.dose != nil : model.espressoRecipe.dose != nil
-    }
-
-    private var recipeHasTemp: Bool {
-        isPourOver ? model.pourOverRecipe.temp != nil : model.espressoRecipe.temp != nil
-    }
-
-    private var dose: Binding<Double> {
-        Binding(get: { model.draft.dose }, set: { model.setDose($0) })
-    }
-
-    private var pourCount: Binding<Double> {
-        Binding(
-            get: { Double(model.flow.pourCount) },
-            set: { model.setPourCount(Int($0.rounded())) }
-        )
     }
 }

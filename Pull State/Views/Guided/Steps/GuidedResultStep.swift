@@ -39,14 +39,14 @@ struct GuidedResultStep: View {
                     value: $model.draft.preInfPressure,
                     range: BrewDefaults.pressureRange,
                     onAdjusting: model.tileAdjusting,
-                    hint: GuidedText.hint(fromRecipe: model.espressoRecipe.preInfPressure != nil, GuidedText.pressure(model.espressoPlan.preInfPressure))
+                    hint: model.preInfPressureHint
                 )
                 PSGaugeTile(
                     label: "Pull pressure",
                     value: $model.draft.pressure,
                     range: BrewDefaults.pressureRange,
                     onAdjusting: model.tileAdjusting,
-                    hint: GuidedText.hint(fromRecipe: model.espressoRecipe.pullPressure != nil, GuidedText.pressure(model.espressoPlan.pullPressure))
+                    hint: model.pullPressureHint
                 )
             }
         } footer: {

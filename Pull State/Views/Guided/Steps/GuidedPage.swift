@@ -117,6 +117,7 @@ struct GuidedNextButton: View {
             }
             .buttonStyle(GuidedPressStyle())
             .accessibilityLabel("Next: \(nextTitle)")
+            .accessibilityIdentifier("guided.next")
 
             Text("Next · \(nextTitle)".uppercased())
                 .font(PSFont.mono(10, weight: .semibold))

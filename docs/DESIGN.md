@@ -665,7 +665,7 @@ Guided-flow pieces in `Views/Guided/` (§3.1.1):
 - `GuidedPage.swift` — the page frame: a scrolling body with the round next arrow pinned in a footer (`GuidedScrollPage`, `GuidedNextButton`; `centred: true` sits a short page as a group a little above the middle, §3.1.1), primary and secondary buttons, the lead line, numbered instructions, footnotes and stat strips; `GuidedProgressDots` in `GuidedBrewSheet`
 - `Inputs/PSStopwatch.swift` — the stopwatch face (§6)
 - `Inputs/`: `PSWeightTile`, `PSKettleTile`, `PSGaugeTile` on `PSInputTileChrome` — square input tiles: a label, a line drawing (scale, kettle, pressure gauge with a needle), the value, a hint and a cue line ("hold & slide · tap to type", then "slide up or down · release to set" while sliding). The value keeps its design size at large text sizes so it never outgrows the tile. The kettle tile shows the user's unit (0.5 °C or 1 °F steps) and stores Celsius; the gauge steps 0.1 bar
-- `Inputs/DragAdjust.swift` — `.psDragAdjust`, the hold-and-slide gesture of the tiles: hold 0.25 s, then slide anywhere on screen; up raises the value, down lowers it. Slow movement moves one step per 10 pt; faster movement speeds up smoothly (up to 25× at 1500 pt/s), and a change of direction starts precise again. A tap opens a typed prompt instead. While sliding, the tile grows slightly (not under Reduce Motion), the page doesn't scroll and the sheet can't be swiped away. Haptics: an impact on entering, a selection tick per step, a firmer knock at either end of the range. VoiceOver gets an adjustable element (swipe up or down, about 100 steps across the range); a double-tap opens the typed prompt. The pure math is `DragAdjuster` (tuning in `DragAdjustTuning`), unit-tested
+- `Inputs/DragAdjust.swift` — `.psDragAdjust`, the hold-and-slide gesture of the tiles: hold 0.25 s, then slide anywhere on screen; up raises the value, down lowers it. Moving more than 10 pt before the hold is up leaves the touch to the page, which scrolls. The touch is decided by one UIKit recognizer, `HoldSlideGesture` (§15.8). Slow movement moves one step per 10 pt; faster movement speeds up smoothly (up to 25× at 1500 pt/s), and a change of direction starts precise again. A tap opens a typed prompt instead. While sliding, the tile grows slightly (not under Reduce Motion), the page doesn't scroll and the sheet can't be swiped away. Haptics: an impact on entering, a selection tick per step, a firmer knock at either end of the range. VoiceOver gets an adjustable element whose value includes the tile's hint (swipe up or down, about 100 steps across the range, or the matching stepper's step where one is given); a double-tap opens the typed prompt. The pure math is `DragAdjuster` (tuning in `DragAdjustTuning`), unit-tested
 - `Inputs/ValueEntryPrompt.swift` — `.psValueEntry`, the typed-value alert (decimal pad prefilled with the value, "Set" / "Cancel", a line such as "In g, from 0 to 1500."); also used by `StepperValueRow`. `ValueEntryParser` accepts "," or "." and a leading "~", clamps to the range and rounds to the field's decimals
 - `Steps/` — one view per page; `GuidedIllustrations.swift` holds the decorative line drawings (rinse, drawdown, puck prep), hidden from VoiceOver
 
@@ -987,7 +987,7 @@ Read-only thumbnails (Bean / Hardware overview rows, Source card pickers, the re
 
 ## 15. Behavioral Utilities
 
-Small pieces of UIKit-adjacent behavior live in `Utilities/` (§15.1, §15.2, §15.5, §15.6, §15.7). Each is a deliberate, narrow exception to "SwiftUI only" — kept tiny and isolated so the rest of the codebase stays declarative.
+Small pieces of UIKit-adjacent behavior live in `Utilities/` (§15.1, §15.2, §15.5, §15.6, §15.7, §15.8). Each is a deliberate, narrow exception to "SwiftUI only" — kept tiny and isolated so the rest of the codebase stays declarative.
 
 ### 15.1 Swipe-back fix (`Utilities/SwipeBackFix.swift`)
 
@@ -1021,6 +1021,10 @@ Two small pieces for the logging sheets (§3.1.1, §3.1.2):
 ### 15.7 Keyboard dismissal (`Utilities/DismissKeyboard.swift`)
 
 `dismissKeyboard()` sends `resignFirstResponder` up the responder chain, closing the keyboard whichever field has it. A logging form has many text fields spread over child views (grind, typed times, slider readouts), and SwiftUI can only unfocus a field through a `FocusState` they would all have to share. Manual Log calls it on a tap anywhere on the form and on Save; the guided sheet calls it when moving to the next page, on Save, on Review's Edit / Done, and when closing.
+
+### 15.8 Hold-and-slide recognizer (`Utilities/HoldSlideGesture.swift`)
+
+`HoldSlideGesture` is a `UIGestureRecognizerRepresentable` around one small `UIGestureRecognizer` subclass that decides a tile's touch by itself: lifted before `DragAdjustTuning.holdDuration` without moving → a tap; held that long within `holdSlop` → sliding starts and the finger is tracked anywhere on screen until it lifts; moved more than `holdSlop` first → the recognizer fails and the page's scroll view takes the touch. `psDragAdjust` (§5.3) turns its events into steps. It replaces a SwiftUI composition (a long press sequenced before a drag, exclusive with a tap) that swallowed every quick tap on iOS 26 and 27, so no tile opened its typed prompt. A second finger on the same tile is ignored; times are wall-clock seconds.
 
 ---
 
@@ -1098,6 +1102,8 @@ Pull State/
 │   ├── DataWiper.swift            (WipeScope + About → Wipe Data)
 │   ├── PSThumbnailCache.swift     (off-main ImageIO downsampling + NSCache)
 │   ├── HardwareCatalog.swift      (machines, brewers + grinders for the combobox)
+│   ├── HoldSlideGesture.swift     (the guided tiles' tap / hold-and-slide recognizer, §15.8)
+│   ├── UITestSupport.swift        (Debug only: the in-memory demo store the UI tests launch with)
 │   ├── SwipeBackFix.swift         (UINavigationController gesture delegate)
 │   └── SelectAllOnFocus.swift     (global UITextField observer)
 └── Views/
@@ -1114,6 +1120,7 @@ Pull State/
     ├── About/                     (AboutSheet — also defines ModeSwitch + TempUnitSwitch)
     └── Onboarding/                (OnboardingFlow + 4 step views; OnbCombobox/OnbField in OnbHardwareStep)
 
+Pull StateUITests/                 (XCUITest smoke tests: every guided control by tap and slide, each method end to end; WIKI.md §5)
 Pull StateTests/                   (Swift Testing, one file per area — WIKI.md §5: logging plans, the guided flow and timeline, the guided model, input math, entry drafts and saving, Source pre-selection, pour editing, the LOG tab's tap timing, recipe-prompt rules (espresso and pour over), Recipe codable, temperature conversion, catalog, formatters, model helpers, CSV export + file writing, shot re-filing + "Unknown" clean-up + backfill + bean delete and every wipe scope against an in-memory SwiftData store; LiveDeleteTests runs wipes and deletes under the real RootView in a window over an on-disk store with photos)
 ```
 

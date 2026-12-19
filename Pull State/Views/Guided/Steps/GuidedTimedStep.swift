@@ -90,8 +90,10 @@ struct GuidedTimedStep: View {
                     decimals: 0,
                     approximate: true,
                     hint: GuidedText.bloomHint(bloomWater: model.draft.bloomWater ?? 0, dose: model.draft.dose),
-                    isAdjusting: $model.isAdjusting
+                    voiceOverStep: BrewDefaults.PourOver.weightStepperStep,
+                    onAdjusting: model.tileAdjusting
                 )
+                .accessibilityIdentifier("guided.timed.bloom")
                 .frame(width: tile, height: tile)
             case .pour(let i):
                 PSWeightTile(
@@ -102,8 +104,10 @@ struct GuidedTimedStep: View {
                     decimals: 0,
                     approximate: true,
                     hint: GuidedText.pourHint(index: i, bloomWater: model.draft.bloomWater, weights: model.draft.pours.map(\.weight)),
-                    isAdjusting: $model.isAdjusting
+                    voiceOverStep: BrewDefaults.PourOver.weightStepperStep,
+                    onAdjusting: model.tileAdjusting
                 )
+                .accessibilityIdentifier("guided.timed.pour")
                 .frame(width: tile, height: tile)
             case .drawdown:
                 VStack(spacing: 10) {

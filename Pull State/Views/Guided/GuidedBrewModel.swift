@@ -42,9 +42,12 @@ final class GuidedBrewModel {
     private(set) var frozenElapsed: Double?
     /// The entry Review saved; nil before.
     private(set) var savedShot: Shot?
-    /// True while an input tile is being slid: scrolling and swipe-to-dismiss
-    /// are off, so the page can't move under the finger.
-    var isAdjusting = false
+    /// How many input tiles are being slid right now (two fingers can slide
+    /// two at once).
+    private(set) var adjustingCount = 0
+    /// True while any input tile is being slid: scrolling and
+    /// swipe-to-dismiss are off, so the page can't move under the finger.
+    var isAdjusting: Bool { adjustingCount > 0 }
     /// Review shows editable rows.
     var isEditingReview = false
     var showsDiscardConfirm = false
@@ -178,6 +181,11 @@ final class GuidedBrewModel {
         pourOverPlan = plan
         draft.bloomWater = plan.bloomWater
         draft.pours = plan.pours.map { PourStep(weight: $0.weight) }
+    }
+
+    /// A tile started (true) or stopped (false) being slid (`psDragAdjust`).
+    func tileAdjusting(_ active: Bool) {
+        adjustingCount = max(0, adjustingCount + (active ? 1 : -1))
     }
 
     // MARK: - Moving through the pages

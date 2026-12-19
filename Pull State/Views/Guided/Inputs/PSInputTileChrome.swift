@@ -10,7 +10,9 @@ import SwiftUI
 /// two-up width on an iPhone), so a lone tile at about 220 pt is simply
 /// larger. The hint line is always reserved, so tiles side by side line up
 /// whether or not they have one. Reads `\.psDragAdjustActive` from the
-/// `psDragAdjust` modifier around it to draw the active state.
+/// `psDragAdjust` modifier around it to draw the active state. The tile is
+/// one accessibility element (`psDragAdjust`), so the tile itself speaks the
+/// hint as part of its value (`GuidedText.spokenValue`).
 struct PSInputTileChrome<Art: View>: View {
     let label: String
     /// The number as shown, e.g. "~125" or "96.5".
@@ -74,7 +76,6 @@ struct PSInputTileChrome<Art: View>: View {
                     .lineLimit(1)
                     .minimumScaleFactor(0.6)
                     .padding(.horizontal, 10 * s)
-                    .accessibilityHidden(hint == nil)
 
                 Text(active ? "slide up or down · release to set" : "hold & slide · tap to type")
                     .font(PSFont.body(9 * s))

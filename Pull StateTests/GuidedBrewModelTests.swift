@@ -256,11 +256,27 @@ struct GuidedBrewModelTests {
 
     @Test func closingIsIgnoredWhileATileIsSlid() {
         let m = model(.pourOver)
-        m.isAdjusting = true
+        m.tileAdjusting(true)
         #expect(m.dismissLocked)
         var closed = false
         m.requestClose(context: context, settings: nil) { closed = true }
         #expect(!closed)
+    }
+
+    /// Two fingers on two tiles: lifting one keeps scrolling and
+    /// swipe-to-dismiss off until the other lifts too.
+    @Test func slidingTwoTilesStaysLockedUntilBothLift() {
+        let m = model(.pourOver)
+        m.tileAdjusting(true)
+        m.tileAdjusting(true)
+        m.tileAdjusting(false)
+        #expect(m.isAdjusting)
+        #expect(m.dismissLocked)
+        m.tileAdjusting(false)
+        #expect(!m.isAdjusting)
+        #expect(!m.dismissLocked)
+        m.tileAdjusting(false)
+        #expect(m.adjustingCount == 0)
     }
 
     /// Saved and on Rate: closes the sheet the way ✕ or a swipe would.

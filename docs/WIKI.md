@@ -9,7 +9,7 @@ The working reference for anyone (human or agent) touching this repo. DESIGN.md 
 | | |
 |---|---|
 | App | Pull State — local-only espresso shot logbook, with pour over brews too |
-| Platforms | iPhone (portrait only) + iPad (iOS / iPadOS 26.0+), single SwiftUI target + unit-test target |
+| Platforms | iPhone (portrait only) + iPad (iOS / iPadOS 26.0+), single SwiftUI target + unit-test and UI-test targets |
 | Stack | SwiftUI, SwiftData, StoreKit 2, PhotosUI, Swift 6 language mode. No third-party dependencies |
 | Bundle ID | `com.badc0ffe.pullstate` |
 | Team | ZWS3TP3W3Z |
@@ -25,9 +25,10 @@ The working reference for anyone (human or agent) touching this repo. DESIGN.md 
 pull-state/
 ├── CLAUDE.md                 project rules for Claude Code sessions
 ├── README.md / SECURITY.md / LICENSE
-├── Pull State.xcodeproj/     single target "Pull State", shared scheme "Pull State"
+├── Pull State.xcodeproj/     app target "Pull State" + two test targets, shared scheme "Pull State"
 ├── Pull State/               app sources (see §3)
 ├── Pull StateTests/          Swift Testing unit tests (one file per area, §5)
+├── Pull StateUITests/        XCUITest smoke tests of the touch controls and the logging flows (§5)
 ├── docs/
 │   ├── DESIGN.md             full design + behaviour spec (screens, logging flow, data model, guided timer, IAP)
 │   ├── WIKI.md               this file
@@ -46,7 +47,7 @@ Notes about a particular machine (build server, ship script, local paths) go in 
 | `Pull_StateApp.swift` | `@main`; builds the `ModelContainer`, installs `SelectAllOnFocus` |
 | `Models/` | SwiftData `@Model`s: `Shot` (espresso shot or pour over brew, by `method`), `Bean`, `Equipment`, `AppSettings`; value types `Recipe`, `PourOverRecipe`, `PourStep`, `BeanRatingPoint`; enums (incl. `BrewMethod`, `BrewStrength`); `PersistentModel.isDetached` (behind the display-safe `photo`) |
 | `Resources/` | `Theme.swift` (palette, fonts, formatters, env keys), `PullState.storekit` |
-| `Utilities/` | Logging rules as plain values: `BrewDefaults` (every tunable logging number), `BrewPlan` (suggested values), `GuidedBrew` (page order, one-button timeline), `GuidedFlow` (navigation, stopwatch cues, pour schedule), `GuidedText` (the guided flow's wording), `EntryDraft` (entry → `Shot`), `PourEditing` (pour editor rules, `PourFormat`), `RecipePromptEvaluator` (prompt rules). Also `StoreManager` (StoreKit 2), `ShotReassignment` (re-filing shots, "Unknown" clean-up, hardware backfill), `ShotCSV` (CSV export + file), `DataWiper` (Wipe Data scopes), `PSThumbnailCache`, `SeedData`, `HardwareCatalog`, and the UIKit utilities (§3) |
+| `Utilities/` | Logging rules as plain values: `BrewDefaults` (every tunable logging number), `BrewPlan` (suggested values), `GuidedBrew` (page order, one-button timeline), `GuidedFlow` (navigation, stopwatch cues, pour schedule), `GuidedText` (the guided flow's wording), `EntryDraft` (entry → `Shot`), `PourEditing` (pour editor rules, `PourFormat`), `RecipePromptEvaluator` (prompt rules). Also `StoreManager` (StoreKit 2), `ShotReassignment` (re-filing shots, "Unknown" clean-up, hardware backfill), `ShotCSV` (CSV export + file), `DataWiper` (Wipe Data scopes), `PSThumbnailCache`, `SeedData`, `HardwareCatalog`, `UITestSupport` (the UI tests' demo store, Debug builds only), and the UIKit utilities (§3) |
 | `Views/RootView.swift` | onboarding ↔ main switch, applies colour scheme |
 | `Views/MainTabView.swift` | the single `NavigationStack`, `NavRoute`, tab switch, About/Add sheets, the LOG tab's method menu |
 | `Views/Components/` | `PS*` design-system views (card, field, pill, stars, nav bar, tab bar, photo picker/crop/thumb, toggle, attention glow, layout); `EntryRatingFields` (rating block), `PourEditor`, the shared form rows `PSOptionalStepperRow`, `PSPhotoRow` and `PSNotesEditor`, `LogMethodMenu` (LOG tab menu + tap timing) |
@@ -66,7 +67,7 @@ Notes about a particular machine (build server, ship script, local paths) go in 
 2. **Design system via environment.** `\.psPalette` (resolved from `colorScheme`) and `\.psTempUnit` are injected once in `MainTabView`. Sheets do not inherit environment: every `.sheet { }` re-applies both.
 3. **SwiftData, local only.** Four models; bean→shots and equipment→shots are both nullify, and deleting a bean files its shots under "Unknown" (`ShotReassignment.deleteBean`). Photos use `@Attribute(.externalStorage)`. `AppSettings` is a singleton row created by `SeedData`.
 4. **`Recipe` and `PourOverRecipe` are Codable values** stored as JSON on `Bean` (one each per bag); every field optional, nil means "not specified". Temperatures are stored in Celsius everywhere and converted only at the UI edge.
-5. **Six deliberate UIKit exceptions**: five in `Utilities/` (swipe-back, select-all-on-focus, share sheet, the logging sheets' dismiss guard and the keep-awake, keyboard dismissal; DESIGN.md §15) and `SliderField` (pan recognizer). Everything else is SwiftUI.
+5. **Seven deliberate UIKit exceptions**: six in `Utilities/` (swipe-back, select-all-on-focus, share sheet, the logging sheets' dismiss guard and the keep-awake, keyboard dismissal, the guided tiles' hold-and-slide recognizer; DESIGN.md §15) and `SliderField` (pan recognizer). Everything else is SwiftUI.
 
 Read DESIGN.md §2–§6 before changing navigation, the logging flow, the data model, the recipe-prompt rules or the guided timer.
 
@@ -105,7 +106,10 @@ xcodebuild build -scheme "Pull State" -destination 'generic/platform=iOS' CODE_S
 
 # unit tests on the simulator (LiveDeleteTests also opens real windows in the test host;
 # -collect-test-diagnostics never stops a crashing test from hanging the run)
-xcodebuild test -scheme "Pull State" -destination 'platform=iOS Simulator,name=iPhone 17' -collect-test-diagnostics never
+xcodebuild test -scheme "Pull State" -destination 'platform=iOS Simulator,name=iPhone 17' -collect-test-diagnostics never -only-testing:"Pull StateTests"
+
+# UI smoke tests (a few minutes; see "UI tests" below for when to run them)
+xcodebuild test -scheme "Pull State" -destination 'platform=iOS Simulator,name=iPhone 17' -collect-test-diagnostics never -only-testing:"Pull StateUITests"
 ```
 
 The unit tests (Swift Testing, `Pull StateTests/`) cover the rules, one file per area:
@@ -129,6 +133,16 @@ The unit tests (Swift Testing, `Pull StateTests/`) cover the rules, one file per
 | `ReassignmentAndWipeTests` | re-filing shots, "Unknown" clean-up, backfill, bean delete, every wipe scope (in-memory store) |
 | `LiveDeleteTests` | wipes and deletes under the real `RootView` in a window over an on-disk store with photos |
 
+**UI tests** (`Pull StateUITests/`, XCUITest) drive the real app on the simulator: every touch control of the guided flow answers both a tap and its slide or stepper, and each method runs end to end to a saved entry in History. They take a few minutes, so they are not part of the every-commit gate: run them before an upload and whenever a change touches gestures, controls or navigation. The app starts from an in-memory demo store when launched with `-uiTestStore` (`Utilities/UITestSupport.swift`, compiled into Debug builds only), so the tests never see or change a real logbook.
+
+| File | Covers |
+|---|---|
+| `TouchAssertions` | the shared checks every control goes through: a tap opens the typed-value prompt, a hold-and-slide moves the value, a quick swipe leaves it alone, − / + move a stepper |
+| `PullStateApp` | launching with the demo store, starting the guided flow, moving page to page |
+| `GuidedPourOverUITests` | the pour over guide's controls page by page |
+
+To cover a new screen: give each control an `accessibilityIdentifier`, reach the screen through `PullStateApp`, and call the matching `Touch.assert…` for each control. A control with a new kind of touch gets one new `Touch` check, used everywhere that kind appears.
+
 - Releases are archived, signed with an App Store Connect API key and uploaded to TestFlight by the maintainer's release script, which is not part of this repo.
 - Build number (`CURRENT_PROJECT_VERSION`) is a `YYYYMMDDHHMM` timestamp set by the release script.
 - Marketing versions are `<YY>.<major>.<minor>` (1.0–1.4 were plain `1.x`). `YY` is the last two digits of the current year. `major` goes up only for major updates, with the maintainer's go-ahead, and never resets, not even on a new year. `minor` goes up with each meaningful change (usually each commit that changes the app, not a docs-only one) and goes back to 0 when `major` goes up: 26.2.0 → 26.2.1 → 26.3.0 → 27.3.1.
@@ -146,7 +160,7 @@ The shared scheme already selects `PullState.storekit` (Run → Options → Stor
 | Change what happens after Save Shot / Save Brew | `Views/Log/EntrySaver.swift` (the two-stage save and its alerts), `Utilities/RecipePromptEvaluator.swift` (prompt rules; DESIGN.md §3.1.5, tests in `RecipePromptEvaluatorTests`, `PourOverPromptEvaluatorTests`, `EntrySaverTests`) |
 | The guided flow (pages, order, back / next, closing) | `Views/Guided/GuidedBrewSheet.swift`, `GuidedBrewModel.swift`, `Steps/`; rules in `Utilities/GuidedBrew.swift` (`GuidedStep`, `BrewTimeline`) and `GuidedFlow.swift` (`GuidedFlow`); wording in `GuidedText.swift` (DESIGN.md §3.1.1) |
 | Timer / stopwatch guidance (taps, windows, cue texts, arcs) | `BrewTimeline` in `Utilities/GuidedBrew.swift`, `GuidedCues` + `PourOverSchedule` in `Utilities/GuidedFlow.swift`, the face in `Views/Guided/Inputs/PSStopwatch.swift`, windows in `BrewDefaults` (DESIGN.md §6) |
-| Hold-and-slide tiles, typed values | `Views/Guided/Inputs/DragAdjust.swift` (`DragAdjustTuning` for the feel), `PSInputTileChrome` + the weight / kettle / gauge tiles, `ValueEntryPrompt.swift` (tests in `GuidedInputTests`; DESIGN.md §5.3) |
+| Hold-and-slide tiles, typed values | `Views/Guided/Inputs/DragAdjust.swift` (`DragAdjustTuning` for the feel), the touch itself in `Utilities/HoldSlideGesture.swift` (DESIGN.md §15.8), `PSInputTileChrome` + the weight / kettle / gauge tiles, `ValueEntryPrompt.swift` (tests in `GuidedInputTests` and the UI tests; DESIGN.md §5.3) |
 | Starter values and suggested numbers | `Utilities/BrewDefaults.swift` (every tunable number), `Utilities/BrewPlan.swift` (how recipe and starter values combine; DESIGN.md §3.1.4, tests in `BrewPlanTests`) |
 | Manual Log | `Views/Log/ManualLogSheet.swift`, rows in `EntryValueRows.swift` (DESIGN.md §3.1.2) |
 | LOG tab menu (Espresso / Pour Over) | `Views/Components/LogMethodMenu.swift` (menu, layer, `LogTabTapDetector`), the LOG item in `PSTabBar.swift`, wiring in `MainTabView` (DESIGN.md §2, tests in `LogTabTapDetectorTests`) |

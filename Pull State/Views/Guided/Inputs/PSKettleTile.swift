@@ -9,7 +9,7 @@ struct PSKettleTile: View {
     let label: String
     @Binding var celsius: Double
     let rangeCelsius: ClosedRange<Double>
-    @Binding var isAdjusting: Bool
+    let onAdjusting: (Bool) -> Void
     var hint: String? = nil
 
     @Environment(\.psTempUnit) private var unit
@@ -19,13 +19,13 @@ struct PSKettleTile: View {
         label: String,
         celsius: Binding<Double>,
         rangeCelsius: ClosedRange<Double>,
-        isAdjusting: Binding<Bool>,
+        onAdjusting: @escaping (Bool) -> Void,
         hint: String? = nil
     ) {
         self.label = label
         self._celsius = celsius
         self.rangeCelsius = rangeCelsius
-        self._isAdjusting = isAdjusting
+        self.onAdjusting = onAdjusting
         self.hint = hint
     }
 
@@ -52,11 +52,11 @@ struct PSKettleTile: View {
         ) { stroke, lineWidth in
             KettleOutline(stroke: stroke, lineWidth: lineWidth)
         }
-        .psDragAdjust(value: shown, range: range, step: unit.inputStep, isAdjusting: $isAdjusting) {
+        .psDragAdjust(value: shown, range: range, step: unit.inputStep, onAdjusting: onAdjusting) {
             typing = true
         }
         .accessibilityLabel(label)
-        .accessibilityValue("\(number) degrees \(unit.pickerLabel)")
+        .accessibilityValue(GuidedText.spokenValue("\(number) degrees \(unit.pickerLabel)", hint: hint))
         .psValueEntry(isPresented: $typing, title: label, unit: unit.label, value: shown, range: range, decimals: decimals)
     }
 }

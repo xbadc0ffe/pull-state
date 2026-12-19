@@ -28,7 +28,7 @@ struct GuidedResultStep: View {
                     step: BrewDefaults.Espresso.yieldStep,
                     decimals: 1,
                     hint: GuidedText.yieldHint(target: model.targetYield, yield: model.draft.yield, dose: model.draft.dose),
-                    isAdjusting: $model.isAdjusting
+                    onAdjusting: model.tileAdjusting
                 )
                 .frame(width: min(Self.yieldTileMax, max(Self.yieldTileMin, h - Self.yieldTileRest)))
             }
@@ -38,14 +38,14 @@ struct GuidedResultStep: View {
                     label: "Pre-infusion",
                     value: $model.draft.preInfPressure,
                     range: BrewDefaults.pressureRange,
-                    isAdjusting: $model.isAdjusting,
+                    onAdjusting: model.tileAdjusting,
                     hint: GuidedText.hint(fromRecipe: model.espressoRecipe.preInfPressure != nil, GuidedText.pressure(model.espressoPlan.preInfPressure))
                 )
                 PSGaugeTile(
                     label: "Pull pressure",
                     value: $model.draft.pressure,
                     range: BrewDefaults.pressureRange,
-                    isAdjusting: $model.isAdjusting,
+                    onAdjusting: model.tileAdjusting,
                     hint: GuidedText.hint(fromRecipe: model.espressoRecipe.pullPressure != nil, GuidedText.pressure(model.espressoPlan.pullPressure))
                 )
             }

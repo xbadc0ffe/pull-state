@@ -26,7 +26,8 @@ struct Pull_StateApp: App {
             create: true
         )
 
-        let result = Self.makeContainer()
+        // UI tests only (`UITestSupport`, Debug builds): an in-memory demo store.
+        let result = UITestSupport.container().map { (container: $0, recovered: false) } ?? Self.makeContainer()
         container = result.container
         recoveredFromCorruptStore = result.recovered
         SelectAllOnFocus.install()

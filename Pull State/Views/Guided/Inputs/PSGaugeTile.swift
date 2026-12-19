@@ -7,7 +7,7 @@ struct PSGaugeTile: View {
     let label: String
     @Binding var value: Double
     let range: ClosedRange<Double>
-    @Binding var isAdjusting: Bool
+    let onAdjusting: (Bool) -> Void
     var hint: String? = nil
 
     @State private var typing = false
@@ -16,13 +16,13 @@ struct PSGaugeTile: View {
         label: String,
         value: Binding<Double>,
         range: ClosedRange<Double>,
-        isAdjusting: Binding<Bool>,
+        onAdjusting: @escaping (Bool) -> Void,
         hint: String? = nil
     ) {
         self.label = label
         self._value = value
         self.range = range
-        self._isAdjusting = isAdjusting
+        self.onAdjusting = onAdjusting
         self.hint = hint
     }
 
@@ -45,11 +45,11 @@ struct PSGaugeTile: View {
         ) { stroke, lineWidth in
             GaugeOutline(stroke: stroke, lineWidth: lineWidth, fraction: fraction, span: range.upperBound - range.lowerBound)
         }
-        .psDragAdjust(value: $value, range: range, step: BrewDefaults.pressureStep, isAdjusting: $isAdjusting) {
+        .psDragAdjust(value: $value, range: range, step: BrewDefaults.pressureStep, onAdjusting: onAdjusting) {
             typing = true
         }
         .accessibilityLabel(label)
-        .accessibilityValue("\(number) bar")
+        .accessibilityValue(GuidedText.spokenValue("\(number) bar", hint: hint))
         .psValueEntry(isPresented: $typing, title: label, unit: "bar", value: $value, range: range, decimals: 1)
     }
 }

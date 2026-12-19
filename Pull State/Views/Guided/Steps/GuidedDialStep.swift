@@ -50,15 +50,17 @@ struct GuidedDialStep: View {
                     step: isPourOver ? BrewDefaults.PourOver.doseStep : BrewDefaults.Espresso.doseStep,
                     decimals: 1,
                     hint: GuidedText.hint(fromRecipe: recipeHasDose, GuidedText.grams(model.suggestedDose)),
-                    isAdjusting: $model.isAdjusting
+                    onAdjusting: model.tileAdjusting
                 )
+                .accessibilityIdentifier("guided.dial.dose")
                 PSKettleTile(
                     label: "Water temp",
                     celsius: $model.draft.temp,
                     rangeCelsius: BrewDefaults.tempRange,
-                    isAdjusting: $model.isAdjusting,
+                    onAdjusting: model.tileAdjusting,
                     hint: GuidedText.hint(fromRecipe: recipeHasTemp, GuidedText.temperature(model.suggestedTemp, unit: tempUnit))
                 )
+                .accessibilityIdentifier("guided.dial.temp")
             }
             GuidedFootnote(
                 systemImage: isPourOver ? "scalemass" : "arrow.down.to.line",

@@ -141,8 +141,7 @@ private struct PSDragAdjustActiveKey: EnvironmentKey {
 extension EnvironmentValues {
     /// True inside a `psDragAdjust` view while its value is being slid, so
     /// the view's own drawing can show the active state (the tiles turn
-    /// their outline and readout accent). Setting it from outside also
-    /// shows the active look, for previews and screenshots.
+    /// their outline and readout accent).
     var psDragAdjustActive: Bool {
         get { self[PSDragAdjustActiveKey.self] }
         set { self[PSDragAdjustActiveKey.self] = newValue }
@@ -155,49 +154,51 @@ extension View {
     /// Hold about `DragAdjustTuning.holdDuration` inside the view to start;
     /// from then on the finger is tracked anywhere on screen until it lifts,
     /// and `DragAdjuster` turns its vertical movement into steps. A quick
-    /// tap calls `onTap` instead (the tiles open their type-a-value prompt).
-    /// `isAdjusting` is true while sliding, so the host can switch off
-    /// scrolling and swipe-to-dismiss. Haptics: a firm tap on entering, a
-    /// selection tick per step and a rigid knock at either end of `range`.
+    /// tap calls `onTap` instead (the tiles open their type-a-value prompt);
+    /// moving more than `DragAdjustTuning.holdSlop` before the hold is up
+    /// leaves the touch to the page (it scrolls). The touch is decided by
+    /// `HoldSlideGesture`. `onAdjusting` is called with true when sliding
+    /// starts and false when it ends, so the host can switch off scrolling
+    /// and swipe-to-dismiss. Haptics: a firm tap on entering, a selection
+    /// tick per step and a rigid knock at either end of `range`.
     ///
     /// The view becomes one adjustable accessibility element (swipe up or
-    /// down by `DragAdjuster.accessibilityStep`; double-tap calls `onTap`).
-    /// Add `.accessibilityLabel` and `.accessibilityValue` after this.
+    /// down by `voiceOverStep`, or `DragAdjuster.accessibilityStep` without
+    /// one; double-tap calls `onTap`). Add `.accessibilityLabel` and
+    /// `.accessibilityValue` after this.
     func psDragAdjust(
         value: Binding<Double>,
         range: ClosedRange<Double>,
         step: Double,
-        isAdjusting: Binding<Bool>,
+        voiceOverStep: Double? = nil,
+        onAdjusting: @escaping (Bool) -> Void,
         onTap: @escaping () -> Void
     ) -> some View {
         modifier(DragAdjustModifier(
             value: value,
             range: range,
             step: step,
-            isAdjusting: isAdjusting,
+            voiceOverStep: voiceOverStep,
+            onAdjusting: onAdjusting,
             onTap: onTap
         ))
     }
 }
 
-/// The gesture side of `psDragAdjust`: a long press sequenced before a
-/// global drag, exclusive with a tap, applied as a high-priority gesture so
-/// it wins over an enclosing scroll view once the hold has completed (moving
-/// more than `holdSlop` during the hold fails it and lets the page scroll).
+/// The value side of `psDragAdjust`: turns `HoldSlideGesture`'s events into
+/// value steps, the active look and the haptics.
 private struct DragAdjustModifier: ViewModifier {
     @Binding var value: Double
     let range: ClosedRange<Double>
     let step: Double
-    @Binding var isAdjusting: Bool
+    let voiceOverStep: Double?
+    let onAdjusting: (Bool) -> Void
     let onTap: () -> Void
 
     @State private var adjuster: DragAdjuster?
     @State private var stepTick = 0
     @State private var enterTick = 0
     @State private var limitTick = 0
-    /// Resets by itself when the gesture ends or is cancelled, which is the
-    /// safety net that always leaves adjust mode.
-    @GestureState private var holding = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private var active: Bool { adjuster != nil }
@@ -209,17 +210,20 @@ private struct DragAdjustModifier: ViewModifier {
             .scaleEffect(active && !reduceMotion ? 1.03 : 1)
             .animation(.snappy(duration: 0.18), value: active)
             .contentShape(Rectangle())
-            .highPriorityGesture(holdAndDrag.exclusively(before: TapGesture().onEnded { onTap() }))
-            .onChange(of: holding) { _, now in
-                if now { begin() } else { end() }
-            }
+            .gesture(HoldSlideGesture(
+                holdDuration: DragAdjustTuning.holdDuration,
+                slop: DragAdjustTuning.holdSlop,
+                onEvent: handle
+            ))
+            // Safety net: a tile that leaves the screen mid-slide (the page
+            // changed) still gives scrolling and swipe-to-dismiss back.
             .onDisappear { end() }
             .sensoryFeedback(.selection, trigger: stepTick)
             .sensoryFeedback(.impact(weight: .medium), trigger: enterTick)
             .sensoryFeedback(.impact(flexibility: .rigid, intensity: 1), trigger: limitTick)
             .accessibilityElement(children: .ignore)
             .accessibilityAdjustableAction { direction in
-                let a11yStep = DragAdjuster.accessibilityStep(range: range, step: step)
+                let a11yStep = voiceOverStep ?? DragAdjuster.accessibilityStep(range: range, step: step)
                 switch direction {
                 case .increment: value = DragAdjuster.stepped(value, by: 1, step: a11yStep, range: range)
                 case .decrement: value = DragAdjuster.stepped(value, by: -1, step: a11yStep, range: range)
@@ -230,34 +234,31 @@ private struct DragAdjustModifier: ViewModifier {
             .accessibilityHint("Swipe up or down to adjust. Double-tap to type a value.")
     }
 
-    private var holdAndDrag: some Gesture {
-        LongPressGesture(minimumDuration: DragAdjustTuning.holdDuration, maximumDistance: DragAdjustTuning.holdSlop)
-            .sequenced(before: DragGesture(minimumDistance: 0, coordinateSpace: .global))
-            .updating($holding) { state, holding, _ in
-                if case .second(true, _) = state { holding = true }
-            }
-            .onChanged { state in
-                guard case .second(true, let drag) = state else { return }
-                begin()
-                if let drag { apply(drag) }
-            }
-            .onEnded { _ in end() }
+    private func handle(_ event: HoldSlideEvent) {
+        switch event {
+        case .tap:
+            onTap()
+        case .began(let y, let time):
+            begin()
+            apply(translationY: y, time: time)
+        case .moved(let y, let time):
+            apply(translationY: y, time: time)
+        case .ended:
+            end()
+        }
     }
 
     private func begin() {
         guard adjuster == nil else { return }
         adjuster = DragAdjuster(value: value, range: range, step: step)
-        isAdjusting = true
+        onAdjusting(true)
         enterTick += 1
     }
 
-    private func apply(_ drag: DragGesture.Value) {
+    private func apply(translationY y: Double, time: TimeInterval) {
         guard var a = adjuster else { return }
         let before = a.value
-        let after = a.update(
-            translationY: Double(drag.translation.height),
-            time: drag.time.timeIntervalSinceReferenceDate
-        )
+        let after = a.update(translationY: y, time: time)
         adjuster = a
         guard after != before else { return }
         value = after
@@ -271,6 +272,6 @@ private struct DragAdjustModifier: ViewModifier {
     private func end() {
         guard adjuster != nil else { return }
         adjuster = nil
-        isAdjusting = false
+        onAdjusting(false)
     }
 }

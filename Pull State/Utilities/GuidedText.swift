@@ -242,3 +242,21 @@ enum GuidedText {
         seconds.map { "\(weight) · \(PSFmt.clock($0))" } ?? weight
     }
 }
+
+// MARK: - Spoken
+
+extension GuidedText {
+    /// A hint as VoiceOver should say it: "~" as "about", "+" as "plus",
+    /// " · " as a pause ("+85 g this pour" → "plus 85 g this pour").
+    static func spoken(_ text: String) -> String {
+        text.replacingOccurrences(of: "~", with: "about ")
+            .replacingOccurrences(of: "+", with: "plus ")
+            .replacingOccurrences(of: " · ", with: ", ")
+    }
+
+    /// A tile's VoiceOver value: the value, then its hint, if any.
+    static func spokenValue(_ value: String, hint: String?) -> String {
+        guard let hint, !hint.isEmpty else { return value }
+        return "\(value), \(spoken(hint))"
+    }
+}

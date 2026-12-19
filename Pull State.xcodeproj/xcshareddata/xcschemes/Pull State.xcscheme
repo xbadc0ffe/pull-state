@@ -41,6 +41,17 @@
                ReferencedContainer = "container:Pull State.xcodeproj">
             </BuildableReference>
          </TestableReference>
+         <TestableReference
+            skipped = "NO"
+            parallelizable = "NO">
+            <BuildableReference
+               BuildableIdentifier = "primary"
+               BlueprintIdentifier = "B8F62E000000000000000B01"
+               BuildableName = "Pull StateUITests.xctest"
+               BlueprintName = "Pull StateUITests"
+               ReferencedContainer = "container:Pull State.xcodeproj">
+            </BuildableReference>
+         </TestableReference>
       </Testables>
    </TestAction>
    <LaunchAction

@@ -12,6 +12,9 @@ import SwiftData
 /// Log is on first; a button opens its card, and a preloaded recipe with
 /// values shows its card straight away (`RecipeCards`).
 ///
+/// With anything entered, Cancel and swipe-down ask "Discard changes?"
+/// first (`psConfirmsDiscard`).
+///
 /// `onSaved` receives the new bean (already saved, so its id is permanent),
 /// letting the Source card (Manual Log, guided logging) and the shot editors
 /// select it straight away.
@@ -25,7 +28,8 @@ struct BeanAddForm: View {
 
     @Query private var existingBeans: [Bean]
 
-    @State private var draft = BeanFormDraft()
+    @State private var form = EditSession(BeanFormDraft())
+    @State private var askDiscard = false
     @State private var recipe: Recipe = Recipe()
     @State private var pourOverRecipe: PourOverRecipe = PourOverRecipe()
     /// Recipe cards opened with their "+" button; a card with values shows anyway.
@@ -36,8 +40,8 @@ struct BeanAddForm: View {
     private var nextBag: Int { settings.nextBagNumber }
 
     private var matchingBean: Bean? {
-        let n = draft.name.trimmingCharacters(in: .whitespaces).lowercased()
-        let r = draft.roaster.trimmingCharacters(in: .whitespaces).lowercased()
+        let n = form.value.name.trimmingCharacters(in: .whitespaces).lowercased()
+        let r = form.value.roaster.trimmingCharacters(in: .whitespaces).lowercased()
         guard !n.isEmpty, !r.isEmpty else { return nil }
         return existingBeans
             .filter {
@@ -60,7 +64,9 @@ struct BeanAddForm: View {
             PSPageBackground()
             VStack(spacing: 0) {
                 PSNavBar(title: "Add Bean") {
-                    PSNavTextButton(title: "Cancel", action: onCancel)
+                    PSNavTextButton(title: "Cancel") {
+                        if hasChanges { askDiscard = true } else { onCancel() }
+                    }
                 } trailing: {
                     PSNavTextButton(title: "Save", weight: .bold, action: save)
                 }
@@ -68,7 +74,7 @@ struct BeanAddForm: View {
 
                 ScrollView {
                     VStack(alignment: .leading, spacing: 18) {
-                        PSEditablePhotoHeader(data: $draft.photoData, label: "BAG PHOTO")
+                        PSEditablePhotoHeader(data: $form.value.photoData, label: "BAG PHOTO")
 
                         Text("BAG #\(nextBag) · AUTO")
                             .font(PSFont.mono(11, weight: .bold))
@@ -84,7 +90,7 @@ struct BeanAddForm: View {
                             )
 
                         ForEach(BeanFormCard.addOrder, id: \.self) { kind in
-                            BeanFormCard(kind: kind, draft: $draft)
+                            BeanFormCard(kind: kind, draft: $form.value)
                         }
 
                         let cards = RecipeCards(
@@ -111,13 +117,24 @@ struct BeanAddForm: View {
                 .scrollIndicators(.hidden)
             }
         }
-        .onChange(of: draft.name) { _, _ in preloadFromMatchingBeanIfNeeded() }
-        .onChange(of: draft.roaster) { _, _ in preloadFromMatchingBeanIfNeeded() }
+        .onChange(of: form.value.name) { _, _ in preloadFromMatchingBeanIfNeeded() }
+        .onChange(of: form.value.roaster) { _, _ in preloadFromMatchingBeanIfNeeded() }
         .psSaveFailedAlert(isPresented: $saveFailed)
+        .psConfirmsDiscard(
+            hasChanges: hasChanges,
+            isAsking: $askDiscard,
+            message: "Everything entered for this bean will be lost.",
+            onDiscard: onCancel
+        )
+    }
+
+    /// Anything entered (a recipe preloaded from a matching bag counts).
+    private var hasChanges: Bool {
+        form.hasChanges || !recipe.isEmpty || !pourOverRecipe.isEmpty
     }
 
     private func save() {
-        let bean = draft.makeBean(
+        let bean = form.value.makeBean(
             bagNumber: settings.takeNextBagNumber(),
             recipe: recipe,
             pourOverRecipe: pourOverRecipe

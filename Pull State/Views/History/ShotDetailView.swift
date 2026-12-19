@@ -12,7 +12,8 @@ import SwiftData
 ///
 /// View mode's numbers are `ShotNumbersCard`. Edit mode works on a
 /// `ShotEditDraft`, which loads the entry as stored and writes back only
-/// what changed. Espresso settings are the rows Manual Log uses
+/// what changed; with changes, a swipe back asks before discarding them
+/// (`psConfirmsDiscardOnSwipeBack`), while Cancel just leaves edit mode. Espresso settings are the rows Manual Log uses
 /// (`EspressoSettingsRows`); a brew's pours use `PourEditor`, and an old brew
 /// opens it with pours suggested from its water and pour count, kept only if
 /// the user changes them (`PourEditing.poursToSave`).
@@ -32,7 +33,8 @@ struct ShotDetailView: View {
     private var shot: Shot? { shots.first }
 
     /// The edit in progress; nil in view mode.
-    @State private var draft: ShotEditDraft?
+    @State private var edit: EditSession<ShotEditDraft>?
+    @State private var askDiscard = false
     @State private var showDeleteConfirm = false
     @State private var saveFailed = false
     @State private var showAddBean = false
@@ -54,21 +56,21 @@ struct ShotDetailView: View {
         ZStack {
             PSPageBackground()
             VStack(spacing: 0) {
-                PSNavBar(title: draft != nil ? "Edit \(noun)" : "\(noun.capitalized) detail") {
-                    if draft != nil {
-                        PSNavTextButton(title: "Cancel", muted: true) { draft = nil }
+                PSNavBar(title: edit != nil ? "Edit \(noun)" : "\(noun.capitalized) detail") {
+                    if edit != nil {
+                        PSNavTextButton(title: "Cancel", muted: true) { edit = nil }
                     } else {
                         PSNavBackButton { dismiss() }
                     }
                 } trailing: {
                     if let shot {
-                        if let draft {
+                        if let edit {
                             PSNavSaveButton {
-                                if commit(draft, into: shot) { self.draft = nil } else { saveFailed = true }
+                                if commit(edit.value, into: shot) { self.edit = nil } else { saveFailed = true }
                             }
                         } else {
                             PSNavTextButton(title: "Edit", weight: .semibold) {
-                                draft = ShotEditDraft(shot: shot)
+                                edit = EditSession(ShotEditDraft(shot: shot))
                             }
                         }
                     }
@@ -96,6 +98,12 @@ struct ShotDetailView: View {
             Text("This \(noun) will be permanently removed.")
         }
         .psSaveFailedAlert(isPresented: $saveFailed)
+        .psConfirmsDiscardOnSwipeBack(
+            hasChanges: edit?.hasChanges ?? false,
+            isAsking: $askDiscard,
+            message: "Your edits to this \(noun) will be lost.",
+            onDiscard: { dismiss() }
+        )
         .sheet(isPresented: $showAddBean) {
             if let settings = settingsQuery.first {
                 BeanAddForm(
@@ -103,7 +111,7 @@ struct ShotDetailView: View {
                     onCancel: { showAddBean = false },
                     onSaved: { bean in
                         showAddBean = false
-                        draft?.beanID = bean.persistentModelID
+                        edit?.value.beanID = bean.persistentModelID
                     }
                 )
                 .environment(\.psPalette, palette)
@@ -118,9 +126,9 @@ struct ShotDetailView: View {
                 onSaved: { item in
                     addHardwareKind = nil
                     switch item.kind {
-                    case .machine: draft?.machineID = item.persistentModelID
-                    case .brewer: draft?.brewerID = item.persistentModelID
-                    case .grinder: draft?.grinderID = item.persistentModelID
+                    case .machine: edit?.value.machineID = item.persistentModelID
+                    case .brewer: edit?.value.brewerID = item.persistentModelID
+                    case .grinder: edit?.value.grinderID = item.persistentModelID
                     }
                 }
             )
@@ -151,7 +159,7 @@ struct ShotDetailView: View {
                     MethodTag(size: 10)
                 }
 
-                if let draft = Binding($draft) {
+                if let draft = Binding($edit)?.value {
                     EntryRatingFields(
                         method: shot.method,
                         rating: draft.rating,
@@ -239,7 +247,7 @@ struct ShotDetailView: View {
 
     @ViewBuilder
     private func photoView(for shot: Shot) -> some View {
-        if let draft = Binding($draft) {
+        if let draft = Binding($edit)?.value {
             PSEditablePhotoHeader(data: draft.photoData, label: "\(noun.uppercased()) PHOTO")
         } else {
             PSPhotoThumb(data: shot.photo, label: "\(noun.uppercased()) PHOTO", radius: 14, hero: true)

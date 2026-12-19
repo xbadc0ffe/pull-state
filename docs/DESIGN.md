@@ -52,7 +52,7 @@ enum NavRoute: Hashable {
 }
 ```
 
-Detail views render their own `PSNavBar` with a round chevron back button (`PSNavBackButton`); while a detail page is in edit mode the back button is replaced by **Cancel** on the left, with the filled **Save** capsule on the right (§5.3). The system navigation bar is hidden via `.toolbar(.hidden, for: .navigationBar)`. Critically, **`.navigationBarBackButtonHidden(true)` is never called anywhere** — that modifier silently disables the interactive swipe-from-left pop gesture. To make swipe-back continue working even with a hidden toolbar, a `UINavigationController` extension (`Utilities/SwipeBackFix.swift`, see §15.1) installs itself as the `interactivePopGestureRecognizer` delegate.
+Detail views render their own `PSNavBar` with a round chevron back button (`PSNavBackButton`); while a detail page is in edit mode the back button is replaced by **Cancel** on the left, with the filled **Save** capsule on the right (§5.3). The system navigation bar is hidden via `.toolbar(.hidden, for: .navigationBar)`. Critically, **`.navigationBarBackButtonHidden(true)` is never called anywhere** — that modifier silently disables the interactive swipe-from-left pop gesture. To make swipe-back continue working even with a hidden toolbar, a `UINavigationController` extension (`Utilities/SwipeBackFix.swift`, see §15.1) installs itself as the `interactivePopGestureRecognizer` delegate. **Unsaved edits are never lost to a swipe.** On a detail page in edit mode (Bean, Shot, Hardware), Cancel leaves edit mode at once, but once anything differs from how the edit opened (or, on the Bean page, an open recipe card has changes), swiping back asks *"Discard changes?"* — *"Your edits to this shot will be lost."* (bean, brew, machine, …) — with **Discard** (leaves the page) and **Keep Editing** (`psConfirmsDiscardOnSwipeBack`, §15.1). The add forms (Add Bean, Add Hardware) ask the same before Cancel or a swipe-down throws away anything entered: *"Everything entered for this bean will be lost."* (`psConfirmsDiscard`, §15.6). "Changed" is one comparison against the values as opened (`EditSession`), so editing a value back counts as no change.
 
 Sheet presentations propagate `\.psPalette` and `\.psTempUnit` into the sheet's environment explicitly — sheets do not inherit environment by default in SwiftUI, so each `.sheet { … .environment(\.psPalette, palette).environment(\.psTempUnit, settings.temperatureUnit) }` block sets them.
 
@@ -328,7 +328,7 @@ Body (espresso): while the recipe has no values, "No espresso recipe yet." and a
 
 **Edit mode** — top-left **Edit** button toggles every row to an input bound to a draft recipe. **Save** writes the draft back to the bean via the JSON encode/decode path (only enabled when the draft differs from the saved recipe); **Cancel** leaves edit mode. The temperature row converts on display and on commit so the user always types in their chosen unit while storage stays in Celsius. A saved edit reloads the suggested values of the logging sheet underneath (§3.1.4): Manual Log at any time, the guided flow only before the clock starts; times, the rating, notes and the photo are never touched.
 
-**Closing with pending edits** — Cancel or × while the draft differs from the saved recipe shows *"Discard changes? Your edits to this recipe will be lost."*; its **Discard** drops the edits and closes the sheet. Clean closes go through immediately.
+**Closing with pending edits** — Cancel, × or a swipe-down while the draft differs from the saved recipe shows *"Discard changes? Your edits to this recipe will be lost."* (**Discard** / **Keep Editing**; swipe-down is held while there are changes, `psConfirmsDiscard`). After Cancel, Discard drops the edits and returns to the recipe; after × or a swipe it closes the sheet. Clean closes go through immediately.
 
 ### 3.8 Pour over
 
@@ -995,6 +995,8 @@ Small pieces of UIKit-adjacent behavior live in `Utilities/` (§15.1, §15.2, §
 
 `UINavigationController` retroactively conforms to `UIGestureRecognizerDelegate`, sets the `interactivePopGestureRecognizer.delegate` to `self` in `viewDidLoad` (skipping `UIImagePickerController` so system pickers are untouched), and returns `true` from `gestureRecognizerShouldBegin` only when the stack has more than one controller **and no push/pop transition is in flight** (`transitionCoordinator == nil`).
 
+The same callback holds the swipe on a page with unsaved edits (§2): `SwipeBackGuard`, an invisible `UIViewControllerRepresentable` the page puts in its background through `psConfirmsDiscardOnSwipeBack`, is active while the edit has changes; when the top page holds an active guard, `gestureRecognizerShouldBegin` calls the guard's `onAttempt` (the page shows "Discard changes?") and returns `false`. iOS 26's full-width content swipe (`interactiveContentPopGestureRecognizer`) doesn't go through this delegate, so an active guard switches it off and restores it when the guard turns off or the page goes away. `NavigationStack` has no hook of its own for this.
+
 Without this, hiding the toolbar with `.toolbar(.hidden, for: .navigationBar)` causes UIKit to disable the swipe-from-edge pop gesture (because the back button — its default trigger — isn't visible). Detail views hide the toolbar but **never** call `.navigationBarBackButtonHidden(true)`, which would silently break the gesture for a different reason.
 
 ### 15.2 Select-all-on-focus (`Utilities/SelectAllOnFocus.swift`)
@@ -1020,9 +1022,9 @@ If a fresh store can't be created after moving the old one aside, the app also r
 
 ### 15.6 Sheet dismiss guard and keeping the screen awake (`Utilities/SheetDismissGuard.swift`)
 
-Two small pieces for the logging sheets (§3.1.1, §3.1.2):
+Two small pieces for the sheets (§3.1.1, §3.1.2, §2):
 
-- **`SheetDismissGuard`** — SwiftUI's `.interactiveDismissDisabled` stops a swipe-down but gives no callback when the user tries one. This invisible `UIViewControllerRepresentable`, placed in the sheet's background, puts a coordinator in front of SwiftUI's own presentation-controller delegate: it reports `presentationControllerDidAttemptToDismiss` to the sheet (which then asks "Discard this brew?", or in the guided flow finishes the saved entry) and forwards every other delegate call unchanged, so SwiftUI keeps managing the sheet.
+- **`SheetDismissGuard`** — SwiftUI's `.interactiveDismissDisabled` stops a swipe-down but gives no callback when the user tries one. This invisible `UIViewControllerRepresentable`, placed in the sheet's background, puts a coordinator in front of SwiftUI's own presentation-controller delegate: it reports `presentationControllerDidAttemptToDismiss` to the sheet (which then asks "Discard this brew?", or in the guided flow finishes the saved entry) and forwards every other delegate call unchanged, so SwiftUI keeps managing the sheet. The add forms and the Recipe sheet use it through `.psConfirmsDiscard(hasChanges:isAsking:message:onDiscard:)`, which also holds the swipe while there are changes and shows the one "Discard changes?" alert (`psDiscardChangesAlert`: Discard / Keep Editing).
 - **`.psKeepsScreenAwake()`** — sets `UIApplication.isIdleTimerDisabled` while the view is on screen and restores the previous value when it leaves, so the phone doesn't lock mid-brew with wet hands. SwiftUI has no equivalent.
 
 ### 15.7 Keyboard dismissal (`Utilities/DismissKeyboard.swift`)
@@ -1111,7 +1113,7 @@ Pull State/
 │   ├── ShotReassignment.swift     (bulk/single re-filing of shots, "Unknown" clean-up, hardware backfill)
 │   ├── ShotCSV.swift              (CSV export format + writeFile for the share sheet)
 │   ├── ShareSheet.swift           (ShareSheetPresenter: UIActivityViewController for a file URL, §15.5)
-│   ├── SheetDismissGuard.swift    (swipe-down attempt callback + keep the screen awake, §15.6)
+│   ├── SheetDismissGuard.swift    (swipe-down attempt callback, psConfirmsDiscard + keep the screen awake, §15.6)
 │   ├── DismissKeyboard.swift      (resignFirstResponder up the chain, §15.7)
 │   ├── DataWiper.swift            (WipeScope + About → Wipe Data)
 │   ├── PSThumbnailCache.swift     (off-main ImageIO downsampling + NSCache)
@@ -1120,7 +1122,8 @@ Pull State/
 │   ├── BeanForm.swift             (RecipeCards: which recipe cards a bean shows; BeanFormDraft, the bean forms' draft)
 │   ├── HardwareForm.swift         (HardwareFormDraft, BackfillOffer)
 │   ├── HitArea.swift              (psExpandedHitArea: a larger tap area without moving anything)
-│   ├── SwipeBackFix.swift         (UINavigationController gesture delegate)
+│   ├── EditSession.swift          (a form's values as opened and as edited: "unsaved changes?")
+│   ├── SwipeBackFix.swift         (UINavigationController gesture delegate; SwipeBackGuard, §15.1)
 │   └── SelectAllOnFocus.swift     (global UITextField observer)
 └── Views/
     ├── RootView.swift             (onboarding ↔ main switch)

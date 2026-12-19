@@ -1,11 +1,13 @@
 import SwiftUI
 import SwiftData
 
-/// Full-screen Add Hardware sheet, kind-aware (machine, grinder or brewer). Name uses
+/// Add Hardware sheet, kind-aware (machine, grinder or brewer). Name uses
 /// `OnbCombobox` driven by `HardwareCatalog`; selecting a suggestion auto-fills
 /// the Brand field, but the user can also type a fully custom model. The
 /// photo header at the top goes through the standard `PSPhotoSourceMenu` →
-/// crop flow and is persisted as `Equipment.photoData` on save.
+/// crop flow and is persisted as `Equipment.photoData` on save. With
+/// anything entered, Cancel and swipe-down ask "Discard changes?" first
+/// (`psConfirmsDiscard`).
 ///
 /// After saving, if any logged shots have no item of this kind yet (only
 /// espresso shots count for a machine, only pour over brews for a brewer), the
@@ -25,6 +27,7 @@ struct HardwareAddForm: View {
     @Environment(\.psPalette) private var palette
 
     @State private var draft = HardwareFormDraft()
+    @State private var askDiscard = false
     @State private var savedItem: Equipment? = nil
     @State private var backfill: BackfillOffer? = nil
     @State private var showBackfill = false
@@ -43,7 +46,9 @@ struct HardwareAddForm: View {
             PSPageBackground()
             VStack(spacing: 0) {
                 PSNavBar(title: kind.addLabel) {
-                    PSNavTextButton(title: "Cancel", action: onCancel)
+                    PSNavTextButton(title: "Cancel") {
+                        if hasChanges { askDiscard = true } else { onCancel() }
+                    }
                 } trailing: {
                     PSNavTextButton(title: "Save", weight: .bold, action: save)
                 }
@@ -96,6 +101,12 @@ struct HardwareAddForm: View {
         } message: {
             Text(backfill?.message ?? "")
         }
+        .psConfirmsDiscard(
+            hasChanges: hasChanges,
+            isAsking: $askDiscard,
+            message: "Everything entered for this \(kind.singular.lowercased()) will be lost.",
+            onDiscard: onCancel
+        )
         .psSaveFailedAlert(isPresented: $saveFailed) {
             // A failed backfill (the item itself is saved) asks again.
             guard savedItem != nil else { return }
@@ -105,6 +116,9 @@ struct HardwareAddForm: View {
             }
         }
     }
+
+    /// Anything entered and not saved yet.
+    private var hasChanges: Bool { savedItem == nil && draft != HardwareFormDraft() }
 
     private func save() {
         // The backfill alert keeps the form on screen; never insert twice.

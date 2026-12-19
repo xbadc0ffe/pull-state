@@ -5,8 +5,10 @@ import SwiftData
 /// Log, guided Setup and Review), for the entry's brew method. Read mode
 /// shows the bean's recipe rows for that method (nil values render as "—"),
 /// or "+ … recipe" while that recipe is empty (`RecipeCards`); edit mode
-/// binds rows to a draft and commits on Save. Closing while
-/// edits are dirty triggers a discard-confirmation alert. Temperature rows convert
+/// binds rows to a draft and commits on Save. With unsaved edits, Cancel,
+/// ✕ and swipe-down ask "Discard changes?" (`psConfirmsDiscard`): Discard
+/// after Cancel returns to the recipe, after ✕ or a swipe it closes the
+/// sheet. Temperature rows convert
 /// to/from Celsius at the UI boundary so storage stays canonical. Rows are
 /// the shared `RecipeRows.swift` views, also used by `RecipeBlock`.
 struct RecipeSheet: View {
@@ -22,6 +24,9 @@ struct RecipeSheet: View {
     @State private var draft: Recipe = Recipe()
     @State private var pourOverDraft = PourOverRecipe()
     @State private var showDiscardAlert = false
+    /// Whether the pending "Discard changes?" came from ✕ or a swipe (close
+    /// the sheet) rather than Cancel (leave edit mode).
+    @State private var discardCloses = false
     @State private var saveFailed = false
 
     private var dirty: Bool {
@@ -63,6 +68,7 @@ struct RecipeSheet: View {
                 if editing {
                     PSNavTextButton(title: "Cancel", muted: true) {
                         if dirty {
+                            discardCloses = false
                             showDiscardAlert = true
                         } else {
                             editing = false
@@ -77,6 +83,7 @@ struct RecipeSheet: View {
                 }
                 PSNavCloseButton {
                     if editing && dirty {
+                        discardCloses = true
                         showDiscardAlert = true
                     } else {
                         onClose()
@@ -123,17 +130,25 @@ struct RecipeSheet: View {
             .scrollIndicators(.hidden)
         }
         .background(palette.surface)
-        .alert("Discard changes?", isPresented: $showDiscardAlert) {
-            Button("Cancel", role: .cancel) {}
-            Button("Discard", role: .destructive) {
+        .psConfirmsDiscard(
+            hasChanges: editing && dirty,
+            isAsking: Binding(
+                get: { showDiscardAlert },
+                set: { asking in
+                    // Only a swipe-down attempt asks through here (Cancel and
+                    // ✕ set the alert directly); like ✕, it closes the sheet.
+                    if asking { discardCloses = true }
+                    showDiscardAlert = asking
+                }
+            ),
+            message: "Your edits to this recipe will be lost.",
+            onDiscard: {
                 editing = false
                 draft = bean.recipe
                 pourOverDraft = bean.pourOverRecipe
-                onClose()
+                if discardCloses { onClose() }
             }
-        } message: {
-            Text("Your edits to this recipe will be lost.")
-        }
+        )
         .psSaveFailedAlert(isPresented: $saveFailed)
     }
 }

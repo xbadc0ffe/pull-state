@@ -6,7 +6,9 @@ import SwiftData
 /// each recipe card has its own separate Edit flow so users can adjust a
 /// recipe inline without entering the full edit. Edit mode shows the cards
 /// Add Bean uses (`BeanFormCard`) over a `BeanFormDraft`, which writes back
-/// only the fields that changed.
+/// only the fields that changed. With changes (or an inline recipe edit
+/// with changes), a swipe back asks before discarding them; Cancel just
+/// leaves edit mode.
 ///
 /// A bag has an espresso and a pour over recipe. A recipe card shows only
 /// when it has values or is being edited; otherwise a "+ … recipe" button
@@ -31,7 +33,8 @@ struct BeanDetailView: View {
     private var bean: Bean? { beans.first }
 
     /// Bean edit in progress; nil in view mode.
-    @State private var form: BeanFormDraft?
+    @State private var form: EditSession<BeanFormDraft>?
+    @State private var askDiscard = false
     @State private var draft: Recipe = Recipe()
     @State private var poDraft: PourOverRecipe = PourOverRecipe()
     @State private var showDeleteConfirm = false
@@ -59,12 +62,12 @@ struct BeanDetailView: View {
                     if let bean {
                         if let form {
                             PSNavSaveButton {
-                                form.apply(to: bean)
+                                form.value.apply(to: bean)
                                 if context.saveOrRollBack() { self.form = nil } else { saveFailed = true }
                             }
                         } else {
                             PSNavTextButton(title: "Edit", weight: .semibold) {
-                                form = BeanFormDraft(bean: bean)
+                                form = EditSession(BeanFormDraft(bean: bean))
                             }
                         }
                     }
@@ -95,6 +98,24 @@ struct BeanDetailView: View {
             Text(deleteMessage)
         }
         .psSaveFailedAlert(isPresented: $saveFailed)
+        .psConfirmsDiscardOnSwipeBack(
+            hasChanges: hasUnsavedChanges,
+            isAsking: $askDiscard,
+            message: "Your edits to this bean will be lost.",
+            onDiscard: { dismiss() }
+        )
+    }
+
+    /// Bean edit or an inline recipe edit with changes; a swipe back asks
+    /// before throwing them away.
+    private var hasUnsavedChanges: Bool {
+        if form?.hasChanges == true { return true }
+        guard let bean else { return false }
+        switch editingRecipe {
+        case .espresso: return draft != bean.recipe
+        case .pourOver: return poDraft != bean.pourOverRecipe
+        case nil: return false
+        }
     }
 
     @ViewBuilder
@@ -104,7 +125,7 @@ struct BeanDetailView: View {
                 bagPhoto(for: bean)
                     .padding(.bottom, 14)
 
-                if let form = Binding($form) {
+                if let form = Binding($form)?.value {
                     editFields(for: bean, form: form)
                 } else {
                     viewFields(for: bean)
@@ -119,7 +140,7 @@ struct BeanDetailView: View {
 
     @ViewBuilder
     private func bagPhoto(for bean: Bean) -> some View {
-        if let form = Binding($form) {
+        if let form = Binding($form)?.value {
             PSEditablePhotoHeader(data: form.photoData, label: "BAG PHOTO")
         } else {
             PSPhotoThumb(data: bean.photo, label: "BAG PHOTO", radius: 14, hero: true)

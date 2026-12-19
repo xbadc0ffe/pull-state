@@ -231,3 +231,39 @@ struct ShotEditDraftTests {
         #expect(draft.pours.map(\.weight) == [80, 300])
     }
 }
+
+/// "Unsaved changes?" for the forms that ask before discarding (`EditSession`):
+/// false as opened, true after an edit, false again once edited back.
+@MainActor
+struct EditSessionTests {
+    @Test func aShotEditHasChangesOnlyWhileItDiffers() {
+        let shot = Shot(method: .espresso, dose: 18, yield: 36, preInfPressure: 6)
+        var edit = EditSession(ShotEditDraft(shot: shot))
+        #expect(!edit.hasChanges)
+        edit.value.dose = 18.5
+        #expect(edit.hasChanges)
+        edit.value.dose = 18
+        #expect(!edit.hasChanges)
+    }
+
+    @Test func anOldBrewsSuggestedPoursAreNotAChange() {
+        let shot = Shot(method: .pourOver, dose: 20, water: 300, pourCount: 12)
+        var edit = EditSession(ShotEditDraft(shot: shot))
+        #expect(!edit.hasChanges)
+        edit.value.setBloomWater(40)
+        #expect(edit.hasChanges)
+    }
+
+    @Test func aNewBeanOrHardwareFormStartsUnchanged() {
+        var bean = EditSession(BeanFormDraft())
+        #expect(!bean.hasChanges)
+        bean.value.tastingTags.insert(.sweet)
+        #expect(bean.hasChanges)
+        bean.value.tastingTags.remove(.sweet)
+        #expect(!bean.hasChanges)
+
+        var hardware = EditSession(HardwareFormDraft())
+        hardware.value.photoData = Data([1])
+        #expect(hardware.hasChanges)
+    }
+}

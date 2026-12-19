@@ -151,7 +151,7 @@ Pull State/
 - `Assets.xcassets/badc0ffe-logo.imageset/` — one single-scale 452 px PNG, the About sheet's header.
 - `Assets.xcassets/AccentColor.colorset/` — the system accent; the app's own colours are in `PSPalette`.
 
-The asset catalog holds the only copies of the app's images.
+The asset catalogue holds the only copies of the app's images.
 
 ---
 
@@ -174,7 +174,7 @@ Read DESIGN.md §2–§6 before changing navigation, the logging flow, the data 
 This is the one home of the code rules; CLAUDE.md repeats only the ones an agent must never break.
 
 **Platform and dependencies**
-- SwiftUI only. UIKit views, view controllers and gesture recognizers are allowed only as small, documented utilities (§6), each explaining in its file header why SwiftUI can't do it. Plain UIKit value types (`UIImage`, `UIFontMetrics`) are fine anywhere.
+- SwiftUI only. UIKit views, view controllers and gesture recognisers are allowed only as small, documented utilities (§6), each explaining in its file header why SwiftUI can't do it. Plain UIKit value types (`UIImage`, `UIFontMetrics`) are fine anywhere.
 - No third-party packages, no network calls, no analytics.
 - No force unwraps in shipped code; unwrap with `if let` / `guard`.
 - No `print` or logging of any kind. No `UserDefaults`: settings live in `AppSettings`.
@@ -269,7 +269,7 @@ The unit tests (Swift Testing, `Pull StateTests/`) cover the rules, one file per
 | `OnboardingSetupTests` | what finishing onboarding saves: trimmed names, hardware only for the picked methods, a bag number only for a saved bean, the Log method, nothing saved twice |
 | `PSFlowLayoutTests` | the tag-cloud layout: lines fill before wrapping, an oversized item gets its own line, the measured size is the drawn size |
 | `PhotoCropTests` | the crop step's photo maths: preparing a picked or captured photo (downsampled once, upright), the square to cut, the stored 1200 px JPEG |
-| `ModelAndFormatTests` | `Recipe` Codable, temperature conversion, hardware catalog, formatters (entry counts included), shot pour data, model helpers (ratio, bean ratings and methods, `countNoun`), typed numbers, bag numbers, the settings row, the photo cache's cost |
+| `ModelAndFormatTests` | `Recipe` Codable, temperature conversion, hardware catalogue, formatters (entry counts included), shot pour data, model helpers (ratio, bean ratings and methods, `countNoun`), typed numbers, bag numbers, the settings row, the photo cache's cost |
 | `ShotCSVTests` | the CSV export's format and file |
 | `ReassignmentAndWipeTests` | re-filing entries, "Unknown" clean-up, backfill, bean delete, every wipe scope (in-memory store) |
 | `LiveDeleteTests` | wipes and deletes under the real `RootView` in a window over an on-disk store with photos |
@@ -330,9 +330,9 @@ The same callback holds the swipe on a page with unsaved edits (DESIGN.md §2.3)
 
 `dismissKeyboard()` sends `resignFirstResponder` up the responder chain, closing the keyboard whichever field has it. A logging form has many text fields spread over child views (grind, typed times, slider readouts), and SwiftUI can only unfocus a field through a `FocusState` they would all have to share. Manual Log calls it on a tap anywhere on the form and on Save; the guided sheet calls it when moving to the next page, on Save, on Review's Edit / Done, and when closing.
 
-### 6.6 Hold-and-slide recognizer (`Utilities/HoldSlideGesture.swift`)
+### 6.6 Hold-and-slide recogniser (`Utilities/HoldSlideGesture.swift`)
 
-`HoldSlideGesture` is a `UIGestureRecognizerRepresentable` around one small `UIGestureRecognizer` subclass that decides a tile's touch by itself: lifted before `DragAdjustTuning.holdDuration` without moving → a tap; held that long within `holdSlop` → sliding starts and the finger is tracked anywhere on screen until it lifts; moved more than `holdSlop` first → the recognizer fails and the page's scroll view takes the touch. `psDragAdjust` (DESIGN.md §5.3) turns its events into steps. SwiftUI's composed gestures (a long press sequenced before a drag, exclusive with a tap) swallowed quick taps, so a tile could not open its typed prompt. A second finger on the same tile is ignored; times are wall-clock seconds.
+`HoldSlideGesture` is a `UIGestureRecognizerRepresentable` around one small `UIGestureRecognizer` subclass that decides a tile's touch by itself: lifted before `DragAdjustTuning.holdDuration` without moving → a tap; held that long within `holdSlop` → sliding starts and the finger is tracked anywhere on screen until it lifts; moved more than `holdSlop` first → the recogniser fails and the page's scroll view takes the touch. `psDragAdjust` (DESIGN.md §5.3) turns its events into steps. SwiftUI's composed gestures (a long press sequenced before a drag, exclusive with a tap) swallow quick taps, so a tile couldn't open its typed prompt. A second finger on the same tile is ignored. Event times come from the ordinary clock (`Date.now`), which needs no privacy-manifest reason; a clock change mid-slide only upsets the speed of one step.
 
 ### 6.7 In the views
 

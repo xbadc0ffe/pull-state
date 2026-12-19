@@ -1,0 +1,22 @@
+#!/bin/zsh
+# Usage: scripts/simulator [major]
+# Prints the UDID of this project's own test simulator, creating it first if
+# needed: an iPhone 17 on the newest installed iOS <major>.x runtime, or on
+# the newest iOS runtime that has an iPhone 17 (no major given, or none of
+# that major installed). A device of its own keeps test runs off simulators
+# other runs are using. Set PS_SIMULATOR to another name to run two
+# checkouts side by side.
+set -eu
+runtime=$(xcrun simctl list runtimes available -j | jq -r --arg major "${1:-}" '
+    [.runtimes[] | select(.platform == "iOS" and any(.supportedDeviceTypes[]; .name == "iPhone 17"))]
+    | sort_by(.version | split(".") | map(tonumber))
+    | ((map(select($major != "" and (.version | startswith($major + ".")))) | last) // last)
+    | .identifier // empty')
+[[ -n $runtime ]] || { echo "simulator: no iOS runtime with an iPhone 17" >&2; exit 1; }
+
+# The runtime is part of the name, so a device on a removed runtime is never reused.
+name="${PS_SIMULATOR:-Pull State Tests} ${runtime##*.}"
+udid=$(xcrun simctl list devices available -j | jq -r --arg rt "$runtime" --arg name "$name" \
+    '.devices[$rt] // [] | map(select(.name == $name)) | first | .udid // empty')
+[[ -n $udid ]] || udid=$(xcrun simctl create "$name" "iPhone 17" "$runtime")
+print -r -- "$udid"

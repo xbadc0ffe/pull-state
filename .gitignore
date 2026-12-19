@@ -1,7 +1,11 @@
 # Personal / agent files
-prompts/
 .claude/
 CLAUDE.local.md
+
+# Secrets (only .example versions are committed)
+.env
+.env.*
+!.env.example
 
 # macOS
 .DS_Store
@@ -9,12 +13,18 @@ CLAUDE.local.md
 # Xcode user-specific data
 *.xcuserstate
 xcuserdata/
+
+# Build output (scripts/ builds into build/)
 DerivedData/
 build/
+*.xcresult
+*.xcarchive
+*.ipa
+*.dSYM
+*.dSYM.zip
 
 # Apple keys / signing
 *.p8
 *.p12
-AuthKey_*.p8
 *.cer
 *.mobileprovision

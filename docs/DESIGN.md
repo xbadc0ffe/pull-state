@@ -622,7 +622,7 @@ Active palette is delivered via SwiftUI environment (`\.psPalette`), resolved ag
 - **Body** — `.system(.default)` for general text
 - **Mono** — `.system(.monospaced)` for numeric values, timestamps, and small caps labels
 
-Sizes are explicit design-time points so the layout matches the visual prototype. `PSFont` scales each size with the user's Dynamic Type setting via `UIFontMetrics(forTextStyle: .body)`, capped at 1.5× so the fixed-size chrome (tab bar, 48 pt nav-bar icon buttons, the guided flow's stopwatch and input tiles) stays usable at accessibility sizes. (`Font.system(size:)` alone would be a fixed size.)
+Sizes are explicit points rather than system text styles. `PSFont` scales each size with the user's Dynamic Type setting via `UIFontMetrics(forTextStyle: .body)`, capped at 1.5× so the fixed-size chrome (tab bar, 48 pt nav-bar icon buttons, the guided flow's stopwatch and input tiles) stays usable at accessibility sizes. (`Font.system(size:)` alone would be a fixed size.)
 
 **Dates** follow the phone's region and its 12/24-hour setting through `PSFmt` (`Date.FormatStyle` on the autoupdating locale). Shot cards show the date and time, uppercased ("OCT 27, 2026 · 8:05 AM" in the US, "27 OCT 2026 · 08:05" in the UK); the shot detail adds seconds; Hardware "Date added" is the date alone; bean roast and purchase dates use the long style ("October 27, 2026"); rating-chart labels are month and day ("10/27" / "27/10"). Month names are English because the app is English-only. The CSV export alone uses a fixed ISO pattern (`yyyy-MM-dd HH:mm`) so spreadsheets parse it (§10.3).
 
@@ -635,7 +635,7 @@ Defined in `Views/Components/` and used everywhere:
 - `PSSectionLabel`, `PSDisplay`, `PSValueText`, `PSTextInput`
 - `PSPill` — capsule button with neutral/sour/perfect/bitter tone palette
 - `PSStars` — interactive or read-only star rating; VoiceOver reads one "Rating" element ("Not rated" at 0) that is adjustable when interactive, and each star is 44 pt tall to tap without looking bigger
-- `PSPlaceholder` — diagonal-stripe Canvas (mirrors the prototype's placeholder)
+- `PSPlaceholder` — diagonal-stripe Canvas, shown where a photo is missing
 - `PSPhotoThumb` — square thumbnail that decodes `Data?` into a `UIImage` and falls back to `PSPlaceholder` when the data is missing or undecodable; used by every photo display in the app (overview rows, Source pickers, detail-view hero photos, edit cards). Decoding goes through `Utilities/PSThumbnailCache.swift`: off the main actor, downsampled with ImageIO to 320 px (thumbnails) or 1700 px (`hero: true`), and cached by content hash (at most 400 images and 64 MB of decoded bitmaps), so list rows never decode full-size JPEGs on the main thread. The hash covers every byte, so each thumbnail makes its keys once per photo and keeps them in state rather than hashing on every redraw; a cache hit still paints in the first frame. The image is rendered with `.scaledToFit()` so any non-square photo sits as a centered rectangle inside the square slot with transparent space around it — no overflow into adjacent text
 - `PSPhotoCropSheet` — full-screen square-crop UI shown after every photo pick or capture (see §14)
 - `PSNavBar` — top bar with leading and trailing slots. `large: true` is the tab-screen style (48 pt `PSIconBtn`s in a row, 32 pt serif title underneath; History's Select is a `PSNavTextButton`, so tab-screen controls match the sub-pages'). The default compact style is for sub-pages (detail pages, add forms) and is sized by `PSNavMetrics` so the back arrow is easy to hit and the title easy to read: 48 pt round buttons, 22 pt semibold title, 21 pt text actions. A small custom `Layout` centres the title on the bar, or between the controls when one side is too wide, so it never runs under a button (it shrinks to 70 % and then truncates as a last resort). Its controls are shared components: `PSNavBackButton` (round chevron), `PSNavCloseButton` (round ✕ for the About, Recipe and guided-brew sheets), `PSNavTextButton` (Edit / Cancel / Save / Close; accent, or `muted` grey; 44 pt tall hit area) and `PSNavSaveButton` (filled capsule used while editing; `title:` makes it the crop screen's Done). The Filter, Sort and bulk-edit sheet headers and the photo crop screen use the same sizes
@@ -840,7 +840,7 @@ State persistence: on a verified purchase, `AppSettings.hasTipped` flips true. T
 
 ### 10.2 Local StoreKit testing
 
-`Resources/PullState.storekit` defines the product locally so the purchase sheet works in the Simulator without setting it up in App Store Connect. The shared **Pull State** scheme references it (Run → Options → StoreKit Configuration), so it is active for every Debug run out of the box. Archives ignore it; when the live product exists in App Store Connect with the same ID, the live store takes over automatically — no code change.
+`Resources/PullState.storekit` defines the product locally so the purchase sheet works in the Simulator without setting it up in App Store Connect. The shared **Pull State** scheme references it (Run → Options → StoreKit Configuration), so it is active for every Debug run out of the box. The file is excluded from the app target (a membership exception in `project.pbxproj`), so it is never copied into the app; when the live product exists in App Store Connect with the same ID, the live store takes over automatically — no code change.
 
 ### 10.3 Your data — export and wipe
 
@@ -1068,9 +1068,7 @@ Pull State is local-only by design. No accounts, no backend, no network requests
 - **Export is user-initiated** — About → Export Shots, after a confirmation, hands a CSV file to the system share sheet (§10.3). Pull State itself sends nothing anywhere; where the file goes (Files, AirDrop, Mail, …) is the user's choice. Photos are never included. `docs/privacy.html` says the same.
 - **StoreKit verification** — `Utilities/StoreManager.swift` switches on `VerificationResult` for both purchase and restore; unverified transactions are explicitly discarded. Restore uses `Transaction.currentEntitlements` (not a local flag). `AppSettings.hasTipped` is a UI cache that's re-derived from `currentEntitlements` on every About-sheet appear — never the source of truth.
 - **No logging** — there are zero `print` / `NSLog` / `os.Logger` / `debugPrint` calls in the codebase. If logging is ever introduced, gate it behind `#if DEBUG` and keep user content (bean names, notes, ratings, transaction data, photo bytes, sandbox paths) out of the log entirely.
-- **Repo hygiene** — `SECURITY.md` at the repo root documents the disclosure path. `.gitignore` covers `.DS_Store`, `xcuserdata/`, `*.xcuserstate`, `DerivedData/`, `*.p8` / `*.p12` / `AuthKey_*.p8`, `*.cer`, `*.mobileprovision`. `prompts/`, `.claude/` and `CLAUDE.local.md` (machine-specific notes) stay gitignored; `CLAUDE.md` is committed as the project's agent instructions.
-
-`REGISTER_APP_GROUPS = YES` is left in the build config in anticipation of the v2 Home Screen widget (§17) — without a matching `com.apple.security.application-groups` entitlement key, no app group is actually granted, so the flag is harmless until the widget lands.
+- **Repo hygiene** — `SECURITY.md` at the repo root documents the disclosure path. `.gitignore` keeps out signing material (`*.p8`, `*.p12`, `*.cer`, `*.mobileprovision`), `.env` files, build output (`build/`, `DerivedData/`, archives, `.ipa`, dSYMs, test results), Xcode user data and `.DS_Store`. `.claude/` and `CLAUDE.local.md` (machine-specific notes) stay gitignored; `CLAUDE.md` is committed as the project's agent instructions.
 
 ---
 
@@ -1161,6 +1159,6 @@ Pull StateUITests/                 (XCUITest smoke tests: every guided control b
 Pull StateTests/                   (Swift Testing, one file per area — WIKI.md §5: logging plans, the guided flow and timeline, the guided model, input math, entry drafts and saving, Source pre-selection, pour editing, the LOG tab's tap timing, recipe-prompt rules (espresso and pour over), Recipe codable, temperature conversion, catalog, formatters, model helpers, CSV export + file writing, shot re-filing + "Unknown" clean-up + backfill + bean delete and every wipe scope against an in-memory SwiftData store; LiveDeleteTests runs wipes and deletes under the real RootView in a window over an on-disk store with photos)
 ```
 
-Asset catalog: `Assets.xcassets/badc0ffe-logo.imageset/` (sourced from `branding/badc0ffe-logo.png`) — used by the About sheet header.
+Asset catalog: `Assets.xcassets/badc0ffe-logo.imageset/` (one single-scale 452 px PNG, drawn resizable) — used by the About sheet header. The asset catalog holds the only copies of the app's images.
 
-App icon: `Assets.xcassets/AppIcon.appiconset/` is a Single Size 1024×1024 universal-iOS set with two appearance slots — Any (light) → `AppIcon-light-1024.png`, Dark → `AppIcon-dark-1024.png`. Sourced from `branding/icon-light.png` and `branding/icon-dark.png`. No tinted variant. Xcode generates all derivative sizes from the 1024 source.
+App icon: `Assets.xcassets/AppIcon.appiconset/` is a Single Size 1024×1024 universal-iOS set with two appearance slots — Any (light) → `AppIcon-light-1024.png`, Dark → `AppIcon-dark-1024.png`. No tinted variant. Xcode generates all derivative sizes from the 1024 source.

@@ -1,0 +1,4 @@
+#!/bin/sh
+# Blocks a push when the gate fails (scripts/gate; WIKI.md §5). Turned on once
+# per clone with: git config core.hooksPath .githooks
+exec "$(git rev-parse --show-toplevel)/scripts/gate"

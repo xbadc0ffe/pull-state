@@ -1,0 +1,23 @@
+#!/bin/zsh
+# Usage: scripts/gate
+# The commit gate (WIKI.md §5): compiles the app and both test targets for the
+# iOS Simulator (Debug, no signing) and fails on any error or warning except
+# the appintentsmetadataprocessor notice. Full log: build/gate.log.
+set -u
+cd "${0:A:h}/.." || exit 1
+mkdir -p build
+log=build/gate.log
+start=$SECONDS
+xcodebuild build-for-testing -scheme "Pull State" \
+    -destination 'generic/platform=iOS Simulator' \
+    -derivedDataPath build/DerivedData CODE_SIGNING_ALLOWED=NO > $log 2>&1
+rc=$?
+# Indented lines are commands and the source excerpts under a diagnostic.
+problems=$(grep -E '\b(warning|error): ' $log | grep -vE '^ |appintentsmetadataprocessor' | sort -u)
+if (( rc == 0 )) && [[ -z $problems ]]; then
+    echo "gate: passed ($(( SECONDS - start )) s)"
+    exit 0
+fi
+if [[ -n $problems ]]; then print -r -- "$problems" | head -20; else tail -5 $log; fi
+echo "gate: FAILED (see $log)"
+exit 1

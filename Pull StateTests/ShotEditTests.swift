@@ -185,7 +185,7 @@ struct ShotEditDraftTests {
         }
     }
 
-    // MARK: Old brews (logged before per-pour data)
+    // MARK: - Old brews (logged before per-pour data)
 
     @Test func savingALegacyBrewWithUntouchedPoursChangesNothing() throws {
         let shot = Shot(method: .pourOver, dose: 20, water: 300, pourCount: 3)

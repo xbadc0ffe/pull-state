@@ -33,7 +33,7 @@ nonisolated enum PourEditing {
     /// in a suggested plan (`minPourTime` + `pourWait`, 30 s).
     static let fallbackTimeGap = BrewDefaults.PourOver.minPourTime + BrewDefaults.PourOver.pourWait
 
-    // MARK: Weights
+    // MARK: - Weights
 
     /// Sets pour `index` to `weight` (kept inside `weightRange`), with the
     /// other readings kept in order by the guided flow's rule
@@ -67,7 +67,7 @@ nonisolated enum PourEditing {
         return settingWeight(stepped(pours[index].weight, by: weightStep, up: up), at: index, in: pours, bloomWater: bloomWater)
     }
 
-    // MARK: Times
+    // MARK: - Times
 
     /// What pour `index` may end at: from the nearest recorded time before it
     /// to the nearest recorded time after it (unrecorded pours are skipped).
@@ -123,7 +123,7 @@ nonisolated enum PourEditing {
         pours.map { PourStep(weight: $0.weight, endTime: nil) }
     }
 
-    // MARK: Count
+    // MARK: - Count
 
     /// One more pour, 5 g above the last (the first suggested pour when the
     /// list is empty); nothing past the 6-pour limit. With `continueTimes`
@@ -152,7 +152,7 @@ nonisolated enum PourEditing {
         return Array(pours.dropLast())
     }
 
-    // MARK: Brews and recipes
+    // MARK: - Brews and recipes
 
     /// Pours to start the editor with for a brew logged before per-pour
     /// data: `PourOverPlan` over a recipe made of the brew's own values,
@@ -230,7 +230,7 @@ nonisolated enum PourEditing {
         return out
     }
 
-    // MARK: Helpers
+    // MARK: - Helpers
 
     /// The next multiple of `step` above (or below) `value`.
     static func stepped(_ value: Double, by step: Double, up: Bool) -> Double {

@@ -4,7 +4,7 @@ iOS/iPadOS espresso logbook. SwiftUI + SwiftData, single target, no dependencies
 
 ## Working here
 - Machine-specific notes (build machine, ship script, local paths) go in the git-ignored `CLAUDE.local.md`, never in this file or the docs.
-- Gate, before every commit: the compile check passes with no new warnings (needs Xcode on macOS): `xcodebuild build -scheme "Pull State" -destination 'generic/platform=iOS' CODE_SIGNING_ALLOWED=NO`. Before an upload, and when a change touches logic the unit tests cover, also run the unit tests (WIKI.md §5).
+- Gate, before every commit: `scripts/gate` passes (the app and both test targets compile with no warnings; needs Xcode on macOS). Before an upload, and when a change touches logic the unit tests cover, also run `scripts/test`; the UI tests (`scripts/uitest`) run as WIKI.md §5 says. WIKI.md §5 holds the commands and the one-time pre-push hook setup.
 - Versions are `<YY>.<major>.<minor>` (WIKI.md §5): the minor goes up with each meaningful change, not with each upload. The version lives in `MARKETING_VERSION` in `Pull State.xcodeproj/project.pbxproj` (app target); an upload uses the committed version. Major bumps are the user's call.
 - Commit messages follow the existing style: `v<version> <short summary>` for commits that raise the version (e.g. `v26.2.1 …`; older commits say `v1.x`), imperative otherwise.
 

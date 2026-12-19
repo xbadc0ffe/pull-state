@@ -60,7 +60,7 @@ enum TemperatureUnit: String, Codable, CaseIterable, Identifiable {
 /// Singleton row holding app-wide preferences: appearance, temperature unit,
 /// onboarding completion, monotonic bag counter, recipe-prompt toggle, the
 /// Log tab's brew method and tip-jar state. Created
-/// on first launch by `SeedData.installIfNeeded(context:)`.
+/// on first launch by `SettingsRow.installIfNeeded(context:)`.
 @Model
 final class AppSettings {
     var appearanceRaw: String

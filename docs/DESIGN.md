@@ -530,7 +530,7 @@ final class AppSettings {
 
 Computed: `appearance: AppearanceMode`, `temperatureUnit: TemperatureUnit`, `logMethod: BrewMethod` — get/set wrappers over the raw strings.
 
-`SeedData.installIfNeeded(context:)` runs in `RootView.task` and creates the `AppSettings` singleton if absent. The app starts empty — no demo beans, hardware, or shots. First bag added becomes `#1`.
+`SettingsRow.installIfNeeded(context:)` runs in `RootView.task` and creates the `AppSettings` singleton if absent. The app starts empty — no demo beans, hardware, or shots. First bag added becomes `#1`.
 
 ### 4.5 Recipe (value type)
 
@@ -1001,9 +1001,9 @@ Without this, hiding the toolbar with `.toolbar(.hidden, for: .navigationBar)` c
 
 A global, idempotent `install()` (called once from `Pull_StateApp.init()`) adds one notification observer — `UITextField.textDidBeginEditingNotification` — that calls `selectAll(_:)` on the field (only when the existing content is non-empty). The result: tapping any single-line numeric or text field with prior content immediately selects all of it, so the user's first keystroke replaces the value. Multi-line `UITextView`s (the Notes editors) are deliberately excluded — selecting a whole note on focus would make the first keystroke erase it.
 
-### 15.3 Seed data (`Utilities/SeedData.swift`)
+### 15.3 Settings row (`Utilities/SettingsRow.swift`)
 
-Creates the `AppSettings` singleton on first launch only. The app starts empty — no demo beans, hardware, or shots. Bag #1 is the user's first real bag.
+Creates the `AppSettings` singleton on first launch only: when counting the rows fails, it inserts nothing rather than risk a second row. The app starts empty — no demo beans, hardware, or shots. Bag #1 is the user's first real bag.
 
 ### 15.4 Store recovery (`Utilities/LogbookStore.swift`)
 
@@ -1102,10 +1102,11 @@ Pull State/
 │   ├── EntryDraft.swift           (the entry being logged; the only code that builds a Shot from one)
 │   ├── EntrySaving.swift          (the data side of saving an entry and answering a recipe prompt)
 │   ├── ContextSaving.swift        (saveOrRollBack / saveQuietly and the "Couldn't save" alert, §15.8)
+│   ├── TypedNumber.swift          (the one strict reader for typed numbers, §3.1.4)
 │   ├── LogbookStore.swift         (PullStateSchema, opening the store at launch and recovering from one that won't open, §15.4)
 │   ├── PourEditing.swift          (pour editor rules + PourFormat, the "~" display)
 │   ├── RecipePromptEvaluator.swift (pure Save/Adjust-recipe rules + apply strategies, espresso and pour over)
-│   ├── SeedData.swift             (creates AppSettings singleton)
+│   ├── SettingsRow.swift          (creates AppSettings singleton)
 │   ├── StoreManager.swift         (StoreKit 2, Transaction.updates listener, entitlement restore)
 │   ├── ShotReassignment.swift     (bulk/single re-filing of shots, "Unknown" clean-up, hardware backfill)
 │   ├── ShotCSV.swift              (CSV export format + writeFile for the share sheet)

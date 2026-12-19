@@ -3,7 +3,7 @@ import SwiftData
 
 /// Top-level scene content. Decides between onboarding and the main tab UI
 /// based on `AppSettings.hasCompletedOnboarding`, and applies the user's
-/// chosen `preferredColorScheme`. Triggers `SeedData.installIfNeeded` on
+/// chosen `preferredColorScheme`. Triggers `SettingsRow.installIfNeeded` on
 /// appear so the singleton settings row exists, and shows `storeNotice`
 /// (`LogbookStore`) once when the store didn't open normally.
 struct RootView: View {
@@ -29,7 +29,7 @@ struct RootView: View {
         }
         .preferredColorScheme(colorScheme)
         .task {
-            SeedData.installIfNeeded(context: context)
+            SettingsRow.installIfNeeded(context: context)
             shownNotice = storeNotice
         }
         .alert(

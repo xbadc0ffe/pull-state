@@ -320,3 +320,19 @@ struct BagNumberTests {
         #expect(settings.nextBagNumber == 13)
     }
 }
+
+/// The settings singleton: created once, never twice.
+struct SettingsRowTests {
+    @Test func theRowIsCreatedOnceAndKept() throws {
+        let container = try ModelContainer(for: PullStateSchema.schema, configurations: [ModelConfiguration(isStoredInMemoryOnly: true)])
+        let context = container.mainContext
+        SettingsRow.installIfNeeded(context: context)
+        let first = try #require(try context.fetch(FetchDescriptor<AppSettings>()).first)
+        first.nextBagNumber = 7
+        SettingsRow.installIfNeeded(context: context)
+        SettingsRow.installIfNeeded(context: context)
+        let rows = try context.fetch(FetchDescriptor<AppSettings>())
+        #expect(rows.count == 1)
+        #expect(rows.first?.nextBagNumber == 7)
+    }
+}

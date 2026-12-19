@@ -97,7 +97,7 @@ Pull State/
 │   ├── ShareSheet.swift           UIKit: the share sheet for the CSV file (§6.3)
 │   ├── SheetDismissGuard.swift    UIKit: swipe-down attempts on a sheet; keeping the screen awake (§6.4)
 │   ├── DismissKeyboard.swift      UIKit: closing the keyboard from anywhere (§6.5)
-│   └── HoldSlideGesture.swift     UIKit: the guided tiles' tap or hold-and-slide recognizer (§6.6)
+│   └── HoldSlideGesture.swift     UIKit: the guided tiles' tap or hold-and-slide recogniser (§6.6)
 └── Views/
     ├── RootView.swift             onboarding or the main screen, the colour scheme, the store notice
     ├── MainTabView.swift          the NavigationStack and NavRoute, the four tabs, the About and Add sheets, the LOG tab menu
@@ -133,16 +133,18 @@ Pull State/
     │   ├── GuidedBrewModel        the sheet's state and its rules
     │   ├── Inputs/                PSStopwatch, PSWeightTile, PSKettleTile, PSGaugeTile on PSInputTileChrome,
     │   │                          DragAdjust (psDragAdjust, DragAdjuster, DragAdjustTuning), ValueEntryPrompt
-    │   └── Steps/                 one view per page (Setup, Rinse, Dial In, Prep, the timed pages, Result,
-    │                              Review, Rate), GuidedPlanSheet (Setup's plan editor), GuidedPage (shared
-    │                              page pieces), GuidedIllustrations (line drawings)
+    │   └── Steps/                 one view per page: GuidedSetupStep, GuidedRinseStep, GuidedDialStep,
+    │                              GuidedPrepStep, GuidedTimedStep (every timed page), GuidedResultStep,
+    │                              GuidedReviewStep, GuidedRateStep; GuidedPlanSheet (Setup's plan editor),
+    │                              GuidedPage (shared page pieces), GuidedIllustrations (line drawings)
     ├── History/                   HistoryScreen, ShotCard (+ MethodTag), ShotDetailView, ShotNumbersCard,
     │                              ShotBulkEditSheet, FilterSheet, SortSheet, HistorySheetHeader
     ├── Beans/                     BeansScreen (+ BeanRowCard), BeanDetailView, BeanAddForm, BeanFormCards,
     │                              RecipeBlock, RecipeRows, RecipeSheet, RatingChart
     ├── Hardware/                  HardwareScreen (+ HardwareCard), HardwareDetailView, HardwareAddForm
     ├── About/                     AboutSheet, ExportShotsRow, WipeDataSection, TipJarSection
-    └── Onboarding/                OnboardingFlow (+ OnboardingSetup, what finishing saves) and the four step views
+    └── Onboarding/                OnboardingFlow (+ OnboardingSetup, what finishing saves) and the four steps:
+                                   OnbWelcomeStep, OnbHardwareStep, OnbBeanStep, OnbReadyStep
 ```
 
 ### 2.2 Assets

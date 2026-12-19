@@ -273,7 +273,7 @@ Section order, top to bottom — **Identity → Dates → Single Origin → Roas
 7. **Notes** — multi-line `TextEditor` over the card background
 8. **Recipes** — "+ Espresso recipe" / "+ Pour Over recipe" buttons, each opening its editable recipe block (§3.8)
 
-**Recipe preload from existing bag** — as the user types Name and Roaster, the form looks for an existing bean whose name AND roaster match (case-insensitive, trimmed); when a match is found, the most recent matching bean's `recipe` is copied into the draft. The match is tracked by `persistentModelID`, so re-typing the same combination never overwrites in-progress recipe edits, but switching to a different match does refresh. Save creates the bean (with optional `photoData` and `tastingTags`) and increments `nextBagNumber`. Cancel discards.
+**Recipe preload from existing bag** — as the user types Name and Roaster, the form looks for an existing bean whose name AND roaster match (case-insensitive, trimmed); when a match is found, the most recent matching bean's two recipes (`recipe` and `pourOverRecipe`) are copied into the draft. The match is tracked by `persistentModelID`, so re-typing the same combination never overwrites in-progress recipe edits, but switching to a different match does refresh. Save creates the bean (with optional `photoData` and `tastingTags`) and increments `nextBagNumber`. Cancel discards.
 
 ### 3.4 Hardware
 
@@ -640,7 +640,7 @@ struct PourOverRecipe {
 | `AppearanceMode`  | system, light, dark                                               | AppSettings.appearance                    |
 | `TemperatureUnit` | celsius, fahrenheit                                               | AppSettings.temperatureUnit; display only |
 
-Raw values are the stored form and never change. Screens show a `label` instead: `Extraction`, `Roast` and `BrewStrength` each spell theirs out (today the same words as the raw values), and the CSV export keeps the raw values. `TastingTag` exposes a `label: String` (capitalised rawValue, except "Tea-like" for `teaLike`, whose raw value is `tealike`) for display — the rawValue is lowercase so it persists cleanly. **Unknown raw values are silently dropped** on read via `compactMap(TastingTag.init(rawValue:))` — older shot records that referenced the previous tag set (Acidic / Bitter / Sour / Sweet / …) decode to an empty subset of the new set with no crash, no migration step, and no UI surfacing.
+Raw values are the stored form and never change. Screens show a `label` instead: `Extraction`, `Roast` and `BrewStrength` each spell theirs out (today the same words as the raw values), and the CSV export keeps the raw values. `TastingTag` exposes a `label: String` (capitalised rawValue, except "Tea-like" for `teaLike`, whose raw value is `tealike`) for display — the rawValue is lowercase so it persists cleanly. **Unknown raw values are silently dropped** on read via `compactMap(TastingTag.init(rawValue:))`, with no crash, no migration step and nothing shown.
 
 `TemperatureUnit` provides:
 - `label: String` — `"°C"` / `"°F"`, used as a unit suffix

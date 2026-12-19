@@ -33,3 +33,93 @@ nonisolated struct RecipeCards: Equatable, Sendable {
         return methods
     }
 }
+
+extension Bean {
+    /// The name a bean saved with a blank name gets (Add Bean, Bean edit).
+    static let untitledName = "Untitled"
+}
+
+/// A bean's editable details (Add Bean, and Bean detail's edit mode) as one
+/// value, so both forms save the same way and "was anything changed?" is a
+/// plain comparison against how the form opened. Roast and process are nil
+/// while unset (a quick-added bean) and are only written once picked. The
+/// name and roaster are trimmed on save; a blank name becomes "Untitled".
+struct BeanFormDraft: Equatable {
+    var name = ""
+    var roaster = ""
+    var singleOrigin = true
+    var roast: Roast? = .medium
+    var process: BeanProcess? = .washed
+    var processOther = ""
+    var roastDate: Date = .now
+    var purchaseDate: Date = .now
+    var notes = ""
+    var photoData: Data? = nil
+    var tastingTags: Set<TastingTag> = []
+
+    /// Add Bean's starting values: single origin, medium, washed, today.
+    init() {}
+
+    /// The bean as stored.
+    init(bean: Bean) {
+        name = bean.name
+        roaster = bean.roaster
+        singleOrigin = bean.singleOrigin
+        roast = bean.roastIfSet
+        process = bean.processIfSet
+        processOther = bean.processOther
+        roastDate = bean.roastDate
+        purchaseDate = bean.purchaseDate
+        notes = bean.notes
+        photoData = bean.photoData
+        tastingTags = Set(bean.tastingTags)
+    }
+
+    var savedName: String {
+        let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        return trimmed.isEmpty ? Bean.untitledName : trimmed
+    }
+
+    var savedRoaster: String { roaster.trimmingCharacters(in: .whitespacesAndNewlines) }
+
+    /// Tags in their stable order, as entries save theirs.
+    var orderedTags: [TastingTag] { TastingTag.allCases.filter(tastingTags.contains) }
+
+    /// A new bean from Add Bean.
+    func makeBean(bagNumber: Int, recipe: Recipe, pourOverRecipe: PourOverRecipe) -> Bean {
+        Bean(
+            name: savedName,
+            bagNumber: bagNumber,
+            roaster: savedRoaster,
+            singleOrigin: singleOrigin,
+            process: process ?? .washed,
+            processOther: processOther,
+            roast: roast ?? .medium,
+            roastDate: roastDate,
+            purchaseDate: purchaseDate,
+            notes: notes,
+            recipe: recipe,
+            pourOverRecipe: pourOverRecipe,
+            photoData: photoData,
+            tastingTags: orderedTags
+        )
+    }
+
+    /// Writes Bean edit into `bean`: only what differs, so an untouched field,
+    /// the tag order and the photo's external file stay exactly as stored.
+    /// Saving an edit also adopts an "Unknown" placeholder (`isPlaceholder`).
+    func apply(to bean: Bean) {
+        if name != bean.name { bean.name = savedName }
+        if roaster != bean.roaster { bean.roaster = savedRoaster }
+        if let roast, roast != bean.roastIfSet { bean.roast = roast }
+        if let process, process != bean.processIfSet { bean.process = process }
+        if processOther != bean.processOther { bean.processOther = processOther }
+        if singleOrigin != bean.singleOrigin { bean.singleOrigin = singleOrigin }
+        if roastDate != bean.roastDate { bean.roastDate = roastDate }
+        if purchaseDate != bean.purchaseDate { bean.purchaseDate = purchaseDate }
+        if notes != bean.notes { bean.notes = notes }
+        if photoData != bean.photoData { bean.photoData = photoData }
+        if tastingTags != Set(bean.tastingTags) { bean.tastingTags = orderedTags }
+        if bean.isPlaceholder { bean.isPlaceholder = false }
+    }
+}

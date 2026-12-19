@@ -1,7 +1,8 @@
 import SwiftUI
 import SwiftData
 
-/// Full-screen Add Bean sheet. Auto-stamps the next bag number, and as the
+/// Add Bean sheet: the cards Bean edit also uses (`BeanFormCard`) over a
+/// `BeanFormDraft`, then the recipes. Auto-stamps the next bag number, and as the
 /// user types Name + Roaster looks for an existing bean with the same
 /// (case-insensitive, trimmed) Name+Roaster — when one matches, its espresso
 /// and pour over recipes are copied into the drafts so a fresh bag of the same coffee inherits the
@@ -24,29 +25,19 @@ struct BeanAddForm: View {
 
     @Query private var existingBeans: [Bean]
 
-    @State private var name = ""
-    @State private var roaster = ""
-    @State private var singleOrigin = true
-    @State private var process: BeanProcess = .washed
-    @State private var processOther = ""
-    @State private var roast: Roast = .medium
-    @State private var roastDate: Date = .now
-    @State private var purchaseDate: Date = .now
-    @State private var notes = ""
+    @State private var draft = BeanFormDraft()
     @State private var recipe: Recipe = Recipe()
     @State private var pourOverRecipe: PourOverRecipe = PourOverRecipe()
     /// Recipe cards opened with their "+" button; a card with values shows anyway.
     @State private var openedRecipes: Set<BrewMethod> = []
-    @State private var photoData: Data? = nil
-    @State private var tastingTags: Set<TastingTag> = []
     @State private var preloadedFromBeanID: PersistentIdentifier? = nil
     @State private var saveFailed = false
 
     private var nextBag: Int { settings.nextBagNumber }
 
     private var matchingBean: Bean? {
-        let n = name.trimmingCharacters(in: .whitespaces).lowercased()
-        let r = roaster.trimmingCharacters(in: .whitespaces).lowercased()
+        let n = draft.name.trimmingCharacters(in: .whitespaces).lowercased()
+        let r = draft.roaster.trimmingCharacters(in: .whitespaces).lowercased()
         guard !n.isEmpty, !r.isEmpty else { return nil }
         return existingBeans
             .filter {
@@ -77,7 +68,7 @@ struct BeanAddForm: View {
 
                 ScrollView {
                     VStack(alignment: .leading, spacing: 18) {
-                        PSEditablePhotoHeader(data: $photoData, label: "BAG PHOTO")
+                        PSEditablePhotoHeader(data: $draft.photoData, label: "BAG PHOTO")
 
                         Text("BAG #\(nextBag) · AUTO")
                             .font(PSFont.mono(11, weight: .bold))
@@ -92,145 +83,8 @@ struct BeanAddForm: View {
                                     .strokeBorder(palette.accent, lineWidth: 0.5)
                             )
 
-                        PSSection("Identity") {
-                            PSCard {
-                                VStack(spacing: 0) {
-                                    PSField(label: "Bean Name") {
-                                        PSTextInput(text: $name, placeholder: "Black Gold", alignment: .trailing)
-                                    }
-                                    PSField(label: "Roaster", last: true) {
-                                        PSTextInput(text: $roaster, placeholder: "Onyx Coffee Lab", alignment: .trailing)
-                                    }
-                                }
-                            }
-                        }
-
-                        PSSection("Dates") {
-                            PSCard {
-                                VStack(spacing: 0) {
-                                    PSField(label: "Roast Date") {
-                                        DatePicker("", selection: $roastDate, displayedComponents: .date)
-                                            .datePickerStyle(.compact)
-                                            .labelsHidden()
-                                            .accentColor(palette.accent)
-                                    }
-                                    PSField(label: "Purchase Date", last: true) {
-                                        DatePicker("", selection: $purchaseDate, displayedComponents: .date)
-                                            .datePickerStyle(.compact)
-                                            .labelsHidden()
-                                            .accentColor(palette.accent)
-                                    }
-                                }
-                            }
-                        }
-
-                        PSSection("Single Origin") {
-                            PSCard {
-                                HStack {
-                                    Text("Single Origin")
-                                        .font(PSFont.body(13))
-                                        .foregroundStyle(palette.inkSoft)
-                                    Spacer()
-                                    PSToggle(isOn: $singleOrigin, label: "Single Origin")
-                                }
-                                .padding(.horizontal, 14)
-                                .padding(.vertical, 12)
-                            }
-                        }
-
-                        PSSection("Roast Level") {
-                            PSCard {
-                                HStack(spacing: 6) {
-                                    ForEach(Roast.allCases) { r in
-                                        PSPill(
-                                            label: r.rawValue,
-                                            active: roast == r,
-                                            horizontalPadding: 8,
-                                            verticalPadding: 9,
-                                            action: { roast = r }
-                                        )
-                                        .frame(maxWidth: .infinity)
-                                    }
-                                }
-                                .padding(.horizontal, 14)
-                                .padding(.vertical, 12)
-                            }
-                        }
-
-                        PSSection("Process") {
-                            PSCard {
-                                VStack(alignment: .leading, spacing: 0) {
-                                    FlowLayout(spacing: 6, lineSpacing: 8) {
-                                        ForEach(BeanProcess.allCases) { p in
-                                            PSPill(
-                                                label: p.rawValue,
-                                                active: process == p,
-                                                horizontalPadding: 12,
-                                                verticalPadding: 10,
-                                                action: {
-                                                    withAnimation(.easeInOut(duration: 0.2)) { process = p }
-                                                }
-                                            )
-                                        }
-                                    }
-                                    .frame(maxWidth: .infinity, alignment: .leading)
-                                    .padding(.horizontal, 14)
-                                    .padding(.vertical, 12)
-
-                                    if process == .other {
-                                        Rectangle()
-                                            .fill(palette.line)
-                                            .frame(height: 0.5)
-                                        PSField(label: "Specify process", last: true) {
-                                            PSTextInput(text: $processOther, placeholder: "e.g. Anaerobic", alignment: .trailing)
-                                        }
-                                    }
-                                }
-                            }
-                        }
-
-                        PSSection("Tasting Notes") {
-                            PSCard {
-                                FlowLayout(spacing: 6, alignment: .leading) {
-                                    ForEach(TastingTag.allCases) { tag in
-                                        PSPill(
-                                            label: tag.label,
-                                            active: tastingTags.contains(tag),
-                                            action: {
-                                                if tastingTags.contains(tag) {
-                                                    tastingTags.remove(tag)
-                                                } else {
-                                                    tastingTags.insert(tag)
-                                                }
-                                            }
-                                        )
-                                    }
-                                }
-                                .frame(maxWidth: .infinity, alignment: .leading)
-                                .padding(.horizontal, 14)
-                                .padding(.vertical, 12)
-                            }
-                        }
-
-                        PSSection("Notes") {
-                            PSCard {
-                                ZStack(alignment: .topLeading) {
-                                    if notes.isEmpty {
-                                        Text("Tasting notes from the bag…")
-                                            .font(PSFont.body(13.5))
-                                            .foregroundStyle(palette.inkMuted)
-                                            .padding(.horizontal, 4)
-                                            .padding(.top, 8)
-                                            .allowsHitTesting(false)
-                                    }
-                                    TextEditor(text: $notes)
-                                        .font(PSFont.body(13.5))
-                                        .foregroundStyle(palette.ink)
-                                        .scrollContentBackground(.hidden)
-                                        .frame(minHeight: 70)
-                                }
-                                .padding(8)
-                            }
+                        ForEach(BeanFormCard.addOrder, id: \.self) { kind in
+                            BeanFormCard(kind: kind, draft: $draft)
                         }
 
                         let cards = RecipeCards(
@@ -257,28 +111,16 @@ struct BeanAddForm: View {
                 .scrollIndicators(.hidden)
             }
         }
-        .onChange(of: name) { _, _ in preloadFromMatchingBeanIfNeeded() }
-        .onChange(of: roaster) { _, _ in preloadFromMatchingBeanIfNeeded() }
+        .onChange(of: draft.name) { _, _ in preloadFromMatchingBeanIfNeeded() }
+        .onChange(of: draft.roaster) { _, _ in preloadFromMatchingBeanIfNeeded() }
         .psSaveFailedAlert(isPresented: $saveFailed)
     }
 
     private func save() {
-        let trimmedName = name.trimmingCharacters(in: .whitespacesAndNewlines)
-        let bean = Bean(
-            name: trimmedName.isEmpty ? "Untitled" : trimmedName,
+        let bean = draft.makeBean(
             bagNumber: settings.takeNextBagNumber(),
-            roaster: roaster.trimmingCharacters(in: .whitespacesAndNewlines),
-            singleOrigin: singleOrigin,
-            process: process,
-            processOther: processOther,
-            roast: roast,
-            roastDate: roastDate,
-            purchaseDate: purchaseDate,
-            notes: notes,
             recipe: recipe,
-            pourOverRecipe: pourOverRecipe,
-            photoData: photoData,
-            tastingTags: TastingTag.allCases.filter(tastingTags.contains)
+            pourOverRecipe: pourOverRecipe
         )
         context.insert(bean)
         guard context.saveOrRollBack() else {

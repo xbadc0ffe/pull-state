@@ -163,7 +163,7 @@ struct BeanDetailView: View {
                 .padding(.top, 8)
         }
 
-        FlowLayout(spacing: 6, lineSpacing: 6, alignment: .leading) {
+        PSFlowLayout(spacing: 6, lineSpacing: 6, alignment: .leading) {
             if let roast = bean.roastIfSet {
                 PSRoastBadge(level: roast)
             }
@@ -371,7 +371,7 @@ struct BeanDetailView: View {
         PSSection("Process", topPad: 18) {
             PSCard {
                 VStack(alignment: .leading, spacing: 0) {
-                    FlowLayout(spacing: 6, lineSpacing: 8) {
+                    PSFlowLayout(spacing: 6, lineSpacing: 8) {
                         ForEach(BeanProcess.allCases) { p in
                             PSPill(
                                 label: p.rawValue,
@@ -415,7 +415,7 @@ struct BeanDetailView: View {
 
         PSSection("Tasting Notes", topPad: 18) {
             PSCard {
-                FlowLayout(spacing: 6, alignment: .leading) {
+                PSFlowLayout(spacing: 6, alignment: .leading) {
                     ForEach(TastingTag.allCases) { tag in
                         PSPill(
                             label: tag.label,

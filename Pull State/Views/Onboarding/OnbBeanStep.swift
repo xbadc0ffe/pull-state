@@ -18,8 +18,8 @@ struct OnbBeanStep: View {
             .padding(.top, 12)
 
             VStack(alignment: .leading, spacing: 16) {
-                OnbField(label: "Bean Name", text: $bean.name, placeholder: "e.g. Black Gold")
-                OnbField(label: "Roaster", text: $bean.roaster, placeholder: "e.g. Onyx Coffee Lab")
+                PSLabeledField(label: "Bean Name", text: $bean.name, placeholder: "e.g. Black Gold")
+                PSLabeledField(label: "Roaster", text: $bean.roaster, placeholder: "e.g. Onyx Coffee Lab")
 
                 VStack(alignment: .leading, spacing: 8) {
                     PSSectionLabel("Roast Level")

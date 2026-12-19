@@ -2,7 +2,7 @@ import SwiftUI
 import SwiftData
 
 /// Full-screen Add Hardware sheet, kind-aware (machine, grinder or brewer). Name uses
-/// `OnbCombobox` driven by `HardwareCatalog`; selecting a suggestion auto-fills
+/// `PSCombobox` driven by `HardwareCatalog`; selecting a suggestion auto-fills
 /// the Brand field, but the user can also type a fully custom model. The
 /// photo header at the top goes through the standard `PSPhotoSourceMenu` →
 /// crop flow and is persisted as `Equipment.photoData` on save.
@@ -59,7 +59,7 @@ struct HardwareAddForm: View {
 
                         PSSection(kind == .machine ? "Espresso Machine" : kind.singular) {
                             VStack(alignment: .leading, spacing: 12) {
-                                OnbCombobox(
+                                PSCombobox(
                                     label: "Name",
                                     text: $name,
                                     placeholder: "Search or type a model…",
@@ -70,7 +70,7 @@ struct HardwareAddForm: View {
                                         }
                                     }
                                 )
-                                OnbField(label: "Brand", text: $brand, placeholder: "e.g. \(kind.exampleBrandPlaceholder)")
+                                PSLabeledField(label: "Brand", text: $brand, placeholder: "e.g. \(kind.exampleBrandPlaceholder)")
                             }
                         }
 

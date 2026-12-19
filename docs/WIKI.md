@@ -49,13 +49,13 @@ Notes about a particular machine (build server, ship script, local paths) go in 
 | `Utilities/` | Logging rules as plain values: `BrewDefaults` (every tunable logging number), `BrewPlan` (suggested values), `GuidedBrew` (page order, one-button timeline), `GuidedFlow` (navigation, stopwatch cues, pour schedule), `GuidedText` (the guided flow's wording), `EntryDraft` (entry → `Shot`), `EntrySaving` (the data side of saving an entry), `ContextSaving` (`saveOrRollBack` / `saveQuietly`, the "Couldn't save" alert), `TypedNumber` (reading typed numbers), `PourEditing` (pour editor rules, `PourFormat`), `RecipePromptEvaluator` (prompt rules). Also `LogbookStore` (opening the store, `PullStateSchema`, recovery; DESIGN.md §15.4), `StoreManager` (StoreKit 2), `ShotReassignment` (re-filing shots, "Unknown" clean-up, hardware backfill), `ShotCSV` (CSV export + file), `DataWiper` (Wipe Data scopes), `PSThumbnailCache`, `SettingsRow`, `HardwareCatalog`, and the UIKit utilities (§3) |
 | `Views/RootView.swift` | onboarding ↔ main switch, applies colour scheme |
 | `Views/MainTabView.swift` | the single `NavigationStack`, `NavRoute`, tab switch, About/Add sheets, the LOG tab's method menu |
-| `Views/Components/` | `PS*` design-system views (card, field, pill, stars, nav bar, tab bar, photo picker/crop/thumb, toggle, segmented switch, hit area, attention glow, layout); `EntryRatingFields` (rating block), `PourEditor`, the shared form rows `PSOptionalStepperRow`, `PSPhotoRow` and `PSNotesEditor`, `LogMethodMenu` (LOG tab menu + tap timing) |
+| `Views/Components/` | `PS*` design-system views (card, field, labelled field, combobox, pill, stars, nav bar, tab bar, round button, photo picker/crop/thumb, toggle, segmented switch, hit area, attention glow, flow layout, page background, content column); `EntryRatingFields` (rating block), `PourEditor`, the shared form rows `PSOptionalStepperRow`, `PSPhotoRow` and `PSNotesEditor`, `LogMethodMenu` (LOG tab menu + tap timing) |
 | `Views/Log/` | Log tab: `LogScreen` (Start and Manual Log buttons), `ManualLogSheet`, `EntrySaver` (two-stage save + alerts), `SourcePickerCard` (+ `SourceSelection`), `EntryValueRows` (`StepperValueRow`, `TimeEntryRow`), `PickerRow`, `GrindSettingField`, `SliderField` |
 | `Views/Guided/` | the guided flow: `GuidedBrewSheet`, `GuidedBrewModel`; `Inputs/` (stopwatch, weight / kettle / gauge tiles, hold-and-slide gesture, typed-value prompt); `Steps/` (one view per page, shared page pieces, line drawings) |
 | `Views/History/` | History tab (with Select mode), `ShotCard`, `ShotDetailView`, `ShotBulkEditSheet`, filter + sort sheets |
 | `Views/Beans/` | Beans tab, `BeanDetailView`, `BeanAddForm`, `RecipeRows` (shared), `RecipeBlock`, `RecipeSheet`, `RatingChart` |
 | `Views/Hardware/` | Hardware tab, detail, add form |
-| `Views/Onboarding/` | four-step onboarding; also home of `OnbField` / `OnbCombobox` |
+| `Views/Onboarding/` | four-step onboarding and `OnboardingSetup` (what finishing saves) |
 | `Views/About/` | `AboutSheet` and its sections: `ExportShotsRow`, `WipeDataSection`, `TipJarSection` |
 
 ---
@@ -92,6 +92,7 @@ Read DESIGN.md §2–§6 before changing navigation, the logging flow, the data 
 - Pour over water weights (bloom water, pour readings, total water) display with "~" (`PourFormat`, the `approximate:` option of tiles and rows); the dose and espresso numbers never do.
 - Pure logic (recipe prompt rules, logging plans, the timeline and page flow, pour editing, gesture math, conversions, formatters) gets a unit test in `Pull StateTests`.
 - Doc comments on every type explain *why* it exists; keep them current when behaviour changes.
+- Naming: shared design-system views in `Views/Components/` carry the `PS` prefix (`PSCard`, `PSLabeledField`, `PSFlowLayout`); shared pieces of one feature are named for it (`EntryRatingFields`, `PourEditor`, `LogMethodMenu`). Exceptions: `IconChip` and `StatCard`. A file is named after its main type; small companions (`PSNavMetrics`, `PSSection`) may share it. A view used by more than one screen folder lives in `Views/Components/`.
 - When a screen's behaviour changes, update the matching DESIGN.md section in the same commit.
 
 ---
@@ -126,7 +127,7 @@ The unit tests (Swift Testing, `Pull StateTests/`) cover the rules, one file per
 | `LogTabTapDetectorTests` | the LOG tab's tap, double tap and hold timing |
 | `RecipePromptEvaluatorTests`, `PourOverPromptEvaluatorTests` | Save / Adjust recipe rules and what they write |
 | `OnboardingSetupTests` | what finishing onboarding saves: trimmed names, hardware only for the picked methods, a bag number only for a saved bean, the Log method, nothing saved twice |
-| `FlowLayoutTests` | the tag-cloud layout: lines fill before wrapping, an oversized item gets its own line, the measured size is the drawn size |
+| `PSFlowLayoutTests` | the tag-cloud layout: lines fill before wrapping, an oversized item gets its own line, the measured size is the drawn size |
 | `PhotoCropTests` | the crop step's photo maths: preparing a picked or captured photo (downsampled once, upright), the square to cut, the stored 1200 px JPEG |
 | `ModelAndFormatTests` | `Recipe` Codable, temperature conversion, hardware catalog, formatters (incl. entry counts), shot pour data, model helpers (ratio, bean ratings and methods, `countNoun`), typed numbers, bag numbers, the settings row, the photo cache's cost |
 | `ShotCSVTests` | CSV export format and file |

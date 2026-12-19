@@ -68,7 +68,7 @@ struct EntryRatingFields: View {
 
     private var tastingSection: some View {
         PSSection("Tasting notes") {
-            FlowLayout(spacing: 6, alignment: .center) {
+            PSFlowLayout(spacing: 6, alignment: .center) {
                 ForEach(TastingTag.allCases) { tag in
                     PSPill(
                         label: tag.label,

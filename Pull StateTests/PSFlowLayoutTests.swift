@@ -3,11 +3,11 @@ import Testing
 import UIKit
 @testable import Pull_State
 
-/// `FlowLayout` reports the size it draws: lines break the same way when
+/// `PSFlowLayout` reports the size it draws: lines break the same way when
 /// measuring and when placing.
-struct FlowLayoutTests {
+struct PSFlowLayoutTests {
     private func size(width: CGFloat, items: [CGFloat]) -> CGSize {
-        let cloud = FlowLayout(spacing: 8, lineSpacing: 8) {
+        let cloud = PSFlowLayout(spacing: 8, lineSpacing: 8) {
             ForEach(Array(items.enumerated()), id: \.offset) { _, w in
                 Color.clear.frame(width: w, height: 20)
             }

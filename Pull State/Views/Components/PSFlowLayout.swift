@@ -9,7 +9,7 @@ import SwiftUI
 /// difference. SwiftUI's built-in `LazyVGrid` would force all items
 /// to the widest column — this layout sizes each pill to its label and wraps
 /// freely.
-struct FlowLayout: Layout {
+struct PSFlowLayout: Layout {
     var spacing: CGFloat = 8
     var lineSpacing: CGFloat = 8
     var alignment: HorizontalAlignment = .leading

@@ -208,7 +208,7 @@ struct ShotDetailView: View {
                                 .font(PSFont.body(12))
                                 .foregroundStyle(palette.inkMuted)
                         } else {
-                            FlowLayout(spacing: 6) {
+                            PSFlowLayout(spacing: 6) {
                                 ForEach(shot.tags) { PSPill(label: $0.label, active: true) }
                             }
                         }

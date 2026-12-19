@@ -507,7 +507,7 @@ Computed:
 - `shotCount: Int` — returns the right collection's count based on `kind`
 - `countNoun: String` — "shot" (machine), "brew" (brewer), and for a grinder "brew" only when every entry on it is a pour over
 
-Delete rule: `.nullify` for both — deleting hardware preserves the shots, just nulls the reference. `photoData` uses external storage, same pattern as `Bean.photoData` and `Shot.photoData`.
+Delete rule: `.nullify` for all three — deleting hardware preserves the shots, just nulls the reference. `photoData` uses external storage, same pattern as `Bean.photoData` and `Shot.photoData`.
 
 ### 4.4 AppSettings
 
@@ -822,7 +822,7 @@ Layout (top to bottom):
 - **Price:** $2.99 (display price loaded from StoreKit when available)
 - **Title:** "Buy Me a Coffee"
 
-Implemented via **StoreKit 2**, async/await, in `Utilities/StoreManager.swift` — an `@Observable @MainActor` class with **one app-wide instance** created in `Pull_StateApp` and injected with `.environment(store)`. On init it starts a `Transaction.updates` listener (so Ask-to-Buy approvals, interrupted purchases and refunds are observed and finished even when the About sheet is closed) and derives `tipEntitled` from `Transaction.currentEntitlements`. The product (its display price) is requested only when the About sheet opens or a purchase starts. Verification uses `Transaction.verified` and discards unverified results. A failed product load (offline, product not yet live) is not an error: the price pill is hidden, the button is disabled, and the subtitle reads "The tip jar isn't available right now."
+Implemented via **StoreKit 2**, async/await, in `Utilities/StoreManager.swift` — an `@Observable` class (main actor, the default isolation) with **one app-wide instance** created in `Pull_StateApp` and injected with `.environment(store)`. On init it starts a `Transaction.updates` listener (so Ask-to-Buy approvals, interrupted purchases and refunds are observed and finished even when the About sheet is closed) and derives `tipEntitled` from `Transaction.currentEntitlements`. The product (its display price) is requested only when the About sheet opens or a purchase starts. Verification uses `Transaction.verified` and discards unverified results. A failed product load (offline, product not yet live) is not an error: the price pill is hidden, the button is disabled, and the subtitle reads "The tip jar isn't available right now."
 
 State persistence: on a verified purchase, `AppSettings.hasTipped` flips true. The button visually flips to a checkmark + "Thanks for the coffee!" + "Means the world. Now back to dialing in." It stays in this state across launches, until the purchase is refunded.
 

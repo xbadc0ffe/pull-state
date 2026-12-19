@@ -39,7 +39,8 @@ final class Shot {
     var bloomWater: Double? = nil
     /// Pour over, optional: seconds from start to "Bloom done".
     var bloomTime: Double? = nil
-    /// Pour over, optional: how many pours after the bloom (rough count).
+    /// Pour over, optional: how many pours after the bloom. Equals `pours.count`
+    /// when per-pour data was logged.
     var pourCount: Int? = nil
     /// Pour over, optional: seconds from start to the end of drawdown.
     var brewTime: Double? = nil

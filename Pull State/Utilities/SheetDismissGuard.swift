@@ -1,11 +1,12 @@
 // SheetDismissGuard.swift
 //
-// Intentional UIKit exception, two small pieces for the guided logging sheet.
+// Intentional UIKit exception, two small pieces for the logging sheets.
 //
 // 1. SwiftUI can switch swipe-to-dismiss off (`interactiveDismissDisabled`)
-//    but has no callback for the attempt, and the guided flow must ask
-//    "Discard this brew?" (or finish the saved entry) when the user drags a
-//    locked sheet down. UIKit reports exactly that through
+//    but has no callback for the attempt, and the logging sheets must ask
+//    "Discard this brew?" (or, in the guided flow, finish the saved entry)
+//    when the user drags a locked sheet down. The guided sheet and Manual
+//    Log both use it. UIKit reports exactly that through
 //    `UIAdaptivePresentationControllerDelegate.presentationControllerDidAttemptToDismiss`.
 //    SwiftUI already uses the sheet's presentation-controller delegate itself
 //    (that is how it learns a sheet was swiped away), so the guard does not

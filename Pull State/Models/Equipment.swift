@@ -6,7 +6,8 @@ import SwiftData
 /// per-shot relationship to `Shot` has the same shape; only the collection
 /// matching `kind` (`machineShots` / `grinderShots` / `brewerShots`) is
 /// populated for any given instance. Delete rule is `.nullify` so historical shots
-/// survive a deletion with their `machine` / `grinder` reference cleared.
+/// survive a deletion with their `machine` / `grinder` / `brewer` reference
+/// cleared.
 @Model
 final class Equipment {
     var name: String

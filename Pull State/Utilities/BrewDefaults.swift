@@ -10,9 +10,12 @@
 // `display(celsiusRange:)`).
 //
 // A `...Range` is what an input accepts, typed entry included. A
-// `...SliderRange` is only a slider's track (Manual Log, Shot edit), narrower
-// so a drag can land on every step; a value outside it still shows exactly,
-// is saved back unchanged and can be typed up to the full range.
+// `...SliderRange` is only a slider's track (Manual Log, Shot edit),
+// narrower than the input range so a drag covers the usual values; on the
+// finer tracks (yield's 0.1 g, the 0.1 s times) one step is under a point,
+// so a drag lands near a value and typing sets it exactly. A value outside
+// the track still shows exactly, is saved back unchanged and can be typed
+// up to the full range.
 //
 // The recipe-prompt tolerances stay with the rules that use them
 // (`RecipePromptEvaluator`, `PourOverPromptEvaluator`).

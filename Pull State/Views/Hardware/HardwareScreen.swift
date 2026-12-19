@@ -85,6 +85,8 @@ struct HardwareScreen: View {
     }
 }
 
+/// One item on the Hardware tab: photo, name, brand and its live shot or
+/// brew count.
 struct HardwareCard: View {
     let item: Equipment
     @Environment(\.psPalette) private var palette

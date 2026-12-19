@@ -70,6 +70,8 @@ struct BeansScreen: View {
     }
 }
 
+/// One bag on the Beans tab: photo, name and bag number, roaster, then the
+/// roast badge, process and single-origin tags (or DETAILS NOT SET).
 struct BeanRowCard: View {
     let bean: Bean
     @Environment(\.psPalette) private var palette

@@ -11,16 +11,16 @@ import SwiftUI
 /// value; clearing the field writes nil back (never a default). Pour over
 /// water weights read with a leading "~" (`approximate`), as everywhere else.
 
+/// A text row (the grind setting); nil while empty.
 struct RecipeStringRow: View {
     let label: String
     let placeholder: String
     @Binding var value: String?
     let editing: Bool
-    var last: Bool = false
     @Environment(\.psPalette) private var palette
 
     var body: some View {
-        PSField(label: label, last: last) {
+        PSField(label: label) {
             if editing {
                 TextField(placeholder, text: Binding(
                     get: { value ?? "" },
@@ -40,6 +40,8 @@ struct RecipeStringRow: View {
     }
 }
 
+/// A number row with its unit ("18 g"); `approximate` adds the "~" of pour
+/// over water weights.
 struct RecipeNumberRow: View {
     let label: String
     let unit: String
@@ -95,10 +97,9 @@ extension Binding where Value == Double? {
 struct RecipeTextRow: View {
     let label: String
     let text: String
-    var last: Bool = false
 
     var body: some View {
-        PSField(label: label, last: last) {
+        PSField(label: label) {
             PSValueText(text: text, fontSize: 13.5)
         }
     }
@@ -109,7 +110,6 @@ struct RecipeTempRow: View {
     let label: String
     @Binding var value: Double?
     let editing: Bool
-    var last: Bool = false
     @Environment(\.psPalette) private var palette
     @Environment(\.psTempUnit) private var tempUnit
 
@@ -119,7 +119,7 @@ struct RecipeTempRow: View {
     }
 
     var body: some View {
-        PSField(label: label, suffix: editing ? nil : (value == nil ? nil : tempUnit.label), last: last) {
+        PSField(label: label, suffix: editing ? nil : (value == nil ? nil : tempUnit.label)) {
             if editing {
                 HStack(spacing: 4) {
                     RecipeDecimalField(

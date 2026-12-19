@@ -117,6 +117,149 @@ struct GuidedBrewModelTests {
         #expect(m.draft.yield == 36)
     }
 
+    /// As in Manual Log: once the bloom water or a pour weight was set by
+    /// hand, a dose change keeps them; a pour-count change still
+    /// re-suggests the pours but keeps the bloom water.
+    @Test func amountsSetByHandSurviveADoseChange() {
+        let m = model(.pourOver)
+        m.setBloomWater(50)
+        m.setDose(15)
+        #expect(m.draft.dose == 15)
+        #expect(m.draft.bloomWater == 50)
+        #expect(m.draft.pours.map(\.weight) == [125, 210, 300])
+
+        m.setPourCount(4)
+        #expect(m.draft.bloomWater == 50)
+        #expect(m.draft.pours.count == 4)
+        #expect(m.draft.pours.allSatisfy { $0.weight >= 50 })
+
+        // A pour weight counts too.
+        let n = model(.pourOver)
+        n.setPourWeight(130, at: 0)
+        n.setDose(25)
+        #expect(n.draft.pours.first?.weight == 130)
+    }
+
+    @Test func aReloadedRecipeForgetsTheHandSetAmounts() {
+        let b = bean(pourOver: blackGoldPourOver)
+        let m = model(.pourOver)
+        m.setBloomWater(60)
+        b.pourOverRecipe = PourOverRecipe(dose: 18, bloomWater: 36)
+        m.beanChanged(b)
+        #expect(!m.amountsSetByHand)
+        m.setDose(20)
+        #expect(m.draft.bloomWater == 40)
+    }
+
+    /// The hints compare with the recipe, whatever the user dialled in.
+    @Test func hintsComeFromTheRecipePlanNotTheCurrentOne() {
+        bean(pourOver: blackGoldPourOver)
+        let m = model(.pourOver)
+        m.setDose(15)
+        m.setPourCount(5)
+        #expect(m.suggestedDose == 20)
+        #expect(m.doseHint == "recipe 20 g")
+        #expect(m.tempHint(unit: .celsius) == "recipe 94 °C")
+        #expect(m.pourOverRecipePlan.pours.count == 3)
+        #expect(m.pourOverPlan.pours.count == 5)
+
+        let e = model(.espresso)
+        e.setDose(20)
+        #expect(e.suggestedDose == 18)
+        #expect(e.doseHint == "starter 18 g")
+        #expect(e.preInfPressureHint == "starter 2.0 bar")
+        #expect(e.pullPressureHint == "starter 9.0 bar")
+    }
+
+    /// The plan editor's target yield: set at one dose, it keeps its ratio
+    /// when the dose changes, and the pull's target follows.
+    @Test func aTargetYieldKeepsItsRatio() {
+        let m = model(.espresso)
+        m.setTargetYield(45)
+        #expect(m.draft.yield == 45)
+        #expect(m.espressoTargets.yield == 45)
+        m.setDose(20)
+        #expect(m.draft.yield == 50)
+        #expect(m.espressoTargets.yield == 50)
+        // After the start the target is fixed.
+        toTimer(m)
+        m.tapTimer(now: t0)
+        m.setTargetYield(30)
+        #expect(m.targetYield == 50)
+    }
+
+    @Test func theBindingHelpersReadAndWriteThroughTheRules() {
+        let m = model(.pourOver)
+        #expect(m[pourWeight: 7] == 0)
+        m[pourWeight: 0] = 250
+        // Kept in order: later readings rise with it.
+        #expect(m.draft.pours.map(\.weight) == [250, 250, 300])
+        #expect(m.amountsSetByHand)
+        m[pourTime: 1] = 95
+        #expect(m.draft.pours[1].endTime == 95)
+        m[pourTime: 9] = 10
+        #expect(m.draft.pours.count == 3)
+        m.pourCountValue = 2
+        #expect(m.flow.pourCount == 2)
+        m.doseValue = 18
+        #expect(m.draft.dose == 18)
+        m.bloomWaterValue = 45
+        #expect(m.draft.bloomWater == 45)
+    }
+
+    @Test func theSourceNamesAreTheResolvedGearAndBean() {
+        gear(.brewer, "Hario V60")
+        gear(.grinder, "J-Ultra")
+        bean()
+        let m = model(.pourOver)
+        let names = m.sourceNames(context: context)
+        #expect(names.brewer == "Hario V60")
+        #expect(names.grinder == "J-Ultra")
+        #expect(names.bean == "Black Gold")
+        #expect(names.machine == nil)
+    }
+
+    /// The Setup page's plan editor changes the same values Dial In and the
+    /// timed pages use (the draft, the page list, the stopwatch's schedule)
+    /// and never the bean's recipe.
+    @Test func editingThePlanChangesThisBrewOnly() throws {
+        let b = bean(pourOver: blackGoldPourOver)
+        let m = model(.pourOver)
+        m.pourCountValue = 4
+        m.bloomWaterValue = 50
+        m[pourWeight: 3] = 340
+        m.doseValue = 22
+        m.draft.temp = 92
+
+        #expect(m.flow.steps.contains(.pour(3)))
+        #expect(m.draft.pours.count == 4)
+        #expect(m.schedule.pours.count == 4)
+        #expect(m.schedule.bloomWater == 50)
+        #expect(m.draft.pours.last?.weight == 340)
+        // The bloom water was set by hand, so the dose kept the pours.
+        #expect(m.draft.bloomWater == 50)
+        #expect(m.draft.dose == 22)
+        #expect(b.pourOverRecipe == blackGoldPourOver)
+
+        // What Dial In and the timed pages read.
+        while m.flow.step != .dial { m.next() }
+        #expect(m.pourCountValue == 4)
+        #expect(m.doseValue == 22)
+        m.next()
+        m.tapTimer(now: t0)
+        #expect(m.cue(at: at(1)).subtitle == "pour ~50 g, let it bloom")
+    }
+
+    @Test func editingTheEspressoPlanSetsTheTarget() {
+        let b = bean(recipe: Recipe(dose: 18, yield: 36))
+        let m = model(.espresso)
+        m.targetYieldValue = 40
+        m.doseValue = 20
+        #expect(m.targetYieldValue == 44.4)
+        #expect(m.draft.yield == 44.4)
+        #expect(b.recipe == Recipe(dose: 18, yield: 36))
+    }
+
     @Test func aNewBeanReloadsOnlyBeforeTheStartAndOncePerBean() {
         let first = bean(pourOver: blackGoldPourOver)
         let second = bean(pourOver: PourOverRecipe(dose: 15), name: "Geisha")
@@ -232,6 +375,48 @@ struct GuidedBrewModelTests {
         #expect(m.draft.brewTime == 262)
     }
 
+    @Test func aSecondStopKeepsTheTimesCorrectedOnReview() {
+        let m = model(.pourOver)
+        toTimer(m)
+        for s in [0, 45, 80, 115, 150, 200.0] { m.tapTimer(now: at(s)) }
+        // Corrected on Review: the bloom, pour 2 and the total.
+        m.draft.bloomTime = 40
+        m[pourTime: 1] = 110
+        m.draft.brewTime = 205
+
+        // Re-stop the clock: only the total is timed again.
+        m.back()
+        m.undoTap(now: at(230))
+        m.tapTimer(now: at(232))
+        #expect(m.flow.step == .review)
+        #expect(m.draft.bloomTime == 40)
+        #expect(m.draft.pours.map(\.endTime) == [80, 110, 150])
+        #expect(m.draft.brewTime == 232)
+
+        // Undoing back to pour 3 times pour 3 again; pour 2 still keeps its correction.
+        m.back()
+        m.undoTap(now: at(240))
+        m.undoTap(now: at(241))
+        m.tapTimer(now: at(243))
+        m.tapTimer(now: at(250))
+        #expect(m.draft.pours.map(\.endTime) == [80, 110, 243])
+        #expect(m.draft.brewTime == 250)
+        #expect(m.draft.bloomTime == 40)
+    }
+
+    @Test func aSecondEspressoStopKeepsACorrectedPreInfusion() {
+        let m = model(.espresso)
+        toTimer(m)
+        for s in [0, 8, 36.0] { m.tapTimer(now: at(s)) }
+        #expect(m.flow.step == .result)
+        m.draft.preInfusion = 6
+        m.back()
+        m.undoTap(now: at(40))
+        m.tapTimer(now: at(42))
+        #expect(m.draft.preInfusion == 6)
+        #expect(m.draft.pullTime == 34)
+    }
+
     // MARK: - Closing
 
     @Test func closingBeforeTheStartIsImmediate() {
@@ -256,11 +441,27 @@ struct GuidedBrewModelTests {
 
     @Test func closingIsIgnoredWhileATileIsSlid() {
         let m = model(.pourOver)
-        m.isAdjusting = true
+        m.tileAdjusting(true)
         #expect(m.dismissLocked)
         var closed = false
         m.requestClose(context: context, settings: nil) { closed = true }
         #expect(!closed)
+    }
+
+    /// Two fingers on two tiles: lifting one keeps scrolling and
+    /// swipe-to-dismiss off until the other lifts too.
+    @Test func slidingTwoTilesStaysLockedUntilBothLift() {
+        let m = model(.pourOver)
+        m.tileAdjusting(true)
+        m.tileAdjusting(true)
+        m.tileAdjusting(false)
+        #expect(m.isAdjusting)
+        #expect(m.dismissLocked)
+        m.tileAdjusting(false)
+        #expect(!m.isAdjusting)
+        #expect(!m.dismissLocked)
+        m.tileAdjusting(false)
+        #expect(m.adjustingCount == 0)
     }
 
     /// Saved and on Rate: closes the sheet the way ✕ or a swipe would.

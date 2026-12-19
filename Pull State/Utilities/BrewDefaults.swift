@@ -54,6 +54,14 @@ nonisolated enum BrewDefaults {
         static let waterRatio: Double = 15
         static let pourCount = 3
         static let pourCountRange: ClosedRange<Int> = 1...6
+        /// `pourCountRange` as a stepper row's range (rows step Doubles).
+        static let pourCountStepperRange: ClosedRange<Double> =
+            Double(pourCountRange.lowerBound)...Double(pourCountRange.upperBound)
+
+        /// `n` brought into `pourCountRange`.
+        static func clampedPourCount(_ n: Int) -> Int {
+            min(max(n, pourCountRange.lowerBound), pourCountRange.upperBound)
+        }
         /// The dose `referencePourWeights` were written for.
         static let referenceDose: Double = 20
         /// Cumulative scale readings for three pours at `referenceDose`.
@@ -120,6 +128,9 @@ nonisolated enum BrewDefaults {
         static let yieldRange: ClosedRange<Double> = 0...120
         static let yieldSliderRange: ClosedRange<Double> = 7...75
         static let yieldStep: Double = 0.1
+        /// The target yield's − / + step in the guided plan: a target shows
+        /// as whole grams ("~36 g"), so it moves by whole grams.
+        static let targetYieldStep: Double = 1
         /// The pressure sliders' tracks, bar (the input is `pressureRange`).
         static let preInfPressureSliderRange: ClosedRange<Double> = 0...4
         static let pullPressureSliderRange: ClosedRange<Double> = 4...12

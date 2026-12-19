@@ -28,8 +28,9 @@ struct GuidedResultStep: View {
                     step: BrewDefaults.Espresso.yieldStep,
                     decimals: 1,
                     hint: GuidedText.yieldHint(target: model.targetYield, yield: model.draft.yield, dose: model.draft.dose),
-                    isAdjusting: $model.isAdjusting
+                    onAdjusting: model.tileAdjusting
                 )
+                .accessibilityIdentifier("guided.result.yield")
                 .frame(width: min(Self.yieldTileMax, max(Self.yieldTileMin, h - Self.yieldTileRest)))
             }
             .frame(maxWidth: .infinity)
@@ -38,16 +39,18 @@ struct GuidedResultStep: View {
                     label: "Pre-infusion",
                     value: $model.draft.preInfPressure,
                     range: BrewDefaults.pressureRange,
-                    isAdjusting: $model.isAdjusting,
-                    hint: GuidedText.hint(fromRecipe: model.espressoRecipe.preInfPressure != nil, GuidedText.pressure(model.espressoPlan.preInfPressure))
+                    onAdjusting: model.tileAdjusting,
+                    hint: model.preInfPressureHint
                 )
+                .accessibilityIdentifier("guided.result.preinf")
                 PSGaugeTile(
                     label: "Pull pressure",
                     value: $model.draft.pressure,
                     range: BrewDefaults.pressureRange,
-                    isAdjusting: $model.isAdjusting,
-                    hint: GuidedText.hint(fromRecipe: model.espressoRecipe.pullPressure != nil, GuidedText.pressure(model.espressoPlan.pullPressure))
+                    onAdjusting: model.tileAdjusting,
+                    hint: model.pullPressureHint
                 )
+                .accessibilityIdentifier("guided.result.pull")
             }
         } footer: {
             GuidedNextButton(nextTitle: nextTitle, action: onNext)

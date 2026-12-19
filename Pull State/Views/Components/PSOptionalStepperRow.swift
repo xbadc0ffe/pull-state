@@ -3,17 +3,19 @@ import SwiftUI
 /// A Settings-card row for a value that is often not recorded: pour over
 /// bloom water in Manual Log; bloom water, bloom time and total brew time
 /// (m:ss with `clock`) in Shot edit. It reads "Not recorded" until the user
-/// taps +, which seeds a sensible starting value; − / + then step it to the
-/// next multiple of `step` (as `StepperValueRow` does, so 37 g goes to 40 g),
-/// and ✕ clears it back to nil. A slider can't express "not recorded", which
-/// is why these aren't `SliderField`s.
+/// taps +, which seeds a sensible starting value; − / + on either side of the
+/// value then step it to the next multiple of `step` (as `StepperValueRow`
+/// does, so 37 g goes to 40 g), and ✕ in front clears it back to nil. A
+/// slider can't express "not recorded", which is why these aren't
+/// `SliderField`s.
 ///
 /// `approximate` puts "~" in front of a pour over water weight, as every
 /// other screen shows it (see `PourFormat`). The row shares `PourEditor`'s
-/// spacing and value width, as `StepperValueRow` does, so the rows of Shot
-/// edit's "Bloom and pours" card and Manual Log's pour over settings line up
-/// in one column, and "Total Brew Time" with its ✕ still fits a 375 pt
-/// screen.
+/// spacing, value width and `PSStepButton`, as `StepperValueRow` does, so
+/// the rows of Shot edit's "Bloom and pours" card and Manual Log's pour over
+/// settings line up in one column, and "Total Brew Time" with its ✕ still
+/// fits a 375 pt screen (a longer label, or a large text size, wraps to a
+/// second line).
 struct PSOptionalStepperRow: View {
     let label: String
     @Binding var value: Double?
@@ -43,11 +45,16 @@ struct PSOptionalStepperRow: View {
             Text(label)
                 .font(PSFont.body(13, weight: .medium))
                 .foregroundStyle(palette.inkSoft)
-                .lineLimit(1)
+                .lineLimit(2)
                 .minimumScaleFactor(0.85)
+                // The value element says it.
+                .accessibilityHidden(true)
             Spacer(minLength: 8)
-            if value != nil {
-                stepButton("xmark", label: "Clear \(label)") { value = nil }
+            if let current = value {
+                PSStepButton("xmark", label: "Clear \(label)") { value = nil }
+                    .accessibilityIdentifier("\(label).clear")
+                PSStepButton("minus", label: "Decrease \(label)", enabled: current > range.lowerBound) { nudge(by: -1) }
+                    .accessibilityIdentifier("\(label).minus")
             }
             Text(valueText)
                 .font(value == nil ? PSFont.body(12) : PSFont.mono(15, weight: .semibold))
@@ -55,15 +62,20 @@ struct PSOptionalStepperRow: View {
                 .monospacedDigit()
                 .lineLimit(1)
                 .fixedSize()
-                // The inset of the rows' underlined values, so they end in one column.
+                // The inset of the rows' underlined values, so all take the same room.
                 .padding(.horizontal, 4)
-                .frame(minWidth: PourEditor.valueWidth, alignment: .trailing)
-            if value != nil {
-                stepButton("minus", label: "Decrease \(label)") { nudge(by: -1) }
-            }
-            stepButton("plus", label: value == nil ? "Add \(label)" : "Increase \(label)") {
+                .frame(minWidth: PourEditor.valueWidth)
+                .accessibilityLabel(label)
+                .accessibilityValue(value == nil ? "Not recorded" : GuidedText.spoken(valueText))
+                .accessibilityIdentifier("\(label).value")
+            PSStepButton(
+                "plus",
+                label: value == nil ? "Add \(label)" : "Increase \(label)",
+                enabled: value.map { $0 < range.upperBound } ?? true
+            ) {
                 if value == nil { value = clamp(seed()) } else { nudge(by: 1) }
             }
+            .accessibilityIdentifier("\(label).plus")
         }
         .padding(.vertical, 10)
         .overlay(alignment: .bottom) {
@@ -72,7 +84,6 @@ struct PSOptionalStepperRow: View {
             }
         }
         .accessibilityElement(children: .contain)
-        .accessibilityValue(value == nil ? "Not recorded" : valueText.replacingOccurrences(of: "~", with: "about "))
     }
 
     private func nudge(by steps: Int) {
@@ -82,20 +93,5 @@ struct PSOptionalStepperRow: View {
 
     private func clamp(_ v: Double) -> Double {
         min(max(v, range.lowerBound), range.upperBound)
-    }
-
-    private func stepButton(_ symbol: String, label: String, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            Image(systemName: symbol)
-                .font(.system(size: 12, weight: .bold))
-                .foregroundStyle(palette.ink)
-                .frame(width: 32, height: 32)
-                .background(palette.surface, in: Circle())
-                .overlay(Circle().strokeBorder(palette.line, lineWidth: 0.5))
-                .frame(width: 44, height: 44)
-                .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel(label)
     }
 }

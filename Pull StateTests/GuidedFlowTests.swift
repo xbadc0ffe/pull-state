@@ -40,7 +40,7 @@ struct GuidedFlowTests {
 
     @Test func pourOverWalksEveryPageInOrder() {
         var f = GuidedFlow(method: .pourOver)
-        #expect(f.step == .source)
+        #expect(f.step == .setup)
         #expect(!f.canGoBack)
         f.next()
         #expect(f.step == .rinse)
@@ -88,7 +88,7 @@ struct GuidedFlowTests {
 
     @Test func espressoWalksEveryPageInOrder() {
         var f = GuidedFlow(method: .espresso)
-        #expect(f.steps == [.source, .dial, .prep, .pull, .result, .review, .rate])
+        #expect(f.steps == [.setup, .dial, .prep, .pull, .result, .review, .rate])
         f.next()
         f.next()
         #expect(f.step == .prep)
@@ -200,6 +200,8 @@ struct GuidedFlowTests {
         #expect(cue.subtitle == "then pour ~40 g")
         #expect(cue.target == 40...50)
         #expect(cue.pourUntil == nil)
+        // The bloom's length is said before the start.
+        #expect(cue.targetText == "bloom for about 0:45")
     }
 
     @Test func pourOverBloomCue() {
@@ -209,7 +211,9 @@ struct GuidedFlowTests {
         #expect(early.title == "Bloom")
         #expect(early.subtitle == "pour ~40 g, let it bloom")
         #expect(early.target == 40...50)
-        #expect(early.announcement == "Bloom. Pour about 40 grams and let it bloom.")
+        #expect(early.announcement == "Bloom. Pour about 40 grams and let it bloom for about 45 seconds.")
+        #expect(early.targetText == "bloom for about 0:45")
+        #expect(early.targetSpoken == "bloom for about 45 seconds")
         #expect(GuidedCues.pourOver(s, timeline: t, elapsed: 40).subtitle == "tap for pour 1")
     }
 
@@ -232,6 +236,8 @@ struct GuidedFlowTests {
         #expect(second.pourUntil == 100)
         #expect(second.target == 110...120)
         #expect(second.announcement == "Pour 2 of 3. Pour slowly to about 210 grams, then wait.")
+        #expect(second.targetText == "tap at about 1:55")
+        #expect(second.targetSpoken == "tap at about 1 minute 55 seconds")
         #expect(GuidedCues.pourOver(s, timeline: p2, elapsed: 100).subtitle == "wait")
         #expect(GuidedCues.pourOver(s, timeline: p2, elapsed: 111).subtitle == "tap for pour 3")
 
@@ -257,6 +263,7 @@ struct GuidedFlowTests {
         let drawdown = GuidedCues.pourOver(s, timeline: d, elapsed: 170)
         #expect(drawdown.title == "Drawdown")
         #expect(drawdown.subtitle == "let it drain")
+        #expect(drawdown.targetText == "drained by 3:00–3:30")
         #expect(drawdown.target == BrewDefaults.PourOver.brewTimeWindow)
         #expect(drawdown.pourUntil == nil)
         #expect(GuidedCues.pourOver(s, timeline: d, elapsed: 181).subtitle == "tap once it has drained")
@@ -309,6 +316,8 @@ struct GuidedFlowTests {
         #expect(pre.title == "Pre-infusion")
         #expect(pre.subtitle == "tap at first drip")
         #expect(pre.target == 7...9)
+        #expect(pre.targetText == "first drip at about 0:08")
+        #expect(idle.targetText == "first drip at about 0:08")
 
         // The pull is counted from the first drip.
         let pulling = GuidedCues.espresso(t, timeline: started(.espresso, taps: [8]), elapsed: 20)
@@ -316,9 +325,12 @@ struct GuidedFlowTests {
         #expect(pulling.subtitle == "target ~36 g · 1:2.0")
         #expect(pulling.target == 33...39)
         #expect(pulling.announcement == "Pulling. Stop at about 36 grams.")
+        // The pull time counts from the first drip; the line is on the clock.
+        #expect(pulling.targetText == "stop at about 0:36")
 
         let done = GuidedCues.espresso(t, timeline: started(.espresso, taps: [8, 36]), elapsed: 36)
         #expect(done.title == "Done")
+        #expect(done.targetText == nil)
     }
 
     @Test func espressoCuesWithRecipeValues() {
@@ -355,7 +367,7 @@ struct GuidedFlowTests {
     // MARK: - Text
 
     @Test func titlesAndNumbers() {
-        #expect(GuidedText.title(.source, pourCount: 3) == "Setup")
+        #expect(GuidedText.title(.setup, pourCount: 3) == "Setup")
         #expect(GuidedText.title(.dial, pourCount: 3) == "Dial In")
         #expect(GuidedText.title(.pour(1), pourCount: 3) == "Pour 2 of 3")
         #expect(GuidedText.grams(40.4, approximate: true) == "~40 g")
@@ -364,22 +376,40 @@ struct GuidedFlowTests {
         #expect(GuidedText.ratio(.nan) == "—")
         #expect(GuidedText.temperature(96, unit: .celsius) == "96 °C")
         #expect(GuidedText.temperature(96, unit: .fahrenheit) == "205 °F")
+        // No 0.5° grid: a value typed in °F reads the same here as in History.
+        #expect(GuidedText.temperature(TemperatureUnit.fahrenheit.toCelsius(200), unit: .celsius) == "93.3 °C")
+        #expect(GuidedText.temperature(TemperatureUnit.fahrenheit.toCelsius(200), unit: .fahrenheit) == "200 °F")
+        #expect(GuidedText.temperature(95.96, unit: .celsius) == "96 °C")
         #expect(GuidedText.pressure(9) == "9.0 bar")
         #expect(GuidedText.clockRange(180...210) == "3:00–3:30")
     }
 
     @Test func hintsAndLines() {
         #expect(GuidedText.bloomHint(bloomWater: 40, dose: 20) == "1:2 · twice the dose")
+        #expect(GuidedText.bloomHint(bloomWater: 60, dose: 20) == "1:3 · three times the dose")
+        #expect(GuidedText.bloomHint(bloomWater: 0, dose: 20) == "about twice the dose")
         #expect(GuidedText.bloomHint(bloomWater: 45, dose: 20) == "1:2.3 to the dose")
         #expect(GuidedText.pourHint(index: 0, bloomWater: 40, weights: [125, 210, 300]) == "+85 g this pour")
         #expect(GuidedText.pourHint(index: 2, bloomWater: 40, weights: [125, 210, 300]) == "+90 g this pour")
-        #expect(GuidedText.yieldHint(target: 36, yield: 37.4, dose: 18) == "target 36 g · 1:2.1")
+        #expect(GuidedText.yieldHint(target: 36, yield: 37.4, dose: 18) == "target ~36 g · 1:2.1")
         #expect(GuidedText.hint(fromRecipe: false, "20 g") == "starter 20 g")
         #expect(GuidedText.recipeLine(method: .pourOver, beanName: "Black Gold", recipeIsEmpty: false) == "Using Black Gold's pour over recipe")
         #expect(GuidedText.recipeLine(method: .espresso, beanName: "Black Gold", recipeIsEmpty: false) == "Using Black Gold's recipe")
         #expect(GuidedText.recipeLine(method: .pourOver, beanName: "Black Gold", recipeIsEmpty: true) == "Using the starter recipe")
         #expect(GuidedText.recipeLine(method: .espresso, beanName: nil, recipeIsEmpty: false) == "Using the starter recipe")
         #expect(GuidedText.pourList([125, 210, 300]) == "~125 · 210 · 300 g")
+    }
+
+    @Test func theLastSplitShowsWhatEachTapLogged() {
+        #expect(GuidedText.lastSplit(started(.pourOver, taps: [])) == nil)
+        #expect(GuidedText.lastSplit(started(.pourOver, taps: [45.6]))?.text == "Bloom done 0:46")
+        let pour1 = GuidedText.lastSplit(started(.pourOver, taps: [45.6, 81.2]))
+        #expect(pour1?.text == "Pour 1 done 1:21")
+        #expect(pour1?.spoken == "Pour 1 done at 1 minute 21 seconds")
+        #expect(GuidedText.lastSplit(started(.pourOver, taps: [45, 81, 117, 151]))?.text == "Pour 3 done 2:31")
+        #expect(GuidedText.lastSplit(started(.pourOver, taps: [45, 81, 117, 151, 204])) == nil)
+        #expect(GuidedText.lastSplit(started(.espresso, taps: [8.4]))?.text == "First drip 0:08")
+        #expect(GuidedText.lastSplit(started(.espresso, taps: [8.4, 36])) == nil)
     }
 
     @Test func pourOverReviewShowsEveryValue() {

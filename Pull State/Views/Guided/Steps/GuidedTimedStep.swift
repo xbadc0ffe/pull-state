@@ -7,10 +7,12 @@ import SwiftUI
 /// drawdown and the pull.
 ///
 /// The stopwatch is the main tap target and moves the flow on
-/// (`GuidedBrewModel.tapTimer`); its title, subtitle and arcs come from
-/// `GuidedBrewModel.cue(at:)` a few times a second. Under it, a small arrow
+/// (`GuidedBrewModel.tapTimer`); its title, subtitle, arcs and target line
+/// come from `GuidedBrewModel.cue(at:)` a few times a second, and its clock
+/// from the model. Under it, a small arrow
 /// does the same as tapping the stopwatch (off until the clock runs; the
-/// idle stopwatch says to tap it) and "Undo tap" takes back a mis-tap.
+/// idle stopwatch says to tap it), "Undo tap" takes back a mis-tap and,
+/// opposite it, the time the last tap logged ("Pour 1 done 1:21").
 ///
 /// Layout: the arrow and Undo row sits at the foot of the page, where the
 /// other pages have their next arrow; the part above the stopwatch and the
@@ -28,6 +30,8 @@ struct GuidedTimedStep: View {
     @Environment(\.psPalette) private var palette
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
+    /// The page's side margins, as on the scrolling pages.
+    private static let sideMargin: CGFloat = 16
     /// Height of the arrow and Undo row, and the space under it.
     private static let controlsHeight: CGFloat = 52
     private static let controlsBottom: CGFloat = 12
@@ -50,7 +54,7 @@ struct GuidedTimedStep: View {
     var body: some View {
         GeometryReader { geo in
             let height = geo.size.height
-            let width = min(geo.size.width - 32, 560)
+            let width = min(geo.size.width - 2 * Self.sideMargin, PSContentColumn.standardWidth)
             // Pour over keeps one top height on every timed page, so the
             // stopwatch doesn't move between bloom, pours and drawdown.
             let top = model.method == .pourOver
@@ -84,26 +88,30 @@ struct GuidedTimedStep: View {
             case .bloom:
                 PSWeightTile(
                     label: "Bloom water",
-                    value: bloomWater,
+                    value: $model.bloomWaterValue,
                     range: BrewDefaults.PourOver.bloomWaterRange,
                     step: BrewDefaults.PourOver.weightDragStep,
                     decimals: 0,
                     approximate: true,
                     hint: GuidedText.bloomHint(bloomWater: model.draft.bloomWater ?? 0, dose: model.draft.dose),
-                    isAdjusting: $model.isAdjusting
+                    voiceOverStep: BrewDefaults.PourOver.weightStepperStep,
+                    onAdjusting: model.tileAdjusting
                 )
+                .accessibilityIdentifier("guided.timed.bloom")
                 .frame(width: tile, height: tile)
             case .pour(let i):
                 PSWeightTile(
                     label: "Pour to",
-                    value: pourWeight(i),
+                    value: $model[pourWeight: i],
                     range: BrewDefaults.PourOver.pourWeightRange,
                     step: BrewDefaults.PourOver.weightDragStep,
                     decimals: 0,
                     approximate: true,
                     hint: GuidedText.pourHint(index: i, bloomWater: model.draft.bloomWater, weights: model.draft.pours.map(\.weight)),
-                    isAdjusting: $model.isAdjusting
+                    voiceOverStep: BrewDefaults.PourOver.weightStepperStep,
+                    onAdjusting: model.tileAdjusting
                 )
+                .accessibilityIdentifier("guided.timed.pour")
                 .frame(width: tile, height: tile)
             case .drawdown:
                 VStack(spacing: 10) {
@@ -118,48 +126,24 @@ struct GuidedTimedStep: View {
             }
         }
         .id(step)
-        .transition(topTransition)
+        .transition(.guidedSlide(forward: slideForward, reduceMotion: reduceMotion))
         .frame(width: width, height: tile)
         .animation(reduceMotion ? .easeInOut(duration: 0.2) : .snappy(duration: 0.3), value: step)
     }
 
-    private var topTransition: AnyTransition {
-        if reduceMotion { return .opacity }
-        return .asymmetric(
-            insertion: .move(edge: slideForward ? .trailing : .leading).combined(with: .opacity),
-            removal: .move(edge: slideForward ? .leading : .trailing).combined(with: .opacity)
-        )
-    }
-
-    private var bloomWater: Binding<Double> {
-        Binding(get: { model.draft.bloomWater ?? 0 }, set: { model.setBloomWater($0) })
-    }
-
-    /// Bounds-checked: a pour's page can be drawn once more while it leaves.
-    private func pourWeight(_ index: Int) -> Binding<Double> {
-        Binding(
-            get: { model.draft.pours.indices.contains(index) ? model.draft.pours[index].weight : 0 },
-            set: { model.setPourWeight($0, at: index) }
-        )
-    }
-
     // MARK: - Stopwatch
-
-    private var running: Bool { model.startDate != nil && model.frozenElapsed == nil }
 
     /// Rebuilt a few times a second while running, so the subtitle can
     /// change mid-phase ("pour slowly…" → "wait"); the face itself animates
     /// on its own.
     private var stopwatch: some View {
-        TimelineView(.animation(minimumInterval: 0.25, paused: !running)) { context in
-            let cue = model.cue(at: context.date)
+        let timeline = model.flow.timeline
+        return TimelineView(.animation(minimumInterval: 0.25, paused: !timeline.isRunning)) { context in
             PSStopwatch(
-                startDate: model.startDate,
-                frozenElapsed: model.frozenElapsed,
-                pourUntil: cue.pourUntil,
-                target: cue.target,
-                title: cue.title,
-                subtitle: cue.subtitle,
+                cue: model.cue(at: context.date),
+                running: timeline.isRunning,
+                stopped: timeline.isDone,
+                elapsed: model.elapsed(at:),
                 action: onTap
             )
         }
@@ -173,7 +157,24 @@ struct GuidedTimedStep: View {
             HStack {
                 undo
                 Spacer()
+                lastSplit
             }
+        }
+    }
+
+    /// The time the last tap logged, opposite Undo tap.
+    @ViewBuilder
+    private var lastSplit: some View {
+        if let split = GuidedText.lastSplit(model.flow.timeline) {
+            Text(split.text)
+                .font(PSFont.body(13, weight: .medium))
+                .monospacedDigit()
+                .foregroundStyle(palette.inkSoft)
+                .lineLimit(1)
+                .minimumScaleFactor(0.8)
+                .padding(.horizontal, 4)
+                .accessibilityLabel(split.spoken)
+                .accessibilityIdentifier("guided.timed.split")
         }
     }
 
@@ -194,12 +195,13 @@ struct GuidedTimedStep: View {
                 .psShadow(strong: false)
                 .contentShape(Circle())
         }
-        .buttonStyle(GuidedPressStyle())
+        .buttonStyle(PSPressStyle())
         .disabled(!enabled)
         .opacity(enabled ? 1 : 0.35)
         .sensoryFeedback(.impact(weight: .heavy), trigger: arrowTaps)
         .accessibilityLabel("Next")
         .accessibilityHint("Same as tapping the timer")
+        .accessibilityIdentifier("guided.timed.arrow")
     }
 
     private var undo: some View {
@@ -220,5 +222,6 @@ struct GuidedTimedStep: View {
         .opacity(shown ? 1 : 0)
         .disabled(!shown)
         .accessibilityHidden(!shown)
+        .accessibilityIdentifier("guided.timed.undo")
     }
 }

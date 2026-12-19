@@ -96,27 +96,12 @@ struct GuidedNextButton: View {
                     .font(.system(size: 24, weight: .semibold))
                     .foregroundStyle(.white)
                     .frame(width: Self.diameter, height: Self.diameter)
-                    .background {
-                        Circle()
-                            .fill(LinearGradient(colors: [palette.accent, palette.accentDeep], startPoint: .top, endPoint: .bottom))
-                            .overlay(Circle().fill(LinearGradient(
-                                colors: [Color.white.opacity(0.12), .clear, Color.black.opacity(0.12)],
-                                startPoint: .top,
-                                endPoint: .bottom
-                            )))
-                            .overlay(Circle().strokeBorder(Color.white.opacity(0.22), lineWidth: 1))
-                            .psShadow(strong: true)
-                    }
-                    .background {
-                        Circle()
-                            .fill(palette.accentSoft)
-                            .overlay(Circle().strokeBorder(palette.accent.opacity(0.18), lineWidth: 0.5))
-                            .padding(-6)
-                    }
+                    .psAccentDisc(halo: 6)
                     .contentShape(Circle())
             }
-            .buttonStyle(GuidedPressStyle())
+            .buttonStyle(PSPressStyle())
             .accessibilityLabel("Next: \(nextTitle)")
+            .accessibilityIdentifier("guided.next")
 
             Text("Next · \(nextTitle)".uppercased())
                 .font(PSFont.mono(10, weight: .semibold))
@@ -153,7 +138,7 @@ struct GuidedPrimaryButton: View {
                 .psShadow(strong: true)
                 .contentShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
         }
-        .buttonStyle(GuidedPressStyle())
+        .buttonStyle(PSPressStyle())
         .disabled(!enabled)
         .opacity(enabled ? 1 : 0.6)
     }
@@ -191,7 +176,7 @@ struct GuidedSecondaryButton: View {
             .psShadow(strong: false)
             .contentShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
         }
-        .buttonStyle(GuidedPressStyle())
+        .buttonStyle(PSPressStyle())
     }
 }
 
@@ -321,12 +306,15 @@ struct GuidedStatStrip: View {
     }
 }
 
-/// Press feedback for the guided flow's buttons: a small sink and dim.
-struct GuidedPressStyle: ButtonStyle {
-    func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .scaleEffect(configuration.isPressed ? 0.96 : 1)
-            .brightness(configuration.isPressed ? -0.04 : 0)
-            .animation(.easeOut(duration: 0.12), value: configuration.isPressed)
+extension AnyTransition {
+    /// How a guided page (and the timed pages' top part) comes and goes:
+    /// sliding in from the side it is heading to, or a crossfade under
+    /// Reduce Motion.
+    static func guidedSlide(forward: Bool, reduceMotion: Bool) -> AnyTransition {
+        if reduceMotion { return .opacity }
+        return .asymmetric(
+            insertion: .move(edge: forward ? .trailing : .leading).combined(with: .opacity),
+            removal: .move(edge: forward ? .leading : .trailing).combined(with: .opacity)
+        )
     }
 }

@@ -569,9 +569,7 @@ struct ShotDetailView: View {
     // MARK: - Helpers
 
     private func formattedTemp(_ celsius: Double) -> String {
-        let v = tempUnit.display(celsius: celsius)
-        let s = tempUnit == .celsius ? PSFmt.number(v) : "\(Int(v.rounded()))"
-        return "\(s)\(tempUnit.label)"
+        "\(tempUnit.text(celsius: celsius))\(tempUnit.label)"
     }
 
     /// Brew edit's bloom water: raising it lifts the pours below it, as in

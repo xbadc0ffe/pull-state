@@ -4,7 +4,9 @@ import SwiftUI
 /// square tile with a lab-scale outline and the value in the scale's display
 /// window. Hold and slide up or down to change it (`psDragAdjust`), or tap
 /// to type it (`psValueEntry`). `approximate` shows "~" in front, because
-/// pour weights are targets the brewer hits within a gram or two.
+/// pour weights and the espresso target are aimed at, not measured.
+/// `voiceOverStep` is how far one VoiceOver swipe moves the value (the
+/// matching stepper's step), when the drag step would be too fine.
 struct PSWeightTile: View {
     let label: String
     @Binding var value: Double
@@ -13,7 +15,8 @@ struct PSWeightTile: View {
     let decimals: Int
     var approximate: Bool = false
     var hint: String? = nil
-    @Binding var isAdjusting: Bool
+    var voiceOverStep: Double? = nil
+    let onAdjusting: (Bool) -> Void
 
     @State private var typing = false
 
@@ -25,7 +28,8 @@ struct PSWeightTile: View {
         decimals: Int,
         approximate: Bool = false,
         hint: String? = nil,
-        isAdjusting: Binding<Bool>
+        voiceOverStep: Double? = nil,
+        onAdjusting: @escaping (Bool) -> Void
     ) {
         self.label = label
         self._value = value
@@ -34,7 +38,8 @@ struct PSWeightTile: View {
         self.decimals = decimals
         self.approximate = approximate
         self.hint = hint
-        self._isAdjusting = isAdjusting
+        self.voiceOverStep = voiceOverStep
+        self.onAdjusting = onAdjusting
     }
 
     private var number: String { String(format: "%.*f", max(0, decimals), value) }
@@ -51,11 +56,11 @@ struct PSWeightTile: View {
         ) { stroke, lineWidth in
             ScaleOutline(stroke: stroke, lineWidth: lineWidth)
         }
-        .psDragAdjust(value: $value, range: range, step: step, isAdjusting: $isAdjusting) {
+        .psDragAdjust(value: $value, range: range, step: step, voiceOverStep: voiceOverStep, onAdjusting: onAdjusting) {
             typing = true
         }
         .accessibilityLabel(label)
-        .accessibilityValue("\(approximate ? "about " : "")\(number) grams")
+        .accessibilityValue(GuidedText.spokenValue("\(approximate ? "about " : "")\(number) grams", hint: hint))
         .psValueEntry(isPresented: $typing, title: label, unit: "g", value: $value, range: range, decimals: decimals)
     }
 }

@@ -39,7 +39,7 @@ enum GuidedText {
     /// The header title of a page: "Setup", "Rinse", "Pour 2 of 3", …
     static func title(_ step: GuidedStep, pourCount: Int) -> String {
         switch step {
-        case .source: return "Setup"
+        case .setup: return "Setup"
         case .rinse: return "Rinse"
         case .dial: return "Dial In"
         case .bloom: return "Bloom"
@@ -66,11 +66,9 @@ enum GuidedText {
         return String(format: "1:%.1f", r)
     }
 
-    /// "96 °C", "93.5 °C", or whole degrees in Fahrenheit ("205 °F").
+    /// "96 °C", "93.3 °C", "200 °F" (`TemperatureUnit.text(celsius:)`).
     static func temperature(_ celsius: Double, unit: TemperatureUnit) -> String {
-        let shown = unit.display(celsius: celsius)
-        let number = unit == .celsius ? PSFmt.number((shown * 2).rounded() / 2) : String(format: "%.0f", shown)
-        return "\(number) \(unit.label)"
+        "\(unit.text(celsius: celsius)) \(unit.label)"
     }
 
     /// "9.0 bar".
@@ -92,14 +90,23 @@ enum GuidedText {
     }
 
     /// The bloom tile's hint: "1:2 · twice the dose", "1:3 · three times
-    /// the dose", otherwise "1:2.3 to the dose".
+    /// the dose", otherwise "1:2.3 to the dose". Without a dose or bloom
+    /// water, the starter ratio in words ("about twice the dose").
     static func bloomHint(bloomWater: Double, dose: Double) -> String {
-        guard dose > 0, bloomWater > 0 else { return "about twice the dose" }
+        guard dose > 0, bloomWater > 0 else {
+            return "about \(timesTheDose(BrewDefaults.PourOver.bloomRatio) ?? "1:\(PSFmt.number(BrewDefaults.PourOver.bloomRatio)) to") the dose"
+        }
         let r = (bloomWater / dose * 10).rounded() / 10
-        switch r {
-        case 2: return "1:2 · twice the dose"
-        case 3: return "1:3 · three times the dose"
-        default: return "1:\(PSFmt.number(r)) to the dose"
+        if let words = timesTheDose(r) { return "1:\(PSFmt.number(r)) · \(words) the dose" }
+        return "1:\(PSFmt.number(r)) to the dose"
+    }
+
+    /// "twice" / "three times" for a ratio of exactly 2 or 3.
+    private static func timesTheDose(_ ratio: Double) -> String? {
+        switch ratio {
+        case 2: return "twice"
+        case 3: return "three times"
+        default: return nil
         }
     }
 
@@ -110,10 +117,10 @@ enum GuidedText {
         return "+\(PSFmt.number(max(0, weights[index] - before).rounded())) g this pour"
     }
 
-    /// The yield tile's hint: the target and the ratio of the yield as set,
-    /// "target 36 g · 1:2.1".
+    /// The yield tile's hint: the target (approximate, like every target)
+    /// and the ratio of the yield as set, "target ~36 g · 1:2.1".
     static func yieldHint(target: Double, yield: Double, dose: Double) -> String {
-        "target \(grams(target)) · \(dose > 0 ? ratio(yield / dose) : "—")"
+        "target \(grams(target, approximate: true)) · \(dose > 0 ? ratio(yield / dose) : "—")"
     }
 
     /// Where the Setup page's suggestions come from.
@@ -130,7 +137,8 @@ enum GuidedText {
 
     // MARK: - Stat strips
 
-    /// The Setup page's plan at a glance.
+    /// The Setup page's plan at a glance. Espresso's Out is the target yield,
+    /// so it shows "~" like every target.
     static func planStats(_ draft: EntryDraft, unit: TemperatureUnit) -> [GuidedStat] {
         switch draft.method {
         case .pourOver:
@@ -143,7 +151,7 @@ enum GuidedText {
         case .espresso:
             return [
                 GuidedStat(label: "In", value: grams(draft.dose)),
-                GuidedStat(label: "Out", value: grams(draft.yield)),
+                GuidedStat(label: "Out", value: grams(draft.yield, approximate: true)),
                 GuidedStat(label: "Ratio", value: ratio(draft.ratio)),
                 GuidedStat(label: "Temp", value: temperature(draft.temp, unit: unit)),
             ]
@@ -158,6 +166,22 @@ enum GuidedText {
             GuidedStat(label: "Ratio", value: ratio(draft.ratio)),
             GuidedStat(label: "Done by", value: clockRange(target)),
         ]
+    }
+
+    /// Beside the timer's arrow while it runs: the time the last tap logged,
+    /// so each tap shows it was recorded ("Bloom done 0:46", "Pour 1 done
+    /// 1:21", "First drip 0:08"). Nil before the first mark and once done.
+    static func lastSplit(_ timeline: BrewTimeline) -> (text: String, spoken: String)? {
+        guard timeline.isRunning, let time = timeline.marks.last else { return nil }
+        let name: String
+        switch timeline.method {
+        case .pourOver:
+            let i = timeline.marks.count - 1
+            name = i == 0 ? "Bloom done" : "Pour \(i) done"
+        case .espresso:
+            name = "First drip"
+        }
+        return ("\(name) \(PSFmt.clock(time))", "\(name) at \(StopwatchGuide.spoken(time.rounded()))")
     }
 
     /// Above the pull's stopwatch: the targets.
@@ -240,5 +264,23 @@ enum GuidedText {
     /// "~125 g · 1:20", or the weight alone when no time was recorded.
     private static func withTime(_ weight: String, _ seconds: Double?) -> String {
         seconds.map { "\(weight) · \(PSFmt.clock($0))" } ?? weight
+    }
+}
+
+// MARK: - Spoken
+
+extension GuidedText {
+    /// A hint as VoiceOver should say it: "~" as "about", "+" as "plus",
+    /// " · " as a pause ("+85 g this pour" → "plus 85 g this pour").
+    static func spoken(_ text: String) -> String {
+        text.replacingOccurrences(of: "~", with: "about ")
+            .replacingOccurrences(of: "+", with: "plus ")
+            .replacingOccurrences(of: " · ", with: ", ")
+    }
+
+    /// A tile's VoiceOver value: the value, then its hint, if any.
+    static func spokenValue(_ value: String, hint: String?) -> String {
+        guard let hint, !hint.isEmpty else { return value }
+        return "\(value), \(spoken(hint))"
     }
 }

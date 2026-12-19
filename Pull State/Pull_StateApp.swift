@@ -14,9 +14,15 @@ struct Pull_StateApp: App {
     @State private var store = StoreManager()
 
     init() {
-        let opened = LogbookStore.open(ModelConfiguration(schema: PullStateSchema.schema))
-        container = opened.container
-        storeNotice = opened.notice
+        // UI tests only (`UITestSupport`, Debug builds): an in-memory demo store.
+        if let demo = UITestSupport.container() {
+            container = demo
+            storeNotice = nil
+        } else {
+            let opened = LogbookStore.open(ModelConfiguration(schema: PullStateSchema.schema))
+            container = opened.container
+            storeNotice = opened.notice
+        }
         SelectAllOnFocus.install()
     }
 

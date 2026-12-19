@@ -9,6 +9,7 @@
 /* Begin PBXFileReference section */
 		C6D5728F2F9EA0E5002AAA72 /* Pull State.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = "Pull State.app"; sourceTree = BUILT_PRODUCTS_DIR; };
 		A7E51D000000000000000A02 /* Pull StateTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = "Pull StateTests.xctest"; sourceTree = BUILT_PRODUCTS_DIR; };
+		B8F62E000000000000000B02 /* Pull StateUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = "Pull StateUITests.xctest"; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
@@ -20,6 +21,11 @@
 		A7E51D000000000000000A03 /* Pull StateTests */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
 			path = "Pull StateTests";
+			sourceTree = "<group>";
+		};
+		B8F62E000000000000000B03 /* Pull StateUITests */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = "Pull StateUITests";
 			sourceTree = "<group>";
 		};
 /* End PBXFileSystemSynchronizedRootGroup section */
@@ -39,6 +45,13 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		B8F62E000000000000000B05 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
@@ -47,6 +60,7 @@
 			children = (
 				C6D572912F9EA0E5002AAA72 /* Pull State */,
 				A7E51D000000000000000A03 /* Pull StateTests */,
+				B8F62E000000000000000B03 /* Pull StateUITests */,
 				C6D572902F9EA0E5002AAA72 /* Products */,
 			);
 			sourceTree = "<group>";
@@ -56,6 +70,7 @@
 			children = (
 				C6D5728F2F9EA0E5002AAA72 /* Pull State.app */,
 				A7E51D000000000000000A02 /* Pull StateTests.xctest */,
+				B8F62E000000000000000B02 /* Pull StateUITests.xctest */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -108,10 +123,40 @@
 			productReference = A7E51D000000000000000A02 /* Pull StateTests.xctest */;
 			productType = "com.apple.product-type.bundle.unit-test";
 		};
+		B8F62E000000000000000B01 /* Pull StateUITests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = B8F62E000000000000000B07 /* Build configuration list for PBXNativeTarget "Pull StateUITests" */;
+			buildPhases = (
+				B8F62E000000000000000B04 /* Sources */,
+				B8F62E000000000000000B05 /* Frameworks */,
+				B8F62E000000000000000B06 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				B8F62E000000000000000B11 /* PBXTargetDependency */,
+			);
+			fileSystemSynchronizedGroups = (
+				B8F62E000000000000000B03 /* Pull StateUITests */,
+			);
+			name = "Pull StateUITests";
+			packageProductDependencies = (
+			);
+			productName = "Pull StateUITests";
+			productReference = B8F62E000000000000000B02 /* Pull StateUITests.xctest */;
+			productType = "com.apple.product-type.bundle.ui-testing";
+		};
 /* End PBXNativeTarget section */
 
 /* Begin PBXContainerItemProxy section */
 		A7E51D000000000000000A10 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = C6D572872F9EA0E5002AAA72 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = C6D5728E2F9EA0E5002AAA72;
+			remoteInfo = "Pull State";
+		};
+		B8F62E000000000000000B10 /* PBXContainerItemProxy */ = {
 			isa = PBXContainerItemProxy;
 			containerPortal = C6D572872F9EA0E5002AAA72 /* Project object */;
 			proxyType = 1;
@@ -125,6 +170,11 @@
 			isa = PBXTargetDependency;
 			target = C6D5728E2F9EA0E5002AAA72 /* Pull State */;
 			targetProxy = A7E51D000000000000000A10 /* PBXContainerItemProxy */;
+		};
+		B8F62E000000000000000B11 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = C6D5728E2F9EA0E5002AAA72 /* Pull State */;
+			targetProxy = B8F62E000000000000000B10 /* PBXContainerItemProxy */;
 		};
 /* End PBXTargetDependency section */
 
@@ -140,6 +190,10 @@
 						CreatedOnToolsVersion = 26.4.1;
 					};
 					A7E51D000000000000000A01 = {
+						CreatedOnToolsVersion = 27.1;
+						TestTargetID = C6D5728E2F9EA0E5002AAA72;
+					};
+					B8F62E000000000000000B01 = {
 						CreatedOnToolsVersion = 27.1;
 						TestTargetID = C6D5728E2F9EA0E5002AAA72;
 					};
@@ -161,6 +215,7 @@
 			targets = (
 				C6D5728E2F9EA0E5002AAA72 /* Pull State */,
 				A7E51D000000000000000A01 /* Pull StateTests */,
+				B8F62E000000000000000B01 /* Pull StateUITests */,
 			);
 		};
 /* End PBXProject section */
@@ -180,6 +235,13 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		B8F62E000000000000000B06 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXResourcesBuildPhase section */
 
 /* Begin PBXSourcesBuildPhase section */
@@ -191,6 +253,13 @@
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 		A7E51D000000000000000A04 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		B8F62E000000000000000B04 /* Sources */ = {
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
@@ -450,6 +519,50 @@
 			};
 			name = Release;
 		};
+		B8F62E000000000000000B08 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = ZWS3TP3W3Z;
+				GENERATE_INFOPLIST_FILE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
+				PRODUCT_BUNDLE_IDENTIFIER = "com.badc0ffe.pullstate.uitests";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
+				SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor;
+				SWIFT_EMIT_LOC_STRINGS = NO;
+				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
+				SWIFT_VERSION = 6.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_TARGET_NAME = "Pull State";
+			};
+			name = Debug;
+		};
+		B8F62E000000000000000B09 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = ZWS3TP3W3Z;
+				GENERATE_INFOPLIST_FILE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
+				PRODUCT_BUNDLE_IDENTIFIER = "com.badc0ffe.pullstate.uitests";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
+				SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor;
+				SWIFT_EMIT_LOC_STRINGS = NO;
+				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
+				SWIFT_VERSION = 6.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_TARGET_NAME = "Pull State";
+			};
+			name = Release;
+		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
@@ -476,6 +589,15 @@
 			buildConfigurations = (
 				A7E51D000000000000000A08 /* Debug */,
 				A7E51D000000000000000A09 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		B8F62E000000000000000B07 /* Build configuration list for PBXNativeTarget "Pull StateUITests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				B8F62E000000000000000B08 /* Debug */,
+				B8F62E000000000000000B09 /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;

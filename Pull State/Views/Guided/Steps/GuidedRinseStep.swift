@@ -3,7 +3,7 @@ import SwiftUI
 /// Pour over, page 2: a calm reminder to rinse the paper filter and heat the
 /// kettle, with a line drawing of the dripper on its server.
 struct GuidedRinseStep: View {
-    @Bindable var model: GuidedBrewModel
+    let model: GuidedBrewModel
     let nextTitle: String
     let onNext: () -> Void
 

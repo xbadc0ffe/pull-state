@@ -241,7 +241,7 @@ struct ManualLogSheet: View {
                 label: "Pours",
                 value: pourCountBinding,
                 step: 1,
-                range: Double(BrewDefaults.PourOver.pourCountRange.lowerBound)...Double(BrewDefaults.PourOver.pourCountRange.upperBound),
+                range: BrewDefaults.PourOver.pourCountStepperRange,
                 spokenUnit: draft.pours.count == 1 ? "pour" : "pours",
                 typeable: false
             )

@@ -46,7 +46,7 @@ struct GuidedReviewStep: View {
     // MARK: - Summary
 
     private var summary: some View {
-        ForEach(GuidedText.reviewSections(model.draft, source: sourceNames, unit: tempUnit), id: \.title) { section in
+        ForEach(GuidedText.reviewSections(model.draft, source: model.sourceNames(context: context), unit: tempUnit), id: \.title) { section in
             PSSection(section.title) {
                 PSCard {
                     VStack(spacing: 0) {
@@ -63,21 +63,11 @@ struct GuidedReviewStep: View {
         }
     }
 
-    private var sourceNames: GuidedSourceNames {
-        let source = (model.selection ?? SourceSelection()).resolved(method: model.method, context: context)
-        return GuidedSourceNames(
-            machine: source.machine?.name,
-            brewer: source.brewer?.name,
-            grinder: source.grinder?.name,
-            bean: source.bean?.name
-        )
-    }
-
     // MARK: - Editor
 
     @ViewBuilder
     private var editor: some View {
-        SourcePickerCard(method: model.method, selection: selection, onBeanChange: model.beanChanged)
+        SourcePickerCard(method: model.method, selection: $model.pickerSelection, onBeanChange: model.beanChanged)
         if isPourOver {
             PSSection("Brew") {
                 PSCard {
@@ -94,7 +84,7 @@ struct GuidedReviewStep: View {
                     VStack(spacing: 0) {
                         StepperValueRow(
                             label: "Bloom Water",
-                            value: bloomWater,
+                            value: $model.bloomWaterValue,
                             step: BrewDefaults.PourOver.weightStepperStep,
                             range: BrewDefaults.PourOver.bloomWaterRange,
                             unit: "g",
@@ -106,14 +96,14 @@ struct GuidedReviewStep: View {
                             StepperValueRow(
                                 label: "Pour \(i + 1)",
                                 sublabel: "Scale reading",
-                                value: pourWeight(i),
+                                value: $model[pourWeight: i],
                                 step: BrewDefaults.PourOver.weightStepperStep,
                                 range: BrewDefaults.PourOver.pourWeightRange,
                                 unit: "g",
                                 spokenUnit: "grams",
                                 approximate: true
                             )
-                            TimeEntryRow(label: "Pour \(i + 1) done", seconds: pourTime(i), clock: true)
+                            TimeEntryRow(label: "Pour \(i + 1) done", seconds: $model[pourTime: i], clock: true)
                         }
                         TimeEntryRow(label: "Total Brew Time", seconds: $model.draft.brewTime, clock: true)
                         readOnlyRow("Total Water", "\(GuidedText.grams(model.draft.water, approximate: true)) · \(GuidedText.ratio(model.draft.ratio))")
@@ -164,14 +154,10 @@ struct GuidedReviewStep: View {
         }
     }
 
-    private var selection: Binding<SourceSelection> {
-        Binding(get: { model.selection ?? SourceSelection() }, set: { model.selection = $0 })
-    }
-
     private func doseRow(step: Double, range: ClosedRange<Double>) -> some View {
         StepperValueRow(
             label: "Dose",
-            value: $model.draft.dose,
+            value: $model.doseValue,
             step: step,
             range: range,
             unit: "g",
@@ -221,27 +207,5 @@ struct GuidedReviewStep: View {
         }
         .padding(.vertical, 12)
         .accessibilityElement(children: .combine)
-    }
-
-    private var bloomWater: Binding<Double> {
-        Binding(get: { model.draft.bloomWater ?? 0 }, set: { model.setBloomWater($0) })
-    }
-
-    /// Bounds-checked, like Manual Log's pour rows.
-    private func pourWeight(_ index: Int) -> Binding<Double> {
-        Binding(
-            get: { model.draft.pours.indices.contains(index) ? model.draft.pours[index].weight : 0 },
-            set: { model.setPourWeight($0, at: index) }
-        )
-    }
-
-    private func pourTime(_ index: Int) -> Binding<Double?> {
-        Binding(
-            get: { model.draft.pours.indices.contains(index) ? model.draft.pours[index].endTime : nil },
-            set: { newValue in
-                guard model.draft.pours.indices.contains(index) else { return }
-                model.draft.pours[index].endTime = newValue
-            }
-        )
     }
 }

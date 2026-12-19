@@ -14,7 +14,7 @@ iOS/iPadOS espresso logbook. SwiftUI + SwiftData, single target, no dependencies
 - New `@Model` properties need an inline default so existing stores migrate.
 - `Recipe` fields are optional and nil means "unset"; never write a default over nil. Temperatures are stored in Celsius; convert only at the UI boundary via `\.psTempUnit`.
 - Entries are built with `EntryDraft` and saved through `EntrySaver` (guided flow and Manual Log alike); wherever an entry is rated, use `EntryRatingFields` (stars first).
-- Ranges, steps, timing windows and starter values for logging live in `BrewDefaults`, nowhere else. Starter values are suggestions only: never write them into a recipe.
+- Ranges, steps, timing windows and starter values for logging live in `BrewDefaults`, nowhere else. Starter values are suggestions only: they reach a recipe only through a user action (Suggest pours, answering a recipe prompt), never on their own.
 - Pour over water weights (bloom, pours, total) are approximate and display with a leading "~"; pour weights follow the one ordering rule in `PourWeights`.
 - Every `.sheet` must re-apply `.environment(\.psPalette, …)` and `.environment(\.psTempUnit, …)`.
 - Never use `.navigationBarBackButtonHidden(true)` (breaks swipe-back).

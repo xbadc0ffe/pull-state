@@ -394,6 +394,18 @@ struct GuidedFlowTests {
         #expect(GuidedText.pourList([125, 210, 300]) == "~125 · 210 · 300 g")
     }
 
+    @Test func theLastSplitShowsWhatEachTapLogged() {
+        #expect(GuidedText.lastSplit(started(.pourOver, taps: [])) == nil)
+        #expect(GuidedText.lastSplit(started(.pourOver, taps: [45.6]))?.text == "Bloom done 0:46")
+        let pour1 = GuidedText.lastSplit(started(.pourOver, taps: [45.6, 81.2]))
+        #expect(pour1?.text == "Pour 1 done 1:21")
+        #expect(pour1?.spoken == "Pour 1 done at 1 minute 21 seconds")
+        #expect(GuidedText.lastSplit(started(.pourOver, taps: [45, 81, 117, 151]))?.text == "Pour 3 done 2:31")
+        #expect(GuidedText.lastSplit(started(.pourOver, taps: [45, 81, 117, 151, 204])) == nil)
+        #expect(GuidedText.lastSplit(started(.espresso, taps: [8.4]))?.text == "First drip 0:08")
+        #expect(GuidedText.lastSplit(started(.espresso, taps: [8.4, 36])) == nil)
+    }
+
     @Test func pourOverReviewShowsEveryValue() {
         var draft = EntryDraft.from(plan: PourOverPlan.suggested(recipe: PourOverRecipe()))
         draft.grind = "2.1.0"

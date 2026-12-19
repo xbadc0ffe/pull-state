@@ -160,6 +160,22 @@ enum GuidedText {
         ]
     }
 
+    /// Beside the timer's arrow while it runs: the time the last tap logged,
+    /// so each tap shows it was recorded ("Bloom done 0:46", "Pour 1 done
+    /// 1:21", "First drip 0:08"). Nil before the first mark and once done.
+    static func lastSplit(_ timeline: BrewTimeline) -> (text: String, spoken: String)? {
+        guard timeline.isRunning, let time = timeline.marks.last else { return nil }
+        let name: String
+        switch timeline.method {
+        case .pourOver:
+            let i = timeline.marks.count - 1
+            name = i == 0 ? "Bloom done" : "Pour \(i) done"
+        case .espresso:
+            name = "First drip"
+        }
+        return ("\(name) \(PSFmt.clock(time))", "\(name) at \(StopwatchGuide.spoken(time.rounded()))")
+    }
+
     /// Above the pull's stopwatch: the targets.
     static func pullStats(_ t: EspressoTargets) -> [GuidedStat] {
         [

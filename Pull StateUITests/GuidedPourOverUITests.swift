@@ -110,9 +110,14 @@ nonisolated final class GuidedPourOverUITests: XCTestCase {
         PullStateApp.next(to: "Bloom", in: app)
         PullStateApp.startTimer(app)
         PullStateApp.tapTimer(until: "Pour 1 of 3", in: app)
+        // Each tap shows the time it logged, beside the arrow.
+        let split = Touch.element("guided.timed.split", in: app)
+        XCTAssertTrue(split.label.hasPrefix("Bloom done at"), split.label)
         PullStateApp.tapTimer(until: "Pour 2 of 3", in: app)
+        XCTAssertTrue(Touch.wait { split.label.hasPrefix("Pour 1 done at") }, split.label)
         PullStateApp.tapTimer(until: "Pour 3 of 3", in: app)
         PullStateApp.tapTimer(until: "Drawdown", in: app)
+        XCTAssertTrue(Touch.wait { split.label.hasPrefix("Pour 3 done at") }, split.label)
         PullStateApp.tapTimer(until: "Review", in: app)
 
         // Every pour has its time on Review.

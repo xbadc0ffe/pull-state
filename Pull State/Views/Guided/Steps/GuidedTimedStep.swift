@@ -11,7 +11,8 @@ import SwiftUI
 /// come from `GuidedBrewModel.cue(at:)` a few times a second, and its clock
 /// from the model. Under it, a small arrow
 /// does the same as tapping the stopwatch (off until the clock runs; the
-/// idle stopwatch says to tap it) and "Undo tap" takes back a mis-tap.
+/// idle stopwatch says to tap it), "Undo tap" takes back a mis-tap and,
+/// opposite it, the time the last tap logged ("Pour 1 done 1:21").
 ///
 /// Layout: the arrow and Undo row sits at the foot of the page, where the
 /// other pages have their next arrow; the part above the stopwatch and the
@@ -162,7 +163,24 @@ struct GuidedTimedStep: View {
             HStack {
                 undo
                 Spacer()
+                lastSplit
             }
+        }
+    }
+
+    /// The time the last tap logged, opposite Undo tap.
+    @ViewBuilder
+    private var lastSplit: some View {
+        if let split = GuidedText.lastSplit(model.flow.timeline) {
+            Text(split.text)
+                .font(PSFont.body(13, weight: .medium))
+                .monospacedDigit()
+                .foregroundStyle(palette.inkSoft)
+                .lineLimit(1)
+                .minimumScaleFactor(0.8)
+                .padding(.horizontal, 4)
+                .accessibilityLabel(split.spoken)
+                .accessibilityIdentifier("guided.timed.split")
         }
     }
 

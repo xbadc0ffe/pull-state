@@ -139,7 +139,7 @@ The unit tests (Swift Testing, `Pull StateTests/`) cover the rules, one file per
 |---|---|
 | `TouchAssertions` | the shared checks every control goes through: a tap opens the typed-value prompt, typing sets it, a hold-and-slide moves the value, a quick swipe leaves it alone, − / + move a stepper, a tap flips a switch; waits poll every 0.1 s |
 | `PullStateApp` | launching with the demo store, starting the guided flow, moving page to page, tapping the timer through its phases (it keeps tapping rather than sleeping past the app's one-second tap debounce), picking from the Source card, opening History |
-| `GuidedPourOverUITests` | the pour over guide: the bean picker and the plan editor on Setup; Dial In's grind, Pours, Coffee and Water temp; the Bloom water and Pour to tiles; the stopwatch's start, Undo tap and arrow; a whole brew through Review's Edit and Rate to History, with a time for every pour |
+| `GuidedPourOverUITests` | the pour over guide: the bean picker and the plan editor on Setup; Dial In's grind, Pours, Coffee and Water temp; the Bloom water and Pour to tiles; the stopwatch's start, Undo tap and arrow; a whole brew through Review's Edit and Rate to History, with the time each tap logged and a time for every pour |
 | `GuidedEspressoUITests` | the espresso guide: the plan editor's target yield, Dial In's tiles, Prep's Paper Filter switch, the pull's start and Undo tap, Result's Yield and pressure tiles; a whole shot to History |
 
 To cover a new screen: give each control an `accessibilityIdentifier`, reach the screen through `PullStateApp`, and call the matching `Touch.assert…` for each control. A control with a new kind of touch gets one new `Touch` check, used everywhere that kind appears.

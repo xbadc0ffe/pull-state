@@ -120,7 +120,8 @@ final class Shot {
     /// Pour over: the logged pours, oldest first; empty when none were logged.
     /// Setting a non-empty list also sets `pourCount` and `water` (the last
     /// pour's weight), so the three never disagree; setting an empty list
-    /// only removes the per-pour data.
+    /// only removes the per-pour data. A list JSON can't hold (a non-finite
+    /// number) changes nothing.
     var pours: [PourStep] {
         get {
             guard let poursData,
@@ -133,7 +134,8 @@ final class Shot {
                 poursData = nil
                 return
             }
-            poursData = try? JSONEncoder().encode(newValue)
+            guard let data = try? JSONEncoder().encode(newValue) else { return }
+            poursData = data
             pourCount = newValue.count
             water = last.weight
         }

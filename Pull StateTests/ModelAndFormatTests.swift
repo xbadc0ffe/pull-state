@@ -241,3 +241,48 @@ struct ShotAndBeanTests {
         #expect(b.processDisplay == "Washed")
     }
 }
+
+/// Typed numbers (`TypedNumber`): only plain decimals are read, so nothing
+/// typed or pasted can put an infinite or NaN value into a recipe or an
+/// entry; the stores keep their data when a value can't be encoded.
+struct TypedNumberTests {
+    @Test(arguments: [
+        ("2", 2.0), (" 2 ", 2.0), ("1,5", 1.5), ("1.5", 1.5), ("-0.5", -0.5), (".5", 0.5), ("93", 93.0),
+    ])
+    func plainDecimalsAreRead(text: String, value: Double) {
+        #expect(TypedNumber.parse(text) == value)
+    }
+
+    @Test(arguments: ["", " ", "nan", "NaN", "inf", "-inf", "infinity", "1e999", "1e3", "0x10", "1.2.3", "1,5,0", ".", "-", "12 g", "1 000", "++1"])
+    func anythingElseIsNotANumber(text: String) {
+        #expect(TypedNumber.parse(text) == nil)
+    }
+
+    @Test func aDigitStringTooLongForADoubleIsNotANumber() {
+        #expect(TypedNumber.parse(String(repeating: "9", count: 400)) == nil)
+    }
+
+    @Test func sliderReadoutsUseTheStrictReader() {
+        #expect(SliderField.typedValue("nan", shown: "18.0", range: 0...30) == nil)
+        #expect(SliderField.typedValue("1e999", shown: "18.0", range: 0...30) == nil)
+        #expect(SliderField.typedValue(" 2,5 ", shown: "18.0", range: 0...30) == 2.5)
+    }
+
+    @Test func aRecipeThatCantBeEncodedKeepsTheStoredOne() {
+        let bean = Bean(name: "X", bagNumber: 1, roaster: "", singleOrigin: false, process: .washed, roast: .light,
+                        recipe: Recipe(dose: 18, yield: 36), pourOverRecipe: PourOverRecipe(dose: 20, water: 300))
+        bean.recipe = Recipe(dose: .nan, yield: 36)
+        #expect(bean.recipe == Recipe(dose: 18, yield: 36))
+        bean.pourOverRecipe = PourOverRecipe(dose: 20, water: .infinity)
+        #expect(bean.pourOverRecipe == PourOverRecipe(dose: 20, water: 300))
+    }
+
+    @Test func poursThatCantBeEncodedChangeNothing() {
+        let pours = [PourStep(weight: 125), PourStep(weight: 300)]
+        let s = Shot(method: .pourOver, dose: 20, pours: pours)
+        s.pours = [PourStep(weight: 125), PourStep(weight: .nan), PourStep(weight: 310)]
+        #expect(s.pours == pours)
+        #expect(s.pourCount == 2)
+        #expect(s.water == 300)
+    }
+}

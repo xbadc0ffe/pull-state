@@ -219,6 +219,47 @@ struct GuidedBrewModelTests {
         #expect(names.machine == nil)
     }
 
+    /// The Setup page's plan editor changes the same values Dial In and the
+    /// timed pages use (the draft, the page list, the stopwatch's schedule)
+    /// and never the bean's recipe.
+    @Test func editingThePlanChangesThisBrewOnly() throws {
+        let b = bean(pourOver: blackGoldPourOver)
+        let m = model(.pourOver)
+        m.pourCountValue = 4
+        m.bloomWaterValue = 50
+        m[pourWeight: 3] = 340
+        m.doseValue = 22
+        m.draft.temp = 92
+
+        #expect(m.flow.steps.contains(.pour(3)))
+        #expect(m.draft.pours.count == 4)
+        #expect(m.schedule.pours.count == 4)
+        #expect(m.schedule.bloomWater == 50)
+        #expect(m.draft.pours.last?.weight == 340)
+        // The bloom water was set by hand, so the dose kept the pours.
+        #expect(m.draft.bloomWater == 50)
+        #expect(m.draft.dose == 22)
+        #expect(b.pourOverRecipe == blackGoldPourOver)
+
+        // What Dial In and the timed pages read.
+        while m.flow.step != .dial { m.next() }
+        #expect(m.pourCountValue == 4)
+        #expect(m.doseValue == 22)
+        m.next()
+        m.tapTimer(now: t0)
+        #expect(m.cue(at: at(1)).subtitle == "pour ~50 g, let it bloom")
+    }
+
+    @Test func editingTheEspressoPlanSetsTheTarget() {
+        let b = bean(recipe: Recipe(dose: 18, yield: 36))
+        let m = model(.espresso)
+        m.targetYieldValue = 40
+        m.doseValue = 20
+        #expect(m.targetYieldValue == 44.4)
+        #expect(m.draft.yield == 44.4)
+        #expect(b.recipe == Recipe(dose: 18, yield: 36))
+    }
+
     @Test func aNewBeanReloadsOnlyBeforeTheStartAndOncePerBean() {
         let first = bean(pourOver: blackGoldPourOver)
         let second = bean(pourOver: PourOverRecipe(dose: 15), name: "Geisha")

@@ -238,6 +238,12 @@ final class GuidedBrewModel {
         draft.yield = grams
     }
 
+    /// The target yield as a row value (the plan editor).
+    var targetYieldValue: Double {
+        get { targetYield }
+        set { setTargetYield(newValue) }
+    }
+
     /// A corrected bloom water; later readings below it rise to it.
     func setBloomWater(_ grams: Double) {
         draft.setBloomWater(grams)

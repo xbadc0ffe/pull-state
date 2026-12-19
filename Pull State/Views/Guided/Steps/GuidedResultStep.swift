@@ -30,6 +30,7 @@ struct GuidedResultStep: View {
                     hint: GuidedText.yieldHint(target: model.targetYield, yield: model.draft.yield, dose: model.draft.dose),
                     onAdjusting: model.tileAdjusting
                 )
+                .accessibilityIdentifier("guided.result.yield")
                 .frame(width: min(Self.yieldTileMax, max(Self.yieldTileMin, h - Self.yieldTileRest)))
             }
             .frame(maxWidth: .infinity)
@@ -41,6 +42,7 @@ struct GuidedResultStep: View {
                     onAdjusting: model.tileAdjusting,
                     hint: model.preInfPressureHint
                 )
+                .accessibilityIdentifier("guided.result.preinf")
                 PSGaugeTile(
                     label: "Pull pressure",
                     value: $model.draft.pressure,
@@ -48,6 +50,7 @@ struct GuidedResultStep: View {
                     onAdjusting: model.tileAdjusting,
                     hint: model.pullPressureHint
                 )
+                .accessibilityIdentifier("guided.result.pull")
             }
         } footer: {
             GuidedNextButton(nextTitle: nextTitle, action: onNext)

@@ -52,7 +52,7 @@ Notes about a particular machine (build server, ship script, local paths) go in 
 | `Views/MainTabView.swift` | the single `NavigationStack`, `NavRoute`, tab switch, About/Add sheets, the LOG tab's method menu |
 | `Views/Components/` | `PS*` design-system views (card, field, pill, stars, nav bar, tab bar, photo picker/crop/thumb, toggle, attention glow, layout); `EntryRatingFields` (rating block), `PourEditor`, the shared form rows `PSOptionalStepperRow`, `PSPhotoRow` and `PSNotesEditor` (and `PSStepButton`, the round − / + / ✕ of every stepper row), `LogMethodMenu` (LOG tab menu + tap timing) |
 | `Views/Log/` | Log tab: `LogScreen` (Start and Manual Log buttons), `ManualLogSheet`, `EntrySaver` (two-stage save + alerts), `SourcePickerCard` (+ `SourceSelection`), `EntryValueRows` (`StepperValueRow`, `TimeEntryRow`), `PickerRow`, `GrindSettingField`, `SliderField` |
-| `Views/Guided/` | the guided flow: `GuidedBrewSheet`, `GuidedBrewModel`; `Inputs/` (stopwatch, weight / kettle / gauge tiles, hold-and-slide gesture, typed-value prompt); `Steps/` (one view per page, shared page pieces, line drawings) |
+| `Views/Guided/` | the guided flow: `GuidedBrewSheet`, `GuidedBrewModel`; `Inputs/` (stopwatch, weight / kettle / gauge tiles, hold-and-slide gesture, typed-value prompt); `Steps/` (one view per page, Setup's plan editor, shared page pieces, line drawings) |
 | `Views/History/` | History tab (with Select mode), `ShotCard`, `ShotDetailView`, `ShotBulkEditSheet`, filter + sort sheets |
 | `Views/Beans/` | Beans tab, `BeanDetailView`, `BeanAddForm`, `RecipeRows` (shared), `RecipeBlock`, `RecipeSheet`, `RatingChart` |
 | `Views/Hardware/` | Hardware tab, detail, add form |
@@ -137,9 +137,10 @@ The unit tests (Swift Testing, `Pull StateTests/`) cover the rules, one file per
 
 | File | Covers |
 |---|---|
-| `TouchAssertions` | the shared checks every control goes through: a tap opens the typed-value prompt, a hold-and-slide moves the value, a quick swipe leaves it alone, − / + move a stepper |
-| `PullStateApp` | launching with the demo store, starting the guided flow, moving page to page |
-| `GuidedPourOverUITests` | the pour over guide's controls page by page |
+| `TouchAssertions` | the shared checks every control goes through: a tap opens the typed-value prompt, typing sets it, a hold-and-slide moves the value, a quick swipe leaves it alone, − / + move a stepper, a tap flips a switch; waits poll every 0.1 s |
+| `PullStateApp` | launching with the demo store, starting the guided flow, moving page to page, tapping the timer through its phases (it keeps tapping rather than sleeping past the app's one-second tap debounce), picking from the Source card, opening History |
+| `GuidedPourOverUITests` | the pour over guide: the bean picker and the plan editor on Setup; Dial In's grind, Pours, Coffee and Water temp; the Bloom water and Pour to tiles; the stopwatch's start, Undo tap and arrow; a whole brew through Review's Edit and Rate to History, with a time for every pour |
+| `GuidedEspressoUITests` | the espresso guide: the plan editor's target yield, Dial In's tiles, Prep's Paper Filter switch, the pull's start and Undo tap, Result's Yield and pressure tiles; a whole shot to History |
 
 To cover a new screen: give each control an `accessibilityIdentifier`, reach the screen through `PullStateApp`, and call the matching `Touch.assert…` for each control. A control with a new kind of touch gets one new `Touch` check, used everywhere that kind appears.
 

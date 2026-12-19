@@ -129,17 +129,20 @@ enum Touch {
         XCTAssertEqual(value(of: element), before, "A quick swipe changed the value", file: file, line: line)
     }
 
-    /// − and + of a stepper row: + raises the value, − brings it back.
+    /// − and + of a stepper row: + raises the value, then − lowers it (to
+    /// the step grid, so not always back to where it started).
     static func assertStepperChanges(minus: XCUIElement, plus: XCUIElement, value: XCUIElement, file: StaticString = #filePath, line: UInt = #line) {
         let start = Self.value(of: value)
         plus.tap()
         let up = waitForValueChange(of: value, from: start, file: file, line: line)
-        if let a = number(in: start), let b = number(in: up) {
-            XCTAssertGreaterThan(b, a, "+ did not raise the value", file: file, line: line)
-        }
         minus.tap()
         let down = waitForValueChange(of: value, from: up, file: file, line: line)
-        XCTAssertEqual(down, start, "− did not bring the value back", file: file, line: line)
+        guard let a = number(in: start), let b = number(in: up), let c = number(in: down) else {
+            XCTFail("No number in \"\(start)\" / \"\(up)\" / \"\(down)\"", file: file, line: line)
+            return
+        }
+        XCTAssertGreaterThan(b, a, "+ did not raise the value", file: file, line: line)
+        XCTAssertLessThan(c, b, "− did not lower the value", file: file, line: line)
     }
 
     /// A tap changes the element's value (switches, pills, stars): taps it

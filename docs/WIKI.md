@@ -24,7 +24,9 @@ The working reference for anyone (human or agent) touching this repo. DESIGN.md 
 ```
 pull-state/
 ├── CLAUDE.md                 project rules for Claude Code sessions
-├── README.md / SECURITY.md / LICENSE
+├── README.md / SECURITY.md / LICENSE / .editorconfig
+├── scripts/                  gate, test, uitest and their simulator helper (§5)
+├── .githooks/pre-push        runs scripts/gate before a push (§5)
 ├── Pull State.xcodeproj/     app target "Pull State" + two test targets, shared scheme "Pull State"
 ├── Pull State/               app sources (see §3)
 ├── Pull StateTests/          Swift Testing unit tests (one file per area, §5)
@@ -99,22 +101,21 @@ Read DESIGN.md §2–§6 before changing navigation, the logging flow, the data 
 
 ## 5. Build & ship
 
-Building needs Xcode on macOS.
+Building needs Xcode on macOS. The scripts in `scripts/` run the builds and tests from the repo root; each prints its failures and a one-line result, and keeps its full log and derived data in the git-ignored `build/`.
 
 ```bash
-# compile-only sanity check (no signing)
-xcodebuild build -scheme "Pull State" -destination 'generic/platform=iOS' CODE_SIGNING_ALLOWED=NO
-
-# unit tests on the simulator (LiveDeleteTests also opens real windows in the test host;
-# -collect-test-diagnostics never stops a crashing test from hanging the run)
-xcodebuild test -scheme "Pull State" -destination 'platform=iOS Simulator,name=iPhone 17' -collect-test-diagnostics never -only-testing:"Pull StateTests"
-
-# UI smoke tests (about 2.5 minutes; see "UI tests" below for when to run them)
-xcodebuild test -scheme "Pull State" -destination 'platform=iOS Simulator,name=iPhone 17' -collect-test-diagnostics never -only-testing:"Pull StateUITests"
-
-# one UI test file, e.g. after changing only the espresso pages
-xcodebuild test -scheme "Pull State" -destination 'platform=iOS Simulator,name=iPhone 17' -collect-test-diagnostics never -only-testing:"Pull StateUITests/GuidedEspressoUITests"
+scripts/gate     # the gate before every commit: compiles the app and both test targets
+                 # for the Simulator and fails on any warning (about 30 s when incremental)
+scripts/test     # unit tests (Pull StateTests) on the newest iOS simulator (about a minute)
+scripts/uitest   # UI tests (Pull StateUITests) on iOS 26 when installed (about 2.5 minutes;
+                 # see "UI tests" below for when to run them)
+scripts/uitest GuidedEspressoUITests   # one UI test file; scripts/test takes a suite the same way
 ```
+
+- **Pre-push hook.** Run `git config core.hooksPath .githooks` once per clone. The hook (`.githooks/pre-push`) runs `scripts/gate` and blocks the push when it fails.
+- **Warnings.** Debug builds treat Swift warnings as errors (`SWIFT_TREAT_WARNINGS_AS_ERRORS`, project level), so the gate catches them; Release does not, so a new Xcode's deprecation warnings never block an upload.
+- **Simulators.** The test scripts use a simulator of their own, an iPhone 17 named "Pull State Tests" plus the runtime, which `scripts/simulator` creates on first use, so a run never shares a device with another one. To run two checkouts at once, give one another name: `PS_SIMULATOR="Pull State Tests 2" scripts/test`. The scripts pass `-collect-test-diagnostics never`, which stops a crashing test from hanging the run.
+- **Build settings** shared by every target (Swift version and isolation, deployment target, team, SDK, device family) live at the project level; targets set only what is their own.
 
 The unit tests (Swift Testing, `Pull StateTests/`) cover the rules, one file per area:
 

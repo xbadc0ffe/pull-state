@@ -1,0 +1,5 @@
+#!/bin/zsh
+# Usage: scripts/uitest [Suite[/test]]
+# Runs the UI tests (Pull StateUITests), or only the ones named, e.g.
+# scripts/uitest GuidedEspressoUITests. Same as scripts/test --ui.
+exec "${0:A:h}/test" --ui "$@"

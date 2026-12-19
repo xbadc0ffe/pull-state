@@ -5,6 +5,8 @@
 // This cache decodes photos off the main actor with ImageIO's downsampling
 // path (which never materialises the full-size bitmap) and keeps the result
 // in an `NSCache` keyed by the photo bytes' hash plus the requested size.
+// UIKit exception: the cache holds `UIImage`s (an `NSCache` value must be a
+// class), which `PSPhotoThumb` shows with `Image(uiImage:)`.
 import Foundation
 import ImageIO
 import UIKit

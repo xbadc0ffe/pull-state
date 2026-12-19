@@ -989,7 +989,7 @@ Read-only thumbnails (Bean / Hardware overview rows, Source card pickers, the re
 
 ## 15. Behavioral Utilities
 
-Small pieces of UIKit-adjacent behavior live in `Utilities/` (§15.1, §15.2, §15.5, §15.6, §15.7). Each is a deliberate, narrow exception to "SwiftUI only" — kept tiny and isolated so the rest of the codebase stays declarative.
+Small pieces of UIKit-adjacent behavior live in `Utilities/` (§15.1, §15.2, §15.5, §15.6, §15.7, and `PSThumbnailCache`, which decodes photos into `UIImage`s for `PSPhotoThumb`, §5.3). Each is a deliberate, narrow exception to "SwiftUI only" — kept tiny and isolated so the rest of the codebase stays declarative.
 
 ### 15.1 Swipe-back fix (`Utilities/SwipeBackFix.swift`)
 

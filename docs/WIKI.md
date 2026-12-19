@@ -66,7 +66,7 @@ Notes about a particular machine (build server, ship script, local paths) go in 
 2. **Design system via environment.** `\.psPalette` (resolved from `colorScheme`) and `\.psTempUnit` are injected once in `MainTabView`. Sheets do not inherit environment: every `.sheet { }` re-applies both.
 3. **SwiftData, local only.** Four models; bean→shots and equipment→shots are both nullify, and deleting a bean files its shots under "Unknown" (`ShotReassignment.deleteBean`). Photos use `@Attribute(.externalStorage)`. `AppSettings` is a singleton row created by `SettingsRow`.
 4. **`Recipe` and `PourOverRecipe` are Codable values** stored as JSON on `Bean` (one each per bag); every field optional, nil means "not specified". Temperatures are stored in Celsius everywhere and converted only at the UI edge.
-5. **Six deliberate UIKit exceptions**: five in `Utilities/` (swipe-back, select-all-on-focus, share sheet, the logging sheets' dismiss guard and the keep-awake, keyboard dismissal; DESIGN.md §15) and `SliderField` (pan recognizer). Everything else is SwiftUI.
+5. **Seven deliberate UIKit exceptions**: six in `Utilities/` (swipe-back, select-all-on-focus, share sheet, the logging sheets' dismiss guard and the keep-awake, keyboard dismissal, DESIGN.md §15; the photo cache `PSThumbnailCache`, whose images are `UIImage`s, §5.3) and `SliderField` (pan recognizer). Everything else is SwiftUI.
 
 Read DESIGN.md §2–§6 before changing navigation, the logging flow, the data model, the recipe-prompt rules or the guided timer.
 

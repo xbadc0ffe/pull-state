@@ -1,3 +1,7 @@
+// EntrySaving.swift
+//
+// The data side of saving an entry, kept apart from `EntrySaver`'s
+// alerts so the save rules are unit-tested (`EntrySaverTests`).
 import SwiftData
 
 /// What the user answered in the "Save recipe?" / "Adjust recipe?" alert.

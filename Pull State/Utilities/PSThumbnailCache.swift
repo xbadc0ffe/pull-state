@@ -19,7 +19,8 @@ final class PSThumbnailCache: Sendable {
 
     /// Longest edge, in pixels, for list/picker thumbnails (covers 78 pt @3x).
     static let thumbPixels: CGFloat = 320
-    /// Longest edge for the square hero photo on detail screens (560 pt @3x).
+    /// Longest edge for the square hero photo on detail screens (the
+    /// content column's width, `PSContentColumn.maxWidth`, @3x).
     static let heroPixels: CGFloat = 1700
 
     /// Most decoded images kept, and their total size in bytes (a 320 px

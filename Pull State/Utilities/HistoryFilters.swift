@@ -1,3 +1,7 @@
+// HistoryFilters.swift
+//
+// History's filters, sorts and stats as plain values, so the screen stays
+// thin and the rules are unit-tested (`HistoryTests`).
 import Foundation
 import SwiftData
 

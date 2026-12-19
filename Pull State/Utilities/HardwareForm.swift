@@ -1,3 +1,7 @@
+// HardwareForm.swift
+//
+// The hardware forms' draft and the rules for filing a new item from
+// "+ New …", as plain values unit-tested in `HardwareFormTests`.
 import Foundation
 import SwiftData
 

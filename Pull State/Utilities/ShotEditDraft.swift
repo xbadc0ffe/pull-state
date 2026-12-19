@@ -1,3 +1,7 @@
+// ShotEditDraft.swift
+//
+// Shot edit's load and write-back as a plain value, so "untouched values
+// go back exactly as stored" is unit-tested (`ShotEditTests`).
 import Foundation
 import SwiftData
 

@@ -1,3 +1,7 @@
+// EditSession.swift
+//
+// "Anything unsaved?" as one comparison, for the forms that ask before
+// a swipe or Cancel throws an edit away. Unit-tested in `ShotEditTests`.
 import Foundation
 
 /// A form's values as they were when it opened and as edited now, so

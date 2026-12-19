@@ -174,12 +174,13 @@ enum ShotCSV {
         return "\"" + field.replacingOccurrences(of: "\"", with: "\"\"") + "\""
     }
 
-    /// Free text that starts like a spreadsheet formula (=, +, -, @, tab)
-    /// gets a leading apostrophe, so a note such as "-1 step finer" shows as
-    /// text instead of becoming #NAME? (and nothing in a note can run as a
-    /// formula). Excel hides the apostrophe.
+    /// Free text that starts like a spreadsheet formula (=, +, -, @, tab,
+    /// carriage return; OWASP's list) gets a leading apostrophe, so a note
+    /// such as "-1 step finer" shows as text instead of becoming #NAME? (and
+    /// nothing in a note can run as a formula). Excel hides the apostrophe.
+    /// Checked per scalar: "\r\n" is a single Swift `Character`.
     static func text(_ value: String) -> String {
-        guard let first = value.first, "=+-@\t".contains(first) else { return value }
+        guard let first = value.unicodeScalars.first, "=+-@\t\r".unicodeScalars.contains(first) else { return value }
         return "'" + value
     }
 

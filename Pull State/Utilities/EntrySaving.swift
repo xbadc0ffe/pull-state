@@ -1,0 +1,78 @@
+import SwiftData
+
+/// What the user answered in the "Save recipe?" / "Adjust recipe?" alert.
+enum RecipePromptAnswer {
+    /// "Save Recipe" / "Update Recipe".
+    case apply
+    /// "Don't ask again": turns `AppSettings.autoRecipePromptEnabled` off.
+    case dontAskAgain
+    case skip
+}
+
+/// The data side of saving an entry, without any alert, so it can be unit
+/// tested (`EntrySaverTests`). `EntrySaver` drives these steps and shows the
+/// alerts in between. The rules are DESIGN.md §3.1.5 and §3.8.
+enum EntrySaving {
+    /// Creates the bean the "Name this bean" alert asks for: the trimmed
+    /// name or "Unknown", the next bag number (which goes up by one).
+    static func quickAddBean(named name: String, context: ModelContext, settings: AppSettings?) -> Bean {
+        let bagNumber = settings?.nextBagNumber ?? 1
+        let bean = Bean.quickAdd(name: name, bagNumber: bagNumber)
+        context.insert(bean)
+        settings?.nextBagNumber = bagNumber + 1
+        return bean
+    }
+
+    /// Inserts and saves the entry `draft` describes, against `bean` and the
+    /// resolved gear (`EntryDraft.makeShot` drops the gear the method doesn't
+    /// use).
+    @discardableResult
+    static func insert(_ draft: EntryDraft, bean: Bean, source: ResolvedSource, context: ModelContext) -> Shot {
+        let shot = draft.makeShot(bean: bean, machine: source.machine, grinder: source.grinder, brewer: source.brewer)
+        context.insert(shot)
+        try? context.save()
+        return shot
+    }
+
+    /// The recipe prompt due after `shot` was saved with `payload`, or nil.
+    /// The best rating counts only the bean's entries of the same method
+    /// (a 5-star espresso says nothing about the pour over) and includes
+    /// `shot` itself, which is what the evaluators expect.
+    static func recipePrompt(for shot: Shot, payload: RecipePromptPayload, promptsEnabled: Bool) -> RecipePrompt? {
+        guard promptsEnabled, let bean = shot.bean else { return nil }
+        let bestRating = bean.shots.filter { $0.method == payload.method }.map(\.rating).max() ?? 0
+        let kind: RecipePromptKind?
+        switch payload {
+        case .espresso(let values):
+            kind = RecipePromptEvaluator.evaluate(recipe: bean.recipe, values: values, shotRating: shot.rating, bestRating: bestRating)
+        case .pourOver(let values):
+            kind = PourOverPromptEvaluator.evaluate(recipe: bean.pourOverRecipe, values: values, shotRating: shot.rating, bestRating: bestRating)
+        }
+        return kind.map { RecipePrompt(kind: $0, bean: bean, values: payload) }
+    }
+
+    /// Applies the answer: Save fills only the recipe's unset fields, Update
+    /// overwrites them (`fillingNil` / `overwriting`), "Don't ask again"
+    /// switches the prompts off.
+    static func answer(_ answer: RecipePromptAnswer, to prompt: RecipePrompt, context: ModelContext, settings: AppSettings?) {
+        switch answer {
+        case .apply:
+            let bean = prompt.bean
+            switch (prompt.kind, prompt.values) {
+            case (.save, .espresso(let v)):
+                bean.recipe = RecipePromptEvaluator.fillingNil(bean.recipe, with: v)
+            case (.adjust, .espresso(let v)):
+                bean.recipe = RecipePromptEvaluator.overwriting(bean.recipe, with: v)
+            case (.save, .pourOver(let v)):
+                bean.pourOverRecipe = PourOverPromptEvaluator.fillingNil(bean.pourOverRecipe, with: v)
+            case (.adjust, .pourOver(let v)):
+                bean.pourOverRecipe = PourOverPromptEvaluator.overwriting(bean.pourOverRecipe, with: v)
+            }
+        case .dontAskAgain:
+            settings?.autoRecipePromptEnabled = false
+        case .skip:
+            return
+        }
+        try? context.save()
+    }
+}

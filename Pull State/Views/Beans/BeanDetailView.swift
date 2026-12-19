@@ -125,7 +125,7 @@ struct BeanDetailView: View {
                 bagPhoto(for: bean)
                     .padding(.bottom, 14)
 
-                if let form = Binding($form)?.value {
+                if let form = $form.psUnwrapped()?.value {
                     editFields(for: bean, form: form)
                 } else {
                     viewFields(for: bean)
@@ -140,7 +140,7 @@ struct BeanDetailView: View {
 
     @ViewBuilder
     private func bagPhoto(for bean: Bean) -> some View {
-        if let form = Binding($form)?.value {
+        if let form = $form.psUnwrapped()?.value {
             PSEditablePhotoHeader(data: form.photoData, label: "BAG PHOTO")
         } else {
             PSPhotoThumb(data: bean.photo, label: "BAG PHOTO", radius: 14, hero: true)

@@ -1,5 +1,6 @@
 import Foundation
 import SwiftData
+import SwiftUI
 import Testing
 @testable import Pull_State
 
@@ -260,5 +261,30 @@ struct EditSessionTests {
         var hardware = EditSession(HardwareFormDraft())
         hardware.value.photoData = Data([1])
         #expect(hardware.hasChanges)
+    }
+}
+
+/// The detail pages' edit draft binding (`psUnwrapped`): a child view that
+/// reads it once more after Cancel or Save ended edit mode gets a value,
+/// not a crash, and its writes don't start the edit again.
+struct UnwrappedBindingTests {
+    private final class Box {
+        var edit: EditSession<HardwareFormDraft>?
+    }
+
+    @Test func aReadAfterTheEditEndedGetsAValue() throws {
+        let box = Box()
+        let edit = Binding(get: { box.edit }, set: { box.edit = $0 })
+        #expect(edit.psUnwrapped() == nil)
+
+        box.edit = EditSession(HardwareFormDraft())
+        let draft = try #require(edit.psUnwrapped()).value
+        draft.wrappedValue.name = "Flair 58"
+        #expect(box.edit?.value.name == "Flair 58")
+
+        box.edit = nil
+        #expect(draft.wrappedValue.name.isEmpty)
+        draft.wrappedValue.name = "Late write"
+        #expect(box.edit == nil)
     }
 }

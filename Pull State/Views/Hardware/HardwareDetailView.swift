@@ -88,7 +88,7 @@ struct HardwareDetailView: View {
             VStack(alignment: .leading, spacing: 14) {
                 photoView(for: item)
 
-                if let draft = Binding($edit)?.value {
+                if let draft = $edit.psUnwrapped()?.value {
                     editFields(for: item, draft: draft)
                 } else {
                     viewFields(for: item)
@@ -103,7 +103,7 @@ struct HardwareDetailView: View {
 
     @ViewBuilder
     private func photoView(for item: Equipment) -> some View {
-        if let draft = Binding($edit)?.value {
+        if let draft = $edit.psUnwrapped()?.value {
             PSEditablePhotoHeader(data: draft.photoData, label: item.kind.singular.uppercased())
         } else {
             PSPhotoThumb(data: item.photo, label: item.kind.singular.uppercased(), radius: 14, hero: true)

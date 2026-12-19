@@ -1,6 +1,7 @@
 import Foundation
 import SwiftData
 import Testing
+import UIKit
 @testable import Pull_State
 
 struct RecipeCodableTests {
@@ -334,5 +335,23 @@ struct SettingsRowTests {
         let rows = try context.fetch(FetchDescriptor<AppSettings>())
         #expect(rows.count == 1)
         #expect(rows.first?.nextBagNumber == 7)
+    }
+}
+
+/// The photo cache charges each image its decoded size, so its byte limit
+/// bounds memory rather than only the number of images.
+struct ThumbnailCacheTests {
+    @Test func anImageCostsItsDecodedBytes() async throws {
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        let jpeg = UIGraphicsImageRenderer(size: CGSize(width: 640, height: 480), format: format).jpegData(withCompressionQuality: 0.8) { ctx in
+            UIColor.brown.setFill()
+            ctx.fill(CGRect(x: 0, y: 0, width: 640, height: 480))
+        }
+        let thumb = try #require(PSThumbnailCache.downsample(jpeg, maxPixels: PSThumbnailCache.thumbPixels))
+        let cg = try #require(thumb.cgImage)
+        #expect(max(cg.width, cg.height) == 320)
+        #expect(PSThumbnailCache.byteCost(of: thumb) >= cg.width * cg.height * 4)
+        #expect(PSThumbnailCache.byteLimit > 0)
     }
 }

@@ -59,7 +59,20 @@ enum DataWiper {
     /// and flips `hasCompletedOnboarding` off, which sends `RootView` back
     /// to onboarding. (The tip-jar state is re-derived from StoreKit the
     /// next time About opens, so resetting `hasTipped` loses nothing.)
+    /// Throws when it can't finish, after discarding every unsaved change,
+    /// so the screens keep showing what is stored and no later save can
+    /// commit half a wipe.
     static func wipe(_ scope: WipeScope, in context: ModelContext, settings: AppSettings?) throws {
+        do {
+            try deleteAndReset(scope, in: context, settings: settings)
+            try context.save()
+        } catch {
+            context.rollback()
+            throw error
+        }
+    }
+
+    private static func deleteAndReset(_ scope: WipeScope, in context: ModelContext, settings: AppSettings?) throws {
         try deleteAll(Shot.self, in: context)
         if scope != .shots {
             try deleteAll(Bean.self, in: context)
@@ -73,7 +86,6 @@ enum DataWiper {
             settings.hasTipped = false
             settings.hasCompletedOnboarding = false
         }
-        try context.save()
     }
 
     private static func deleteAll<T: PersistentModel>(_ type: T.Type, in context: ModelContext) throws {

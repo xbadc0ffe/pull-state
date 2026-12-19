@@ -470,6 +470,21 @@ struct FailedSaveTests {
         #expect(settings.nextBagNumber == 4)
     }
 
+    /// A wipe that can't be saved throws and leaves everything as stored,
+    /// with nothing pending that a later save could commit.
+    @Test func aFailedWipeKeepsEverything() throws {
+        defer { cleanUp() }
+        let settings = try storedSettings()
+        #expect(throws: (any Error).self) {
+            try DataWiper.wipe(.everything, in: context, settings: settings)
+        }
+        #expect(!context.hasChanges)
+        #expect(try context.fetch(FetchDescriptor<Shot>()).count == 1)
+        #expect(try context.fetch(FetchDescriptor<Bean>()).count == 1)
+        #expect(settings.hasCompletedOnboarding)
+        #expect(settings.nextBagNumber == 4)
+    }
+
     /// A recipe answer that can't be saved leaves the recipe as it was, and
     /// the sheet closes only after "Couldn't save" is dismissed.
     @Test func aFailedRecipeAnswerWaitsForTheAlert() throws {

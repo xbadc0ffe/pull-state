@@ -375,6 +375,48 @@ struct GuidedBrewModelTests {
         #expect(m.draft.brewTime == 262)
     }
 
+    @Test func aSecondStopKeepsTheTimesCorrectedOnReview() {
+        let m = model(.pourOver)
+        toTimer(m)
+        for s in [0, 45, 80, 115, 150, 200.0] { m.tapTimer(now: at(s)) }
+        // Corrected on Review: the bloom, pour 2 and the total.
+        m.draft.bloomTime = 40
+        m[pourTime: 1] = 110
+        m.draft.brewTime = 205
+
+        // Re-stop the clock: only the total is timed again.
+        m.back()
+        m.undoTap(now: at(230))
+        m.tapTimer(now: at(232))
+        #expect(m.flow.step == .review)
+        #expect(m.draft.bloomTime == 40)
+        #expect(m.draft.pours.map(\.endTime) == [80, 110, 150])
+        #expect(m.draft.brewTime == 232)
+
+        // Undoing back to pour 3 times pour 3 again; pour 2 still keeps its correction.
+        m.back()
+        m.undoTap(now: at(240))
+        m.undoTap(now: at(241))
+        m.tapTimer(now: at(243))
+        m.tapTimer(now: at(250))
+        #expect(m.draft.pours.map(\.endTime) == [80, 110, 243])
+        #expect(m.draft.brewTime == 250)
+        #expect(m.draft.bloomTime == 40)
+    }
+
+    @Test func aSecondEspressoStopKeepsACorrectedPreInfusion() {
+        let m = model(.espresso)
+        toTimer(m)
+        for s in [0, 8, 36.0] { m.tapTimer(now: at(s)) }
+        #expect(m.flow.step == .result)
+        m.draft.preInfusion = 6
+        m.back()
+        m.undoTap(now: at(40))
+        m.tapTimer(now: at(42))
+        #expect(m.draft.preInfusion == 6)
+        #expect(m.draft.pullTime == 34)
+    }
+
     // MARK: - Closing
 
     @Test func closingBeforeTheStartIsImmediate() {

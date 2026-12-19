@@ -710,7 +710,7 @@ The guided flow (§3.1.1) times an entry with one button: the stopwatch face on 
 So espresso takes 3 taps and pour over n + 3 (6 with the default 3 pours). Each pour over phase shows its own page (Bloom, Pour 1 of 3, …, Drawdown) under the same stopwatch.
 
 - A tap within **1 s** of the previous one is ignored (`BrewDefaults.tapDebounce`), so a double tap can't skip a phase.
-- **Undo tap** takes back the last tap: the previous phase returns with the clock still running from the same start, or the clock goes back to idle after an undone start. It works on the timed pages until the entry is saved, including on the stopped clock after going back from Review or Result.
+- **Undo tap** takes back the last tap: the previous phase returns with the clock still running from the same start, or the clock goes back to idle after an undone start. It works on the timed pages until the entry is saved, including on the stopped clock after going back from Review or Result. Stopping again then re-records only the times the new taps changed: a time corrected on Review keeps its correction unless its own tap was taken back and redone.
 - The pour count can change only before the clock starts (on Dial In).
 - The small round arrow under the stopwatch does the same as a tap once the clock runs. On a stopped clock, a tap or the arrow moves on to the next page.
 

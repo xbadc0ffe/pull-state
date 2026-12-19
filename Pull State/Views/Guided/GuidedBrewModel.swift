@@ -56,6 +56,10 @@ final class GuidedBrewModel {
     private(set) var startDate: Date?
     /// The final time once the clock has stopped.
     private(set) var frozenElapsed: Double?
+    /// The times the last stop wrote into the entry, so a later stop (after
+    /// Undo tap on the stopped clock) keeps the times corrected on Review
+    /// that the new taps didn't change.
+    @ObservationIgnored private var stoppedTimes: RecordedTimes?
     /// The entry Review saved; nil before.
     private(set) var savedShot: Shot?
     /// How many input tiles are being slid right now (two fingers can slide
@@ -331,7 +335,8 @@ final class GuidedBrewModel {
 
     /// A tap on the stopwatch or its arrow. The first starts the clock and
     /// stamps the entry's date; the last stops it and copies the times into
-    /// the entry.
+    /// the entry (after a second stop, keeping the ones corrected on Review
+    /// that the new taps didn't change).
     func tapTimer(now: Date = .now) {
         switch flow.tap(elapsed: elapsed(at: now)) {
         case .ignored, .continued:
@@ -345,8 +350,35 @@ final class GuidedBrewModel {
             announce(cue(at: now).announcement)
         case .finished:
             frozenElapsed = flow.timeline.finishTime
+            let corrected = RecordedTimes(draft)
             draft.apply(timeline: flow.timeline)
+            let fresh = RecordedTimes(draft)
+            if let last = stoppedTimes {
+                keepCorrections(corrected, last: last, fresh: fresh)
+            }
+            stoppedTimes = fresh
             announce("Timer stopped at \(StopwatchGuide.spoken(frozenElapsed ?? 0)).")
+        }
+    }
+
+    /// After a second stop: each time corrected on Review since the last
+    /// stop (`corrected` differs from `last`) stays, unless the timer
+    /// re-recorded that time (`fresh` differs from `last`).
+    private func keepCorrections(_ corrected: RecordedTimes, last: RecordedTimes, fresh: RecordedTimes) {
+        func kept(_ c: Double?, _ l: Double?, _ f: Double?) -> Double? {
+            c != l && f == l ? c : f
+        }
+        switch method {
+        case .espresso:
+            draft.preInfusion = kept(corrected.preInfusion, last.preInfusion, fresh.preInfusion)
+            draft.pullTime = kept(corrected.pullTime, last.pullTime, fresh.pullTime)
+        case .pourOver:
+            draft.bloomTime = kept(corrected.bloomTime, last.bloomTime, fresh.bloomTime)
+            draft.brewTime = kept(corrected.brewTime, last.brewTime, fresh.brewTime)
+            for i in draft.pours.indices
+            where corrected.pourEnds.indices.contains(i) && last.pourEnds.indices.contains(i) && fresh.pourEnds.indices.contains(i) {
+                draft.pours[i].endTime = kept(corrected.pourEnds[i], last.pourEnds[i], fresh.pourEnds[i])
+            }
         }
     }
 
@@ -435,5 +467,23 @@ final class GuidedBrewModel {
         } else {
             onClose()
         }
+    }
+}
+
+/// The times the stopwatch writes into an entry (`EntryDraft.apply(timeline:)`),
+/// compared between stops by `GuidedBrewModel.keepCorrections`.
+private struct RecordedTimes {
+    let preInfusion: Double?
+    let pullTime: Double?
+    let bloomTime: Double?
+    let brewTime: Double?
+    let pourEnds: [Double?]
+
+    init(_ draft: EntryDraft) {
+        preInfusion = draft.preInfusion
+        pullTime = draft.pullTime
+        bloomTime = draft.bloomTime
+        brewTime = draft.brewTime
+        pourEnds = draft.pours.map(\.endTime)
     }
 }

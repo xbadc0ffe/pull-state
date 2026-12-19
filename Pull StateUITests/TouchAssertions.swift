@@ -152,22 +152,6 @@ enum Touch {
         element.tap()
         waitForValueChange(of: element, from: before, file: file, line: line)
     }
-
-    /// A horizontal slider (`SliderField`): drags its thumb from the middle
-    /// to the right and expects the value to change.
-    static func assertSliderDrags(_ element: XCUIElement, file: StaticString = #filePath, line: UInt = #line) {
-        let before = value(of: element)
-        let start = element.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
-        start.press(forDuration: 0.05, thenDragTo: element.coordinate(withNormalizedOffset: CGVector(dx: 0.85, dy: 0.5)))
-        waitForValueChange(of: element, from: before, file: file, line: line)
-    }
-
-    /// A tap on a button moves the screen on: `result` appears.
-    static func assertTapShows(_ button: XCUIElement, _ result: XCUIElement, file: StaticString = #filePath, line: UInt = #line) {
-        XCTAssertTrue(appears(button), "No button to tap", file: file, line: line)
-        button.tap()
-        XCTAssertTrue(appears(result), "Tapping did not show \(result)", file: file, line: line)
-    }
 }
 
 extension XCUIElement {

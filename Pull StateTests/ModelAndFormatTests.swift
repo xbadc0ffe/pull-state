@@ -286,3 +286,26 @@ struct TypedNumberTests {
         #expect(s.water == 300)
     }
 }
+
+/// Bag numbers come from one place (`AppSettings.takeNextBagNumber`) and
+/// are never handed out twice, even without a settings row.
+struct BagNumberTests {
+    @Test func takingANumberAdvancesTheCounter() {
+        let settings = AppSettings(nextBagNumber: 4)
+        #expect(settings.takeNextBagNumber() == 4)
+        #expect(settings.takeNextBagNumber() == 5)
+        #expect(settings.nextBagNumber == 6)
+    }
+
+    @Test func withoutSettingsTheNumberFollowsTheHighestBag() throws {
+        let container = try ModelContainer(for: PullStateSchema.schema, configurations: [ModelConfiguration(isStoredInMemoryOnly: true)])
+        let context = container.mainContext
+        #expect(AppSettings.takeNextBagNumber(from: nil, in: context) == 1)
+        context.insert(Bean(name: "A", bagNumber: 7, roaster: "", singleOrigin: false, process: .washed, roast: .light))
+        context.insert(Bean(name: "B", bagNumber: 3, roaster: "", singleOrigin: false, process: .washed, roast: .light))
+        #expect(AppSettings.takeNextBagNumber(from: nil, in: context) == 8)
+        let settings = AppSettings(nextBagNumber: 12)
+        #expect(AppSettings.takeNextBagNumber(from: settings, in: context) == 12)
+        #expect(settings.nextBagNumber == 13)
+    }
+}

@@ -16,10 +16,8 @@ enum EntrySaving {
     /// Creates the bean the "Name this bean" alert asks for: the trimmed
     /// name or "Unknown", the next bag number (which goes up by one).
     static func quickAddBean(named name: String, context: ModelContext, settings: AppSettings?) -> Bean {
-        let bagNumber = settings?.nextBagNumber ?? 1
-        let bean = Bean.quickAdd(name: name, bagNumber: bagNumber)
+        let bean = Bean.quickAdd(name: name, bagNumber: AppSettings.takeNextBagNumber(from: settings, in: context))
         context.insert(bean)
-        settings?.nextBagNumber = bagNumber + 1
         return bean
     }
 

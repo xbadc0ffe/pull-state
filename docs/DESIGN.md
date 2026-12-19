@@ -784,7 +784,7 @@ All of these are intentionally small and fixed for v1 — no custom tags. This k
 
 ## 8. Bean Bag Numbering
 
-Every Bean has a `bagNumber: Int`. The next number is held on `AppSettings.nextBagNumber`, starting at **1** for a fresh install. When a bean is created (via the Add Bean form or onboarding), it's stamped with the current `nextBagNumber` and the counter increments.
+Every Bean has a `bagNumber: Int`. The next number is held on `AppSettings.nextBagNumber`, starting at **1** for a fresh install. Every new bean (the Add Bean form, onboarding, the bean-name prompt on save, the "Unknown" bean a delete files shots under) takes its number from `AppSettings.takeNextBagNumber()`, which advances the counter. Without a settings row the number is one above the highest bag, so a number is never handed out twice.
 
 **The counter is monotonic — it is never decremented when a bean is deleted.** Bag #7 stays unique even if you delete bean #7, then add a new one (which would be bag #N+1). This preserves a stable identifier in shot history and notes that reference the bag.
 

@@ -149,14 +149,13 @@ struct OnboardingFlow: View {
         if !bean.name.trimmingCharacters(in: .whitespaces).isEmpty {
             let b = Bean(
                 name: bean.name,
-                bagNumber: settings.nextBagNumber,
+                bagNumber: settings.takeNextBagNumber(),
                 roaster: bean.roaster,
                 singleOrigin: true,
                 process: .washed,
                 roast: bean.roast
             )
             context.insert(b)
-            settings.nextBagNumber += 1
         }
         settings.hasCompletedOnboarding = true
         // A failure discards the inserts and keeps onboarding on screen.

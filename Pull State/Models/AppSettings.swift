@@ -103,4 +103,22 @@ final class AppSettings {
         get { BrewMethod(rawValue: logMethodRaw) ?? .espresso }
         set { logMethodRaw = newValue.rawValue }
     }
+
+    /// Hands out the next bag number and advances the counter, so no number
+    /// is ever handed out twice (DESIGN.md §8). Every new bean takes its
+    /// number here.
+    func takeNextBagNumber() -> Int {
+        let number = nextBagNumber
+        nextBagNumber = number + 1
+        return number
+    }
+
+    /// `takeNextBagNumber()` on `settings`; without a settings row, one above
+    /// the highest bag number in `context`, so a number is never reused.
+    static func takeNextBagNumber(from settings: AppSettings?, in context: ModelContext) -> Int {
+        if let settings { return settings.takeNextBagNumber() }
+        var highest = FetchDescriptor<Bean>(sortBy: [SortDescriptor(\.bagNumber, order: .reverse)])
+        highest.fetchLimit = 1
+        return ((try? context.fetch(highest))?.first?.bagNumber ?? 0) + 1
+    }
 }

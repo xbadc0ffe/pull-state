@@ -256,7 +256,7 @@ struct BeanAddForm: View {
         let trimmedName = name.trimmingCharacters(in: .whitespacesAndNewlines)
         let bean = Bean(
             name: trimmedName.isEmpty ? "Untitled" : trimmedName,
-            bagNumber: nextBag,
+            bagNumber: settings.takeNextBagNumber(),
             roaster: roaster.trimmingCharacters(in: .whitespacesAndNewlines),
             singleOrigin: singleOrigin,
             process: process,
@@ -271,7 +271,6 @@ struct BeanAddForm: View {
             tastingTags: Array(tastingTags)
         )
         context.insert(bean)
-        settings.nextBagNumber = nextBag + 1
         guard context.saveOrRollBack() else {
             saveFailed = true
             return

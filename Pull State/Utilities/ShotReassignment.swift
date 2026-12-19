@@ -106,10 +106,8 @@ enum ShotReassignment {
 
     /// A new "Unknown" placeholder with the next bag number.
     private static func insertUnknownBean(in context: ModelContext, settings: AppSettings?) -> Bean {
-        let bagNumber = settings?.nextBagNumber ?? 1
-        let unknown = Bean.quickAdd(name: "", bagNumber: bagNumber)
+        let unknown = Bean.quickAdd(name: "", bagNumber: AppSettings.takeNextBagNumber(from: settings, in: context))
         context.insert(unknown)
-        settings?.nextBagNumber = bagNumber + 1
         return unknown
     }
 

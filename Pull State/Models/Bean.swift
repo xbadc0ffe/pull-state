@@ -6,7 +6,7 @@ import SwiftData
 /// deletes through `ShotReassignment.deleteBean`, which files them under the
 /// "Unknown" placeholder first, and the relationship is `.nullify` so no other
 /// path can take shots with it. `bagNumber`
-/// is monotonic via `AppSettings.nextBagNumber` and is never decremented when a
+/// is handed out by `AppSettings.takeNextBagNumber()` and never reused when a
 /// bean is deleted, so historical references in shot history stay stable.
 ///
 /// A bean created by the bean-name prompt on save (`quickAdd`) only knows

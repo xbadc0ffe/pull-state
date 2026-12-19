@@ -6,6 +6,8 @@ import SwiftUI
 /// time m:ss, 1:16.7, dose → ~water, the water approximate like every pour
 /// over weight), and the date. In History's Select mode `selected` is non-nil: a checkbox leads
 /// the row, the chevron is hidden, and a ticked card gets an accent outline.
+/// VoiceOver reads the card as one sentence (`spokenSummary`) instead of
+/// piece by piece with its separators.
 struct ShotCard: View {
     let shot: Shot
     var selected: Bool? = nil
@@ -103,6 +105,29 @@ struct ShotCard: View {
                     .strokeBorder(palette.accent, lineWidth: 1.5)
             }
         }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Self.spokenSummary(shot))
+    }
+
+    /// "Black Gold, bag 3, 4 stars, Perfect, pull 27.0 seconds, 18 grams
+    /// in, 36 grams out, ratio 1 to 2.0, Oct 27, 2026, 8:14 AM".
+    static func spokenSummary(_ shot: Shot) -> String {
+        var parts = [shot.bean.map { "\($0.name), bag \($0.bagNumber)" } ?? Bean.unknownName]
+        let pourOver = shot.method == .pourOver
+        if pourOver { parts.append("pour over") }
+        parts.append(shot.rating > 0 ? "\(shot.rating) star\(shot.rating == 1 ? "" : "s")" : "not rated")
+        if let extraction = shot.extraction { parts.append(extraction.rawValue) }
+        if pourOver {
+            parts.append(shot.brewTime.map { "brew time \(PSFmt.clock($0))" } ?? "no brew time")
+            parts.append("\(PSFmt.number(shot.dose)) grams of coffee, about \(PSFmt.number(shot.water)) grams of water")
+        } else {
+            parts.append("pull \(String(format: "%.1f", shot.pull)) seconds")
+            parts.append("\(PSFmt.number(shot.dose)) grams in, \(PSFmt.number(shot.yield)) grams out")
+        }
+        if shot.ratio.isFinite, shot.ratio > 0 { parts.append("ratio 1 to \(String(format: "%.1f", shot.ratio))") }
+        // The card's date without its "·", which VoiceOver would read out.
+        parts.append(PSFmt.cardDate(shot.date).replacingOccurrences(of: " · ", with: ", "))
+        return parts.joined(separator: ", ")
     }
 }
 

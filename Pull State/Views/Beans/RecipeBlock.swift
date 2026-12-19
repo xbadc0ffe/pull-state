@@ -171,7 +171,7 @@ struct PourOverRecipeRows: View {
                         .padding(.vertical, 6)
                         .background(palette.surface, in: Capsule())
                         .overlay(Capsule().strokeBorder(palette.lineStrong, lineWidth: 0.5))
-                        .contentShape(Rectangle())
+                        .psExpandedHitArea(9)
                 }
                 .buttonStyle(.plain)
             }

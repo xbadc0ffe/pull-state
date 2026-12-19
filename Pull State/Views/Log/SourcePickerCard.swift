@@ -290,6 +290,7 @@ struct SourcePickerCard: View {
             .padding(.vertical, 7)
             .background(palette.accentSoft, in: Capsule())
             .overlay(Capsule().strokeBorder(palette.accent, lineWidth: 0.5))
+            .psExpandedHitArea(8)
         }
         .buttonStyle(.plain)
         .padding(.leading, 4)

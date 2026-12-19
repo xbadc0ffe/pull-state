@@ -1,9 +1,9 @@
 import SwiftUI
 import SwiftData
 
-/// Hardware tab — three stacked sections (Pour Over Brewers, Espresso
-/// Machines, Grinders) with a
-/// per-section "+ Add" button. Cards show the live shot count via the inverse
+/// Hardware tab — three stacked sections (Espresso Machines, Pour Over
+/// Brewers, Grinders) with a per-section "+ Add" button (VoiceOver: "Add
+/// Machine", …). Cards show the live shot count via the inverse
 /// SwiftData relationship, so the count updates without a denormalized field.
 struct HardwareScreen: View {
     let onAdd: (EquipmentKind) -> Void
@@ -62,6 +62,7 @@ struct HardwareScreen: View {
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
+                .accessibilityLabel(kind.addLabel)
             }
             .padding(.leading, 4)
 

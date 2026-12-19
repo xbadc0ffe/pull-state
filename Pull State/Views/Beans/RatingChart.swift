@@ -4,7 +4,8 @@ import SwiftUI
 /// shots; once the bean has more than ten, the plot becomes horizontally
 /// scrollable and starts scrolled to the trailing edge so the newest pulls
 /// are visible. The line is a Catmull-Rom curve (factor 1/6) that passes
-/// exactly through every point — see DESIGN.md §3.3.
+/// exactly through every point — see DESIGN.md §3.3. VoiceOver reads one
+/// summary (`spokenSummary`) instead of every axis label and date.
 struct RatingChart: View {
     let points: [BeanRatingPoint]
     @Environment(\.psPalette) private var palette
@@ -44,6 +45,17 @@ struct RatingChart: View {
             }
         }
         .frame(height: 120)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Rating trend")
+        .accessibilityValue(Self.spokenSummary(points))
+    }
+
+    /// "5 ratings, average 3.8 stars, latest 4 stars"; points run oldest first.
+    static func spokenSummary(_ points: [BeanRatingPoint]) -> String {
+        guard let latest = points.last else { return "No ratings" }
+        let average = Double(points.map(\.rating).reduce(0, +)) / Double(points.count)
+        let count = points.count == 1 ? "1 rating" : "\(points.count) ratings"
+        return "\(count), average \(String(format: "%.1f", average)) stars, latest \(latest.rating) star\(latest.rating == 1 ? "" : "s")"
     }
 
     @ViewBuilder

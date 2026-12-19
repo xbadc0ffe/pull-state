@@ -408,7 +408,7 @@ struct ShotDetailView: View {
         PSSection("Date / Time") {
             PSCard {
                 HStack {
-                    DatePicker("", selection: draft.date)
+                    DatePicker("Date and time", selection: draft.date)
                         .datePickerStyle(.compact)
                         .labelsHidden()
                         .accentColor(palette.accent)

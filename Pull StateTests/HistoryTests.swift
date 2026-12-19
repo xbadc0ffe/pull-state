@@ -197,3 +197,28 @@ struct HistoryStatsTests {
         #expect(stats.brews == 1)
     }
 }
+
+/// What VoiceOver reads for a History card and a rating chart.
+struct SpokenSummaryTests {
+    @Test func aShotCardReadsAsOneSentenceWithoutSeparators() {
+        let bean = Bean(name: "Black Gold", bagNumber: 3, roaster: "", singleOrigin: true, process: .washed, roast: .light)
+        let shot = Shot(bean: bean, method: .espresso, dose: 18, yield: 36, pull: 27, extraction: .perfect, rating: 4)
+        let text = ShotCard.spokenSummary(shot)
+        #expect(text.hasPrefix("Black Gold, bag 3, 4 stars, Perfect, pull 27.0 seconds, 18 grams in, 36 grams out, ratio 1 to 2.0, "))
+        #expect(!text.contains("·") && !text.contains("—") && !text.contains(" - "))
+    }
+
+    @Test func anUnratedBrewWithoutABeanSaysSo() {
+        let brew = Shot(method: .pourOver, dose: 15, rating: 0, water: 250)
+        let text = ShotCard.spokenSummary(brew)
+        #expect(text.hasPrefix("Unknown, pour over, not rated, no brew time, 15 grams of coffee, about 250 grams of water, ratio 1 to 16.7"))
+    }
+
+    @Test func theChartSummaryCountsAveragesAndNamesTheLatest() {
+        let day = Date(timeIntervalSince1970: 1_800_000_000)
+        let points = [3, 4, 5, 4].enumerated().map { BeanRatingPoint(date: day.addingTimeInterval(Double($0.offset)), rating: $0.element) }
+        #expect(RatingChart.spokenSummary(points) == "4 ratings, average 4.0 stars, latest 4 stars")
+        #expect(RatingChart.spokenSummary([]) == "No ratings")
+        #expect(RatingChart.spokenSummary([BeanRatingPoint(date: day, rating: 1)]) == "1 rating, average 1.0 stars, latest 1 star")
+    }
+}

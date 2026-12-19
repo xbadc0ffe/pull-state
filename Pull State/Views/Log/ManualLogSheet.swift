@@ -323,7 +323,7 @@ struct ManualLogSheet: View {
                         .font(PSFont.body(13, weight: .medium))
                         .foregroundStyle(palette.inkSoft)
                     Spacer()
-                    DatePicker("", selection: $draft.date)
+                    DatePicker("Date and time", selection: $draft.date)
                         .datePickerStyle(.compact)
                         .labelsHidden()
                         .accentColor(palette.accent)

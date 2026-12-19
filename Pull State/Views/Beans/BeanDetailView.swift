@@ -302,7 +302,9 @@ struct BeanDetailView: View {
                 }
                 .font(PSFont.body(11, weight: .semibold))
                 .foregroundStyle(palette.inkSoft)
+                .psExpandedHitArea(11, edges: .vertical)
                 .buttonStyle(.plain)
+                .accessibilityLabel("Cancel \(method.label.lowercased()) recipe edit")
                 Button("Save") {
                     switch method {
                     case .espresso: bean.recipe = draft
@@ -315,7 +317,9 @@ struct BeanDetailView: View {
                 .padding(.horizontal, 10)
                 .padding(.vertical, 5)
                 .background(palette.accent, in: Capsule())
+                .psExpandedHitArea(11, edges: .vertical)
                 .buttonStyle(.plain)
+                .accessibilityLabel("Save \(method.label.lowercased()) recipe")
             }
         } else {
             Button {
@@ -328,8 +332,10 @@ struct BeanDetailView: View {
                     .padding(.vertical, 5)
                     .background(palette.surface, in: Capsule())
                     .overlay(Capsule().strokeBorder(palette.lineStrong, lineWidth: 0.5))
+                    .psExpandedHitArea(11)
             }
             .buttonStyle(.plain)
+            .accessibilityLabel("Edit \(method.label.lowercased()) recipe")
         }
     }
 

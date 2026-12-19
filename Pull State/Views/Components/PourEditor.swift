@@ -36,7 +36,9 @@ struct PourEditor: View {
     /// Shared with `PSOptionalStepperRow` and `StepperValueRow`, so the − /
     /// value / + columns line up with the bloom and time rows around it.
     static let spacing: CGFloat = 4
-    static let valueWidth: CGFloat = 56
+    /// Fits a three-digit weight ("~300 g") in the value font, and scales
+    /// with it, so two- and three-digit values take the same room.
+    static var valueWidth: CGFloat { PSFont.scaled(64) }
 
     @Environment(\.psPalette) private var palette
     @State private var typingWeight: Int? = nil

@@ -1,0 +1,6 @@
+# GitHub Pages serves docs/ for the privacy policy (privacy.html) only.
+# The project docs are read on GitHub, so Pages leaves them out.
+exclude:
+  - DESIGN.md
+  - WIKI.md
+  - TODO.md

@@ -35,7 +35,8 @@ pull-state/
     ├── DESIGN.md             full design + behaviour spec (screens, logging flow, data model, guided timer, IAP)
     ├── WIKI.md               this file
     ├── TODO.md               pending work, the project's one TODO list
-    └── privacy.html          privacy policy published via GitHub Pages
+    ├── privacy.html          privacy policy published via GitHub Pages
+    └── _config.yml           keeps DESIGN, WIKI and TODO off GitHub Pages
 ```
 
 Notes about a particular machine (build server, ship script, local paths) go in a git-ignored `CLAUDE.local.md` next to `CLAUDE.md`, not in the committed docs.

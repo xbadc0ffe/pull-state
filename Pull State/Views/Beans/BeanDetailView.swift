@@ -6,9 +6,9 @@ import SwiftData
 /// each recipe card has its own separate Edit flow so users can adjust a
 /// recipe inline without entering the full edit.
 ///
-/// A bag has an espresso and a pour over recipe. A recipe card shows when it
-/// has values, the bag has entries of that method, or it's the method Log is
-/// on; otherwise a "+ … recipe" button adds it. Once the bag has both shots
+/// A bag has an espresso and a pour over recipe. A recipe card shows only
+/// when it has values or is being edited; otherwise a "+ … recipe" button
+/// opens it (`RecipeCards`). Once the bag has both shots
 /// and brews, the rating trend splits into one chart per method. Delete keeps the bean's
 /// shots and files them under "Unknown" (`ShotReassignment.deleteBean`);
 /// only deleting the "Unknown" placeholder itself takes its shots with it.
@@ -204,10 +204,10 @@ struct BeanDetailView: View {
             }
         }
 
-        let shown = shownRecipes(for: bean)
-        ForEach(shown) { m in
+        let cards = recipeCards(for: bean)
+        ForEach(cards.shown) { m in
             HStack {
-                PSSectionLabel(shown.count > 1 || m == .pourOver ? "\(m.label) recipe" : "Recipe")
+                PSSectionLabel(cards.shown.count > 1 || m == .pourOver ? "\(m.label) recipe" : "Recipe")
                 Spacer()
                 recipeEditButton(for: bean, method: m)
             }
@@ -227,20 +227,9 @@ struct BeanDetailView: View {
                 )
             }
         }
-        ForEach(BrewMethod.allCases.filter { !shown.contains($0) }) { m in
-            Button {
-                startRecipeEdit(m, bean: bean)
-            } label: {
-                Label("\(m.label) recipe", systemImage: "plus")
-                    .font(PSFont.body(12, weight: .semibold))
-                    .foregroundStyle(palette.accent)
-                    .padding(.horizontal, 12)
-                    .padding(.vertical, 7)
-                    .background(palette.surface, in: Capsule())
-                    .overlay(Capsule().strokeBorder(palette.lineStrong, lineWidth: 0.5))
-            }
-            .buttonStyle(.plain)
-            .padding(.top, 12)
+        ForEach(cards.addable) { m in
+            RecipeAddButton(method: m) { startRecipeEdit(m, bean: bean) }
+                .padding(.top, 12)
         }
 
         let avg = bean.averageRating
@@ -270,16 +259,14 @@ struct BeanDetailView: View {
         }
     }
 
-    /// Recipe cards to show: one with values, one the bag has entries for,
-    /// one being edited, or the method Log is on. Espresso-only users see
-    /// exactly the one card they always had.
-    private func shownRecipes(for bean: Bean) -> [BrewMethod] {
-        let used = bean.methodsUsed
-        let logMethod = settingsQuery.first?.logMethod ?? .espresso
-        return BrewMethod.allCases.filter { m in
-            let hasValues = m == .espresso ? !bean.recipe.isEmpty : !bean.pourOverRecipe.isEmpty
-            return hasValues || used.contains(m) || editingRecipe == m || logMethod == m
-        }
+    /// Recipe cards to show (one with values, or the one being edited) and
+    /// "+ … recipe" buttons for the rest, the Log tab's method first.
+    private func recipeCards(for bean: Bean) -> RecipeCards {
+        RecipeCards(
+            logMethod: settingsQuery.first?.logMethod ?? .espresso,
+            withContent: RecipeCards.withContent(recipe: bean.recipe, pourOver: bean.pourOverRecipe),
+            opened: editingRecipe.map { [$0] } ?? []
+        )
     }
 
     /// "12 SHOTS", "6 BREWS" or "12 SHOTS · 3 BREWS" (a method with none is

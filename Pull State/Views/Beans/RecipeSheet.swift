@@ -3,8 +3,9 @@ import SwiftData
 
 /// "View Recipe" sheet presented from the Source card while logging (Manual
 /// Log, guided Setup and Review), for the entry's brew method. Read mode
-/// shows the bean's eight recipe rows for that method (nil values render as
-/// "—"); edit mode binds rows to a draft and commits on Save. Closing while
+/// shows the bean's recipe rows for that method (nil values render as "—"),
+/// or "+ … recipe" while that recipe is empty (`RecipeCards`); edit mode
+/// binds rows to a draft and commits on Save. Closing while
 /// edits are dirty triggers a discard-confirmation alert. Temperature rows convert
 /// to/from Celsius at the UI boundary so storage stays canonical. Rows are
 /// the shared `RecipeRows.swift` views, also used by `RecipeBlock`.
@@ -25,6 +26,23 @@ struct RecipeSheet: View {
 
     private var dirty: Bool {
         method == .espresso ? draft != bean.recipe : pourOverDraft != bean.pourOverRecipe
+    }
+
+    /// The recipe's card shows only when it has values or is being edited;
+    /// an empty one offers "+ … recipe" instead (`RecipeCards`).
+    private var showsCard: Bool {
+        let cards = RecipeCards(
+            logMethod: method,
+            withContent: RecipeCards.withContent(recipe: bean.recipe, pourOver: bean.pourOverRecipe),
+            opened: editing ? [method] : []
+        )
+        return cards.shown.contains(method)
+    }
+
+    private func startEditing() {
+        draft = bean.recipe
+        pourOverDraft = bean.pourOverRecipe
+        editing = true
     }
 
     private func save() {
@@ -50,12 +68,8 @@ struct RecipeSheet: View {
                             editing = false
                         }
                     }
-                } else {
-                    PSNavTextButton(title: "Edit", weight: .semibold) {
-                        draft = bean.recipe
-                        pourOverDraft = bean.pourOverRecipe
-                        editing = true
-                    }
+                } else if showsCard {
+                    PSNavTextButton(title: "Edit", weight: .semibold, action: startEditing)
                 }
                 Spacer()
                 if editing {
@@ -83,16 +97,28 @@ struct RecipeSheet: View {
             .padding(.bottom, 14)
 
             ScrollView {
-                PSCard {
-                    switch method {
-                    case .espresso:
-                        EspressoRecipeRows(recipe: editing ? $draft : .constant(bean.recipe), editing: editing)
-                    case .pourOver:
-                        PourOverRecipeRows(recipe: editing ? $pourOverDraft : .constant(bean.pourOverRecipe), editing: editing)
+                if showsCard {
+                    PSCard {
+                        switch method {
+                        case .espresso:
+                            EspressoRecipeRows(recipe: editing ? $draft : .constant(bean.recipe), editing: editing)
+                        case .pourOver:
+                            PourOverRecipeRows(recipe: editing ? $pourOverDraft : .constant(bean.pourOverRecipe), editing: editing)
+                        }
                     }
+                    .padding(.horizontal, 18)
+                    .padding(.bottom, 24)
+                } else {
+                    VStack(spacing: 14) {
+                        Text("No \(method.label.lowercased()) recipe yet.")
+                            .font(PSFont.body(13))
+                            .foregroundStyle(palette.inkSoft)
+                        RecipeAddButton(method: method, action: startEditing)
+                    }
+                    .frame(maxWidth: .infinity)
+                    .padding(.horizontal, 18)
+                    .padding(.vertical, 24)
                 }
-                .padding(.horizontal, 18)
-                .padding(.bottom, 24)
             }
             .scrollIndicators(.hidden)
         }

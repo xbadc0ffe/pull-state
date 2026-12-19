@@ -6,8 +6,10 @@ import SwiftData
 /// (case-insensitive, trimmed) Name+Roaster — when one matches, its espresso
 /// and pour over recipes are copied into the drafts so a fresh bag of the same coffee inherits the
 /// dialed-in numbers. Match is tracked by `persistentModelID`, so re-typing
-/// the same combination doesn't clobber in-progress recipe edits. Both
-/// recipe cards are offered, the method Log is on first.
+/// the same combination doesn't clobber in-progress recipe edits. Recipes
+/// start as "+ Espresso recipe" / "+ Pour Over recipe" buttons, the method
+/// Log is on first; a button opens its card, and a preloaded recipe with
+/// values shows its card straight away (`RecipeCards`).
 ///
 /// `onSaved` receives the new bean (already saved, so its id is permanent),
 /// letting the Source card (Manual Log, guided logging) and the shot editors
@@ -33,6 +35,8 @@ struct BeanAddForm: View {
     @State private var notes = ""
     @State private var recipe: Recipe = Recipe()
     @State private var pourOverRecipe: PourOverRecipe = PourOverRecipe()
+    /// Recipe cards opened with their "+" button; a card with values shows anyway.
+    @State private var openedRecipes: Set<BrewMethod> = []
     @State private var photoData: Data? = nil
     @State private var tastingTags: Set<TastingTag> = []
     @State private var preloadedFromBeanID: PersistentIdentifier? = nil
@@ -229,15 +233,21 @@ struct BeanAddForm: View {
                             }
                         }
 
-                        let order: [BrewMethod] = settings.logMethod == .pourOver
-                            ? [.pourOver, .espresso] : [.espresso, .pourOver]
-                        ForEach(order) { m in
+                        let cards = RecipeCards(
+                            logMethod: settings.logMethod,
+                            withContent: RecipeCards.withContent(recipe: recipe, pourOver: pourOverRecipe),
+                            opened: openedRecipes
+                        )
+                        ForEach(cards.shown) { m in
                             PSSection("\(m.label) recipe · optional") {
                                 switch m {
                                 case .espresso: RecipeBlock(recipe: $recipe, editing: true)
                                 case .pourOver: PourOverRecipeBlock(recipe: $pourOverRecipe, editing: true)
                                 }
                             }
+                        }
+                        ForEach(cards.addable) { m in
+                            RecipeAddButton(method: m) { openedRecipes.insert(m) }
                         }
                     }
                     .padding(.horizontal, 16)

@@ -47,7 +47,7 @@ nonisolated enum BrewDefaults {
         static let dose: Double = 20
         /// Shown in an empty grind field as a hint; never stored.
         static let grindPlaceholder = "2.0.0"
-        /// Bloom water = dose × this (1:2).
+        /// Bloom water = dose × this (1:2), in whole grams.
         static let bloomRatio: Double = 2.0
         static let bloomTime: Double = 45
         /// Total water = dose × this (300 g for 20 g).
@@ -70,7 +70,8 @@ nonisolated enum BrewDefaults {
         static let brewTimeWindow: ClosedRange<Double> = 180...210
         /// The suggested total brew time: the middle of `brewTimeWindow`.
         static let brewTime: Double = 195
-        /// Suggested weights that had to be computed are rounded to this, grams.
+        /// Suggested pour weights that had to be computed are rounded to this,
+        /// grams. Bloom water rounds to whole grams instead.
         static let weightRounding: Double = 5
 
         /// The guided stopwatch's green windows, ± seconds: around the end of

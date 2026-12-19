@@ -223,10 +223,18 @@ struct BrewDefaultsTests {
         #expect(PourEditing.countRange == BrewDefaults.PourOver.pourCountRange)
     }
 
-    @Test func anUnrecordedBloomWaterStartsAtTheBloomRatioOnTheStepperGrid() {
+    @Test func anUnrecordedBloomWaterStartsAtTheBloomRatioInWholeGrams() {
         #expect(PourEditing.seedBloomWater(dose: 20) == 40)
-        #expect(PourEditing.seedBloomWater(dose: 18.2) == 35)
+        #expect(PourEditing.seedBloomWater(dose: 18.2) == 36)
         #expect(PourEditing.seedBloomWater(dose: 0) == BrewDefaults.PourOver.weightStepperStep)
+    }
+
+    /// Manual Log's + and the guided plan suggest the same bloom water.
+    @Test func everyBloomSuggestionAgrees() {
+        for dose in [15.0, 18.2, 21, 22.5] {
+            #expect(PourEditing.seedBloomWater(dose: dose) == PourOverPlan.suggested(recipe: PourOverRecipe(), dose: dose).bloomWater)
+        }
+        #expect(PourEditing.seedBloomWater(dose: 21) == 42)
     }
 
     /// Bloom water's − / + snaps to the 5 g grid on every row: the optional

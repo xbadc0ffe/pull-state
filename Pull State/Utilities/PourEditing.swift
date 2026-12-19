@@ -53,10 +53,10 @@ enum PourEditing {
     }
 
     /// The first value + gives an unrecorded bloom water (Manual Log, brew
-    /// edit): dose × `BrewDefaults.PourOver.bloomRatio` on the − / + grid,
-    /// at least one step.
+    /// edit): dose × `BrewDefaults.PourOver.bloomRatio` in whole grams, as the
+    /// guided plan suggests (`PourOverPlan`), at least one step.
     static func seedBloomWater(dose: Double) -> Double {
-        max(weightStep, (dose * BrewDefaults.PourOver.bloomRatio / weightStep).rounded() * weightStep)
+        max(weightStep, (dose * BrewDefaults.PourOver.bloomRatio).rounded())
     }
 
     /// − / + on pour `index`: to the next 5 g mark below or above, the

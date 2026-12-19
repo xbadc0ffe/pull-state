@@ -1,11 +1,13 @@
 // RecipePromptEvaluator.swift
 //
 // The "Save recipe?" / "Adjust recipe?" decision asked when logging ends, as
-// pure functions so the rules in DESIGN.md §3.1.5 can be unit tested without
-// SwiftUI or SwiftData. `EntrySaver` gathers the inputs
-// (`EntryDraft.promptPayload`), calls `evaluate`, and applies the result with
-// `fillingNil` / `overwriting`. `RecipePrompt` / `RecipePromptPayload` carry
-// a pending prompt from the save to the alert.
+// pure functions on plain values (recipes and the entry's numbers), so the
+// rules in DESIGN.md §3.1.5 can be unit tested without a view or a store.
+// `EntrySaving` gathers the inputs (`EntryDraft.promptPayload`), calls
+// `evaluate`, and applies the result with `fillingNil` / `overwriting`.
+// `RecipePrompt` (which holds the `Bean` to update, so it is the one
+// SwiftData-bound type here) and `RecipePromptPayload` carry a pending
+// prompt from the save to the alert.
 import Foundation
 
 /// Snapshot of every value the recipe-prompt logic compares against the bean's

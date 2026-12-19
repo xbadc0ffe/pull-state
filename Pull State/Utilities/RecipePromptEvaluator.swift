@@ -17,7 +17,6 @@ nonisolated struct RecipePromptValues: Equatable, Sendable {
     let yield: Double
     let temp: Double
     let pressure: Double
-    let preInfPressure: Double
     let grind: String
     let preInfusion: Double
     let preInfusionUsed: Bool

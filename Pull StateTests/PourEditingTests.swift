@@ -52,37 +52,37 @@ struct PourEditingWeightTests {
 
     @Test func aChangedWeightKeepsTheReadingsInOrder() {
         let pours = steps([125, 210, 300])
-        #expect(PourEditing.settingWeight(400, at: 1, in: pours).map(\.weight) == [125, 400, 400])
-        #expect(PourEditing.settingWeight(100, at: 1, in: pours).map(\.weight) == [100, 100, 300])
-        #expect(PourEditing.settingWeight(-5, at: 0, in: pours).map(\.weight) == [0, 210, 300])
-        #expect(PourEditing.settingWeight(2000, at: 2, in: pours).map(\.weight) == [125, 210, 1500])
-        #expect(PourEditing.settingWeight(220, at: 1, in: pours).map(\.weight) == [125, 220, 300])
+        #expect(PourEditing.settingWeight(400, at: 1, in: pours, bloomWater: nil).pours.map(\.weight) == [125, 400, 400])
+        #expect(PourEditing.settingWeight(100, at: 1, in: pours, bloomWater: nil).pours.map(\.weight) == [100, 100, 300])
+        #expect(PourEditing.settingWeight(-5, at: 0, in: pours, bloomWater: nil).pours.map(\.weight) == [0, 210, 300])
+        #expect(PourEditing.settingWeight(2000, at: 2, in: pours, bloomWater: nil).pours.map(\.weight) == [125, 210, 1500])
+        #expect(PourEditing.settingWeight(220, at: 1, in: pours, bloomWater: nil).pours.map(\.weight) == [125, 220, 300])
     }
 
     @Test func theEditorUsesTheGuidedFlowsOrderingRule() {
         let pours = steps([125, 210, 300], [80, 115, 150])
         for (index, value) in [(0, 260.0), (1, 90), (2, 100), (1, 215)] {
-            let editor = PourEditing.settingWeight(value, at: index, in: pours)
+            let editor = PourEditing.settingWeight(value, at: index, in: pours, bloomWater: nil).pours
             let guided = PourWeights.setting(pour: index, to: value, bloomWater: nil, pours: pours).pours
             #expect(editor == guided)
         }
     }
 
     @Test func stepButtonsPushTheNeighbours() {
-        #expect(PourEditing.steppingWeight(at: 1, up: true, in: steps([125, 210, 300])).map(\.weight) == [125, 215, 300])
-        #expect(PourEditing.steppingWeight(at: 0, up: false, in: steps([125, 210, 300])).map(\.weight) == [120, 210, 300])
-        #expect(PourEditing.steppingWeight(at: 0, up: true, in: steps([125, 127, 300])).map(\.weight) == [130, 130, 300])
-        #expect(PourEditing.steppingWeight(at: 2, up: false, in: steps([125, 300, 300])).map(\.weight) == [125, 295, 295])
+        #expect(PourEditing.steppingWeight(at: 1, up: true, in: steps([125, 210, 300]), bloomWater: nil).pours.map(\.weight) == [125, 215, 300])
+        #expect(PourEditing.steppingWeight(at: 0, up: false, in: steps([125, 210, 300]), bloomWater: nil).pours.map(\.weight) == [120, 210, 300])
+        #expect(PourEditing.steppingWeight(at: 0, up: true, in: steps([125, 127, 300]), bloomWater: nil).pours.map(\.weight) == [130, 130, 300])
+        #expect(PourEditing.steppingWeight(at: 2, up: false, in: steps([125, 300, 300]), bloomWater: nil).pours.map(\.weight) == [125, 295, 295])
     }
 
     @Test func anEditPutsOutOfOrderDataBackInOrder() {
-        let fixed = PourEditing.settingWeight(130, at: 1, in: steps([210, 125, 300])).map(\.weight)
+        let fixed = PourEditing.settingWeight(130, at: 1, in: steps([210, 125, 300]), bloomWater: nil).pours.map(\.weight)
         #expect(fixed == [130, 130, 300])
     }
 
     @Test func anIndexOutsideTheListChangesNothing() {
         let pours = steps([125, 210, 300])
-        #expect(PourEditing.settingWeight(50, at: 5, in: pours) == pours)
+        #expect(PourEditing.settingWeight(50, at: 5, in: pours, bloomWater: nil).pours == pours)
         #expect(PourEditing.settingTime(50, at: -1, in: pours) == pours)
         let r = PourEditing.settingWeight(50, at: 5, in: pours, bloomWater: 40)
         #expect(r.pours == pours && r.bloomWater == 40)
@@ -260,7 +260,7 @@ struct PourEditingBrewAndRecipeTests {
 
     @Test func changingALegacyBrewsPoursGivesItPours() {
         let shot = Shot(method: .pourOver, dose: 20, water: 300, pourCount: 12)
-        editPours(of: shot) { PourEditing.settingWeight(320, at: $0.count - 1, in: $0) }
+        editPours(of: shot) { PourEditing.settingWeight(320, at: $0.count - 1, in: $0, bloomWater: nil).pours }
         #expect(shot.pours.count == 6)
         #expect(shot.pourCount == 6)
         #expect(shot.water == 320)

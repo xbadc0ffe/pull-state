@@ -37,14 +37,9 @@ enum PourEditing {
     /// Sets pour `index` to `weight` (kept inside `weightRange`), with the
     /// other readings kept in order by the guided flow's rule
     /// (`PourWeights`): later pours below it rise to it, earlier ones above
-    /// it come down to it.
-    static func settingWeight(_ weight: Double, at index: Int, in pours: [PourStep]) -> [PourStep] {
-        settingWeight(weight, at: index, in: pours, bloomWater: nil).pours
-    }
-
-    /// As `settingWeight(_:at:in:)` for a brew with a bloom water: a reading
-    /// set below the bloom water brings it down too, so it stays at or below
-    /// pour 1 as in the guided flow and Manual Log (`PourWeights`).
+    /// it come down to it. A reading set below the bloom water (when there
+    /// is one) brings it down too, so it stays at or below pour 1 as in the
+    /// guided flow and Manual Log.
     static func settingWeight(_ weight: Double, at index: Int, in pours: [PourStep], bloomWater: Double?) -> (bloomWater: Double?, pours: [PourStep]) {
         guard pours.indices.contains(index) else { return (bloomWater, pours) }
         return PourWeights.setting(pour: index, to: clamp(weight, weightRange), bloomWater: bloomWater, pours: pours)
@@ -65,13 +60,7 @@ enum PourEditing {
     }
 
     /// − / + on pour `index`: to the next 5 g mark below or above, the
-    /// others following as in `settingWeight`.
-    static func steppingWeight(at index: Int, up: Bool, in pours: [PourStep]) -> [PourStep] {
-        steppingWeight(at: index, up: up, in: pours, bloomWater: nil).pours
-    }
-
-    /// − / + on pour `index` of a brew with a bloom water, which comes down
-    /// with the reading as in `settingWeight(_:at:in:bloomWater:)`.
+    /// others (and the bloom water) following as in `settingWeight`.
     static func steppingWeight(at index: Int, up: Bool, in pours: [PourStep], bloomWater: Double?) -> (bloomWater: Double?, pours: [PourStep]) {
         guard pours.indices.contains(index) else { return (bloomWater, pours) }
         return settingWeight(stepped(pours[index].weight, by: weightStep, up: up), at: index, in: pours, bloomWater: bloomWater)

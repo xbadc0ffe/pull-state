@@ -229,7 +229,6 @@ struct EntryDraft: Equatable {
                 yield: yield,
                 temp: temp,
                 pressure: pressure,
-                preInfPressure: preInfPressure,
                 grind: trimmedGrind,
                 preInfusion: Self.tenth(preInfusion ?? 0),
                 preInfusionUsed: preInfusion != nil,

@@ -4,11 +4,13 @@ import SwiftData
 /// The state of one guided shot or brew, from the Setup page to the rating:
 /// the flow (page and timer), the entry being logged, the plan its
 /// suggestions come from, the clock, and the saved entry once Review has
-/// saved it. One per `GuidedBrewSheet`; the sheet and its step views read and
-/// change it, through the setters and bindings here so the rules stay in one
-/// place. The rules that need no SwiftUI live in `GuidedFlow`, `GuidedCues`,
-/// `GuidedText` and `PourWeights`; this class wires them to the entry and the
-/// store, so a whole run can be driven in a unit test.
+/// saved it. One per `GuidedBrewSheet`: the Log screen's Start creates it
+/// and presents the sheet for it (hence `Identifiable`). The sheet and its
+/// step views read and change it through the setters and bindings here, so
+/// the rules stay in one place. The rules that need no SwiftUI live in
+/// `GuidedFlow`, `GuidedCues`, `GuidedText` and `PourWeights`; this class
+/// wires them to the entry and the store, so a whole run can be driven in a
+/// unit test.
 ///
 /// Suggestions follow the effective bean and its recipe (also when the recipe
 /// is edited from View Recipe) until the clock starts: the recipe plan
@@ -26,7 +28,7 @@ import SwiftData
 /// Save or from closing the sheet) and asks the recipe prompt before the
 /// sheet closes.
 @Observable
-final class GuidedBrewModel {
+final class GuidedBrewModel: Identifiable {
     let method: BrewMethod
     private(set) var flow: GuidedFlow
     var draft: EntryDraft

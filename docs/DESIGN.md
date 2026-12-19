@@ -128,7 +128,7 @@ The pages in bold are the timed pages: they share the stopwatch (§6).
 - After the save (the Rate page): swipe-to-dismiss stays off, and ✕ or a swipe attempt does the same as Rate's SAVE: it writes whatever Rate holds onto the entry (nothing entered leaves it unrated), asks the recipe prompt if one is due, then closes (`GuidedBrewModel.finish`).
 - While a tile is being slid, ✕ and swipe-to-dismiss do nothing.
 
-The state lives in one `GuidedBrewModel` per sheet (`Views/Guided/`); the rules are plain, unit-tested values: `GuidedStep` and `BrewTimeline` (`Utilities/GuidedBrew.swift`), `GuidedFlow` and `GuidedCues` (`Utilities/GuidedFlow.swift`), `PourWeights` (`Utilities/PourEditing.swift`) and the wording in `GuidedText`.
+The state lives in one `GuidedBrewModel` per sheet (`Views/Guided/`), created when Start is tapped; the rules are plain, unit-tested values: `GuidedStep` and `BrewTimeline` (`Utilities/GuidedBrew.swift`), `GuidedFlow` and `GuidedCues` (`Utilities/GuidedFlow.swift`), `PourWeights` (`Utilities/PourEditing.swift`) and the wording in `GuidedText`.
 
 #### 3.1.2 Manual Log
 

@@ -15,9 +15,11 @@ struct LogScreen: View {
     @Environment(\.psTempUnit) private var tempUnit
     @Query private var settingsQuery: [AppSettings]
 
-    /// The method a sheet was opened for, so the sheet keeps it even if the
+    /// The guided entry being logged, created once by Start (so a redraw of
+    /// this page never builds another); nil while no guided sheet is up.
+    @State private var guidedModel: GuidedBrewModel? = nil
+    /// The method the manual sheet was opened for, so it keeps it even if the
     /// setting changes underneath.
-    @State private var guidedMethod: BrewMethod? = nil
     @State private var manualMethod: BrewMethod? = nil
 
     private var method: BrewMethod { settingsQuery.first?.logMethod ?? .espresso }
@@ -53,8 +55,8 @@ struct LogScreen: View {
             .psContentColumn()
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .sheet(item: $guidedMethod) { method in
-            GuidedBrewSheet(method: method, onClose: { guidedMethod = nil })
+        .sheet(item: $guidedModel) { model in
+            GuidedBrewSheet(model: model, onClose: { guidedModel = nil })
                 .environment(\.psPalette, palette)
                 .environment(\.psTempUnit, tempUnit)
                 .presentationDetents([.large])
@@ -72,7 +74,7 @@ struct LogScreen: View {
     /// The raised accent disc (`psAccentDisc`) with the method in small caps
     /// over the action in the display serif.
     private func startButton(diameter: CGFloat) -> some View {
-        Button { guidedMethod = method } label: {
+        Button { guidedModel = GuidedBrewModel(method: method) } label: {
             VStack(spacing: 6) {
                 Text(method.label.uppercased())
                     .font(PSFont.mono(10.5, weight: .semibold))

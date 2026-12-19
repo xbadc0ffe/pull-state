@@ -10,7 +10,8 @@ import SwiftData
 ///
 /// This view is the shell: header (back chevron, page title, ✕), progress
 /// dots, the current page, and the closing rules. The state lives in one
-/// `GuidedBrewModel`; each page is its own view in `Steps/`.
+/// `GuidedBrewModel`, created by the Log screen's Start button and held
+/// there while the sheet is up; each page is its own view in `Steps/`.
 ///
 /// Closing: before the timer starts, a swipe down or ✕ closes and discards at
 /// once. Once it has started and nothing is saved, swipe-to-dismiss is off
@@ -21,7 +22,7 @@ import SwiftData
 struct GuidedBrewSheet: View {
     let onClose: () -> Void
 
-    @State private var model: GuidedBrewModel
+    @Bindable var model: GuidedBrewModel
     /// Which way pages slide; set before a move so the leaving page already
     /// knows its direction.
     @State private var slideForward = true
@@ -35,14 +36,10 @@ struct GuidedBrewSheet: View {
     @Query private var settingsQuery: [AppSettings]
     private var settings: AppSettings? { settingsQuery.first }
 
-    init(method: BrewMethod, onClose: @escaping () -> Void) {
-        self.init(model: GuidedBrewModel(method: method), onClose: onClose)
-    }
-
-    /// Opens on an existing model, at whatever page it is on.
+    /// Opens on `model`, at whatever page it is on.
     init(model: GuidedBrewModel, onClose: @escaping () -> Void) {
+        self.model = model
         self.onClose = onClose
-        _model = State(initialValue: model)
     }
 
     private var flow: GuidedFlow { model.flow }

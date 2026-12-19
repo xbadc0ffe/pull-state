@@ -1120,7 +1120,7 @@ Pull State/
 │   ├── HardwareCatalog.swift      (machines, brewers + grinders for the combobox)
 │   ├── ShotEditDraft.swift        (Shot edit's draft: load as stored, write back only what changed)
 │   ├── BeanForm.swift             (RecipeCards: which recipe cards a bean shows; BeanFormDraft, the bean forms' draft)
-│   ├── HardwareForm.swift         (HardwareFormDraft, BackfillOffer)
+│   ├── HardwareForm.swift         (HardwareFormDraft, BackfillOffer, HardwarePicks, BulkHardwareChoices)
 │   ├── HitArea.swift              (psExpandedHitArea: a larger tap area without moving anything)
 │   ├── EditSession.swift          (a form's values as opened and as edited: "unsaved changes?")
 │   ├── HistoryFilters.swift       (History's filters, sort orders, stat cards; PickerOrder)
@@ -1129,7 +1129,7 @@ Pull State/
 └── Views/
     ├── RootView.swift             (onboarding ↔ main switch)
     ├── MainTabView.swift          (NavigationStack, NavRoute, sheets, env injection, LOG tab menu layer)
-    ├── Components/                (palette-aware reusable views; PSSection, PSPhotoSourceMenu, PSEditablePhotoHeader, PSPhotoThumb, PSPhotoCropSheet, PSAttentionGlow, EntryRatingFields, PourEditor, PSOptionalStepperRow, PSPhotoRow, PSNotesEditor, LogMethodMenu)
+    ├── Components/                (palette-aware reusable views; PSSection, PSPhotoSourceMenu, PSEditablePhotoHeader, PSPhotoThumb, PSPhotoCropSheet, PSAttentionGlow, EntryRatingFields, PourEditor, PSOptionalStepperRow, PSPhotoRow, PSNotesEditor, LogMethodMenu, PSSheetEnvironment)
     ├── Log/                       (LogScreen, ManualLogSheet, EntrySaver, SourcePickerCard + SourceSelection, EntryValueRows [StepperValueRow, TimeEntryRow], PickerRow, GrindSettingField, SliderField, SettingsRows [EspressoSettingsRows, TemperatureSliderField])
     ├── Guided/                    (GuidedBrewSheet, GuidedBrewModel)
     │   ├── Inputs/                (PSStopwatch, PSWeightTile, PSKettleTile, PSGaugeTile, PSInputTileChrome, DragAdjust, ValueEntryPrompt)

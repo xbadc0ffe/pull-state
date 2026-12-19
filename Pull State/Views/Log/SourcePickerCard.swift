@@ -5,7 +5,7 @@ import SwiftData
 /// Log and the guided flow) keep one of these and show it in a
 /// `SourcePickerCard`. An id that no longer resolves (the item was deleted)
 /// falls back to the first item of its list, the same as a nil id.
-struct SourceSelection: Equatable {
+struct SourceSelection: Equatable, HardwarePicks {
     var machineID: PersistentIdentifier?
     var brewerID: PersistentIdentifier?
     var grinderID: PersistentIdentifier?
@@ -216,8 +216,7 @@ struct SourcePickerCard: View {
         .sheet(isPresented: $showRecipeSheet) {
             if let bean = self.source.bean {
                 RecipeSheet(bean: bean, method: method, onClose: { showRecipeSheet = false })
-                    .environment(\.psPalette, palette)
-                    .environment(\.psTempUnit, tempUnit)
+                    .psSheetEnvironment(palette, tempUnit)
                     .presentationDetents([.large])
                     .presentationDragIndicator(.visible)
                     .presentationBackground(palette.surface)
@@ -233,8 +232,7 @@ struct SourcePickerCard: View {
                         selection.beanID = bean.persistentModelID
                     }
                 )
-                .environment(\.psPalette, palette)
-                .environment(\.psTempUnit, tempUnit)
+                .psSheetEnvironment(palette, tempUnit)
                 .presentationBackground(palette.page)
             }
         }
@@ -244,15 +242,10 @@ struct SourcePickerCard: View {
                 onCancel: { addHardwareKind = nil },
                 onSaved: { item in
                     addHardwareKind = nil
-                    switch item.kind {
-                    case .machine: selection.machineID = item.persistentModelID
-                    case .grinder: selection.grinderID = item.persistentModelID
-                    case .brewer: selection.brewerID = item.persistentModelID
-                    }
+                    selection.select(item)
                 }
             )
-            .environment(\.psPalette, palette)
-            .environment(\.psTempUnit, tempUnit)
+            .psSheetEnvironment(palette, tempUnit)
             .presentationBackground(palette.page)
         }
     }

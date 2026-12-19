@@ -1,4 +1,5 @@
 import Foundation
+import SwiftData
 
 /// A hardware item's editable fields (Add Hardware, and Hardware detail's
 /// edit mode) as one value, so both forms save the same way and "was
@@ -78,4 +79,53 @@ nonisolated struct BackfillOffer: Equatable, Sendable {
             ? "\(counts) has no \(item) yet. You can still change it later."
             : "\(counts) have no \(item) yet. You can still change any of them later."
     }
+}
+
+/// A machine, brewer and grinder pick (the Source card's selection, Shot
+/// edit's draft). `select` files a new item from a "+ New …" add form under
+/// its kind, so the openers share one switch.
+protocol HardwarePicks {
+    var machineID: PersistentIdentifier? { get set }
+    var brewerID: PersistentIdentifier? { get set }
+    var grinderID: PersistentIdentifier? { get set }
+}
+
+extension HardwarePicks {
+    mutating func select(_ item: Equipment) {
+        switch item.kind {
+        case .machine: machineID = item.persistentModelID
+        case .brewer: brewerID = item.persistentModelID
+        case .grinder: grinderID = item.persistentModelID
+        }
+    }
+}
+
+/// History bulk edit's hardware rows, one `SourceChoice` per kind, each
+/// starting on "Keep current".
+struct BulkHardwareChoices: Equatable {
+    var machine: SourceChoice<Equipment> = .keep
+    var brewer: SourceChoice<Equipment> = .keep
+    var grinder: SourceChoice<Equipment> = .keep
+
+    subscript(kind: EquipmentKind) -> SourceChoice<Equipment> {
+        get {
+            switch kind {
+            case .machine: machine
+            case .brewer: brewer
+            case .grinder: grinder
+            }
+        }
+        set {
+            switch kind {
+            case .machine: machine = newValue
+            case .brewer: brewer = newValue
+            case .grinder: grinder = newValue
+            }
+        }
+    }
+
+    /// Picks a new item from the "+ New …" add form for its kind.
+    mutating func select(_ item: Equipment) { self[item.kind] = .set(item) }
+
+    var hasChanges: Bool { self != BulkHardwareChoices() }
 }

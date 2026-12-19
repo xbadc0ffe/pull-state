@@ -114,8 +114,7 @@ struct ShotDetailView: View {
                         edit?.value.beanID = bean.persistentModelID
                     }
                 )
-                .environment(\.psPalette, palette)
-                .environment(\.psTempUnit, tempUnit)
+                .psSheetEnvironment(palette, tempUnit)
                 .presentationBackground(palette.page)
             }
         }
@@ -125,15 +124,10 @@ struct ShotDetailView: View {
                 onCancel: { addHardwareKind = nil },
                 onSaved: { item in
                     addHardwareKind = nil
-                    switch item.kind {
-                    case .machine: edit?.value.machineID = item.persistentModelID
-                    case .brewer: edit?.value.brewerID = item.persistentModelID
-                    case .grinder: edit?.value.grinderID = item.persistentModelID
-                    }
+                    edit?.value.select(item)
                 }
             )
-            .environment(\.psPalette, palette)
-            .environment(\.psTempUnit, tempUnit)
+            .psSheetEnvironment(palette, tempUnit)
             .presentationBackground(palette.page)
         }
     }

@@ -75,3 +75,24 @@ struct BackfillOfferTests {
         #expect(offer.message == "1 shot has no machine yet. You can still change it later.")
     }
 }
+
+/// A new item from a "+ New …" add form is filed under its own kind
+/// (`HardwarePicks.select`, `BulkHardwareChoices.select`).
+struct HardwarePicksTests {
+    @Test func aNewItemIsPickedForItsKindOnly() {
+        let grinder = Equipment(name: "C40", brand: "Comandante", kind: .grinder)
+        var selection = SourceSelection()
+        selection.select(grinder)
+        #expect(selection.grinderID == grinder.persistentModelID)
+        #expect(selection.machineID == nil && selection.brewerID == nil)
+
+        var bulk = BulkHardwareChoices()
+        #expect(!bulk.hasChanges)
+        bulk.select(grinder)
+        #expect(bulk.grinder == .set(grinder))
+        #expect(bulk.machine == .keep && bulk.brewer == .keep)
+        #expect(bulk.hasChanges)
+        bulk[.machine] = .clear
+        #expect(bulk.machine == .clear)
+    }
+}

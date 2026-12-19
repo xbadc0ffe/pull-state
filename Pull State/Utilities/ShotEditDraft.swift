@@ -8,7 +8,7 @@ import SwiftData
 /// (a 6 bar pre-infusion outside the slider's track, an old brew's 12 pours
 /// with no per-pour data), and "was anything changed?" is `!=` against the
 /// draft as it was loaded (asked before an edge swipe throws an edit away).
-struct ShotEditDraft: Equatable {
+struct ShotEditDraft: Equatable, HardwarePicks {
     /// The entry's method; Shot edit can't change it.
     let method: BrewMethod
     var date: Date

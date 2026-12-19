@@ -174,8 +174,7 @@ struct HistoryScreen: View {
                     endSelecting()
                 }
             )
-            .environment(\.psPalette, palette)
-            .environment(\.psTempUnit, tempUnit)
+            .psSheetEnvironment(palette, tempUnit)
             .presentationDetents([.large])
             .presentationDragIndicator(.visible)
             .presentationBackground(palette.surface)
@@ -190,16 +189,14 @@ struct HistoryScreen: View {
                 hasBrews: stats.brews > 0,
                 onClose: { showFilter = false }
             )
-            .environment(\.psPalette, palette)
-            .environment(\.psTempUnit, tempUnit)
+            .psSheetEnvironment(palette, tempUnit)
             .presentationDetents([.large])
             .presentationDragIndicator(.visible)
             .presentationBackground(palette.surface)
         }
         .sheet(isPresented: $showSort) {
             SortSheet(sortBy: $sortBy, onClose: { showSort = false })
-                .environment(\.psPalette, palette)
-                .environment(\.psTempUnit, tempUnit)
+                .psSheetEnvironment(palette, tempUnit)
                 .presentationDetents([.medium])
                 .presentationDragIndicator(.visible)
                 .presentationBackground(palette.surface)

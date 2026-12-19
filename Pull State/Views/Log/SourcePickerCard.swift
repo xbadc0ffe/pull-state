@@ -115,15 +115,11 @@ private struct SourceLists {
     let beans: [Bean]
 
     init(context: ModelContext) {
-        let equipment = (try? context.fetch(FetchDescriptor<Equipment>(
-            sortBy: [SortDescriptor(\.createdAt, order: .reverse)]
-        ))) ?? []
+        let equipment = (try? context.fetch(FetchDescriptor<Equipment>(sortBy: PickerOrder.equipment))) ?? []
         machines = equipment.filter { $0.kind == .machine }
         brewers = equipment.filter { $0.kind == .brewer }
         grinders = equipment.filter { $0.kind == .grinder }
-        beans = (try? context.fetch(FetchDescriptor<Bean>(
-            sortBy: [SortDescriptor(\.createdAt, order: .reverse)]
-        ))) ?? []
+        beans = (try? context.fetch(FetchDescriptor<Bean>(sortBy: PickerOrder.beans))) ?? []
     }
 }
 
@@ -151,8 +147,8 @@ struct SourcePickerCard: View {
     @Environment(\.psPalette) private var palette
     @Environment(\.psTempUnit) private var tempUnit
 
-    @Query(sort: \Equipment.createdAt, order: .reverse) private var allEquipment: [Equipment]
-    @Query(sort: \Bean.createdAt, order: .reverse) private var beans: [Bean]
+    @Query(sort: PickerOrder.equipment) private var allEquipment: [Equipment]
+    @Query(sort: PickerOrder.beans) private var beans: [Bean]
     @Query private var settingsQuery: [AppSettings]
 
     @State private var showRecipeSheet = false

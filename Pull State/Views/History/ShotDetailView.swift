@@ -27,8 +27,8 @@ struct ShotDetailView: View {
     @Environment(\.psTempUnit) private var tempUnit
 
     @Query private var shots: [Shot]
-    @Query(sort: \Bean.bagNumber, order: .reverse) private var beans: [Bean]
-    @Query(sort: \Equipment.createdAt) private var equipment: [Equipment]
+    @Query(sort: PickerOrder.beans) private var beans: [Bean]
+    @Query(sort: PickerOrder.equipment) private var equipment: [Equipment]
     @Query private var settingsQuery: [AppSettings]
     private var shot: Shot? { shots.first }
 

@@ -18,8 +18,8 @@ struct ShotBulkEditSheet: View {
     @Environment(\.psPalette) private var palette
     @Environment(\.psTempUnit) private var tempUnit
 
-    @Query(sort: \Bean.bagNumber, order: .reverse) private var beans: [Bean]
-    @Query(sort: \Equipment.createdAt) private var equipment: [Equipment]
+    @Query(sort: PickerOrder.beans) private var beans: [Bean]
+    @Query(sort: PickerOrder.equipment) private var equipment: [Equipment]
     @Query private var settingsQuery: [AppSettings]
 
     /// nil keeps each shot's bean.
@@ -53,15 +53,7 @@ struct ShotBulkEditSheet: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            HStack {
-                PSDisplay("Edit \(shotsLabel)", size: 20)
-                Spacer()
-                PSNavTextButton(title: "Close", muted: true, action: onClose)
-            }
-            .padding(.horizontal, 18)
-            .padding(.top, 14)
-            .padding(.bottom, 12)
-            .psContentColumn()
+            HistorySheetHeader(title: "Edit \(shotsLabel)", onClose: onClose)
 
             ScrollView {
                 VStack(alignment: .leading, spacing: 14) {

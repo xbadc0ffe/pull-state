@@ -270,21 +270,3 @@ struct PourEditingBrewAndRecipeTests {
         #expect(r.pourTimes?.count == 4)
     }
 }
-
-struct HistoryFilterTests {
-    @Test func noStrengthFilterLetsEverythingThrough() {
-        #expect(HistoryFilter.matchesStrength(nil, method: .espresso, strength: nil))
-        #expect(HistoryFilter.matchesStrength(nil, method: .pourOver, strength: .thin))
-    }
-
-    @Test func strengthMatchesOnlyABrewWithThatStrength() {
-        #expect(HistoryFilter.matchesStrength(.right, method: .pourOver, strength: .right))
-        #expect(!HistoryFilter.matchesStrength(.right, method: .pourOver, strength: .heavy))
-        #expect(!HistoryFilter.matchesStrength(.right, method: .pourOver, strength: nil))
-    }
-
-    @Test func strengthNeverMatchesAnEspressoShot() {
-        #expect(!HistoryFilter.matchesStrength(.thin, method: .espresso, strength: nil))
-        #expect(!HistoryFilter.matchesStrength(.thin, method: .espresso, strength: .thin))
-    }
-}

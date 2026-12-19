@@ -14,6 +14,7 @@ struct IconChip: View {
             HStack(spacing: 6) {
                 Image(systemName: systemName)
                     .font(.system(size: 11, weight: .semibold))
+                    .accessibilityHidden(true)
                 Text(label)
                     .font(PSFont.body(12, weight: .semibold))
                 if let badge, badge > 0 {

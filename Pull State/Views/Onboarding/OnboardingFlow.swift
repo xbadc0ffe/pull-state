@@ -42,6 +42,8 @@ struct OnboardingFlow: View {
                 .frame(maxWidth: .infinity)
                 .padding(.top, 14)
                 .padding(.bottom, 8)
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel("Step \(step + 1) of \(steps.count)")
 
                 ScrollView {
                     VStack(alignment: .leading, spacing: 0) {

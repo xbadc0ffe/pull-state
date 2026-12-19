@@ -1,5 +1,9 @@
 import SwiftUI
 
+/// The 0–5 star rating, interactive or read-only, so every rating looks and
+/// reads the same. Tapping the current star again clears it to 0 (unrated).
+/// VoiceOver reads it as one "Rating" element ("Not rated" for 0); when
+/// interactive it is adjustable, so swiping up or down sets the rating.
 struct PSStars: View {
     @Binding var value: Int
     var size: CGFloat = 22
@@ -18,8 +22,10 @@ struct PSStars: View {
         self.readOnly = true
     }
 
+    private static let spacing: CGFloat = 4
+
     var body: some View {
-        HStack(spacing: 4) {
+        let stars = HStack(spacing: Self.spacing) {
             ForEach(1...5, id: \.self) { n in
                 let filled = n <= value
                 Group {
@@ -29,7 +35,9 @@ struct PSStars: View {
                         Button {
                             value = (n == value) ? 0 : n
                         } label: {
+                            // 44 pt tall and gap-free to tap, same look.
                             starShape(filled: filled)
+                                .psHitArea(minWidth: size + Self.spacing, minHeight: 44)
                         }
                         .buttonStyle(.plain)
                     }
@@ -38,7 +46,19 @@ struct PSStars: View {
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("Rating")
-        .accessibilityValue("\(value) of 5 stars")
+        .accessibilityValue(value == 0 ? "Not rated" : "\(value) of 5 stars")
+
+        if readOnly {
+            stars
+        } else {
+            stars.accessibilityAdjustableAction { direction in
+                switch direction {
+                case .increment: value = min(5, value + 1)
+                case .decrement: value = max(0, value - 1)
+                @unknown default: break
+                }
+            }
+        }
     }
 
     @ViewBuilder

@@ -106,6 +106,7 @@ struct LogMethodMenu: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        .accessibilityLabel(method.label)
         .accessibilityAddTraits(selected ? .isSelected : [])
     }
 }

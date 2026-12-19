@@ -43,6 +43,7 @@ struct PSNavBar<Leading: View, Trailing: View>: View {
 
                 VStack(alignment: .leading, spacing: 4) {
                     PSDisplay(title, size: 32, weight: .semibold)
+                        .accessibilityAddTraits(.isHeader)
                     if let subtitle {
                         Text(subtitle)
                             .font(PSFont.body(12))

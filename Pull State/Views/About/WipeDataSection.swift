@@ -62,6 +62,7 @@ struct WipeDataSection: View {
         } label: {
             HStack(spacing: 8) {
                 Image(systemName: "trash")
+                    .accessibilityHidden(true)
                 Text("Wipe Data")
             }
             .font(PSFont.body(13, weight: .bold))

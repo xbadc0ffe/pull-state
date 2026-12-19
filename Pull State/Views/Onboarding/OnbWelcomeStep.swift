@@ -17,6 +17,7 @@ struct OnbWelcomeStep: View {
                     .font(.system(size: 38))
                     .foregroundStyle(.white)
             }
+            .accessibilityHidden(true)
             .padding(.top, 20)
 
             PSDisplay("Pull State", size: 34)

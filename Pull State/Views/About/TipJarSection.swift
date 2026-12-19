@@ -66,6 +66,7 @@ struct TipJarSection: View {
                             .foregroundStyle(.white)
                     }
                 }
+                .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(settings.hasTipped ? "Thanks for the coffee!" : "Buy me a coffee!")
                         .font(PSFont.body(14.5, weight: .bold))

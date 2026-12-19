@@ -20,6 +20,7 @@ struct OnbReadyStep: View {
                     .font(.system(size: 32, weight: .bold))
                     .foregroundStyle(palette.accent)
             }
+            .accessibilityHidden(true)
             .padding(.top, 22)
 
             PSDisplay("You're dialed.", size: 32)
@@ -66,6 +67,7 @@ struct OnbReadyStep: View {
             Image(systemName: "checkmark")
                 .font(.system(size: 14, weight: .bold))
                 .foregroundStyle(palette.accent)
+                .accessibilityHidden(true)
         }
         .padding(.horizontal, 14)
         .padding(.vertical, 12)

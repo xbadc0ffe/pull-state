@@ -189,6 +189,7 @@ struct OnbCombobox: View {
                         .padding(.horizontal, 12)
                 }
                 .buttonStyle(.plain)
+                .accessibilityLabel(open ? "Hide suggestions" : "Show suggestions")
             }
 
             if open {
@@ -221,6 +222,7 @@ struct OnbCombobox: View {
                                                 Image(systemName: "checkmark")
                                                     .font(.system(size: 11, weight: .bold))
                                                     .foregroundStyle(palette.accent)
+                                                    .accessibilityHidden(true)
                                             }
                                         }
                                         .padding(.horizontal, 12)
@@ -230,6 +232,7 @@ struct OnbCombobox: View {
                                         .contentShape(Rectangle())
                                     }
                                     .buttonStyle(.plain)
+                                    .accessibilityAddTraits(active ? .isSelected : [])
                                 }
                             }
                             .padding(4)

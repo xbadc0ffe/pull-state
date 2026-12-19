@@ -44,7 +44,9 @@ final class PSThumbnailCache: Sendable {
     /// every redraw.
     nonisolated static func key(for data: Data, maxPixels: CGFloat) -> NSString {
         var hasher = Hasher()
-        hasher.combine(data)
+        // The bytes themselves: on iOS 26, `Data`'s own hash reads only its
+        // length and first 80 bytes, which every JPEG the crop writes shares.
+        data.withUnsafeBytes { hasher.combine(bytes: $0) }
         return "\(hasher.finalize())-\(Int(maxPixels))" as NSString
     }
 

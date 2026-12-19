@@ -2,7 +2,9 @@ import SwiftUI
 import SwiftData
 
 /// Hardware detail screen — read mode shows photo, name, brand, live shot
-/// count, and date added. Edit mode allows name / brand / photo changes.
+/// count, and date added. Edit mode allows name / brand / photo changes
+/// (`HardwareFormDraft`); with changes, a swipe back asks before discarding
+/// them, while Cancel just leaves edit mode.
 /// Delete uses the `.nullify` rule so historical shots survive the deletion.
 struct HardwareDetailView: View {
     let hardwareID: PersistentIdentifier
@@ -13,13 +15,11 @@ struct HardwareDetailView: View {
     @Query private var equipment: [Equipment]
     private var item: Equipment? { equipment.first }
 
-    @State private var editing = false
+    /// The edit in progress; nil in view mode.
+    @State private var edit: EditSession<HardwareFormDraft>?
+    @State private var askDiscard = false
     @State private var showDeleteConfirm = false
     @State private var saveFailed = false
-
-    @State private var dName: String = ""
-    @State private var dBrand: String = ""
-    @State private var dPhotoData: Data? = nil
 
     init(hardwareID: PersistentIdentifier) {
         self.hardwareID = hardwareID
@@ -31,22 +31,22 @@ struct HardwareDetailView: View {
         ZStack {
             PSPageBackground()
             VStack(spacing: 0) {
-                PSNavBar(title: editing ? "Edit \(item?.kind.singular.lowercased() ?? "item")" : (item?.kind.singular ?? "Hardware")) {
-                    if editing {
-                        PSNavTextButton(title: "Cancel", muted: true) { editing = false }
+                PSNavBar(title: edit != nil ? "Edit \(item?.kind.singular.lowercased() ?? "item")" : (item?.kind.singular ?? "Hardware")) {
+                    if edit != nil {
+                        PSNavTextButton(title: "Cancel", muted: true) { edit = nil }
                     } else {
                         PSNavBackButton { dismiss() }
                     }
                 } trailing: {
                     if let item {
-                        if editing {
+                        if let edit {
                             PSNavSaveButton {
-                                if commit(into: item) { editing = false } else { saveFailed = true }
+                                edit.value.apply(to: item)
+                                if context.saveOrRollBack() { self.edit = nil } else { saveFailed = true }
                             }
                         } else {
                             PSNavTextButton(title: "Edit", weight: .semibold) {
-                                load(from: item)
-                                editing = true
+                                edit = EditSession(HardwareFormDraft(item: item))
                             }
                         }
                     }
@@ -74,6 +74,12 @@ struct HardwareDetailView: View {
             Text("Past \(item?.countNoun ?? "shot")s logged with this \(item?.kind.singular.lowercased() ?? "item") will stay in your history but will no longer reference it.")
         }
         .psSaveFailedAlert(isPresented: $saveFailed)
+        .psConfirmsDiscardOnSwipeBack(
+            hasChanges: edit?.hasChanges ?? false,
+            isAsking: $askDiscard,
+            message: "Your edits to this \(item?.kind.singular.lowercased() ?? "item") will be lost.",
+            onDiscard: { dismiss() }
+        )
     }
 
     @ViewBuilder
@@ -82,8 +88,8 @@ struct HardwareDetailView: View {
             VStack(alignment: .leading, spacing: 14) {
                 photoView(for: item)
 
-                if editing {
-                    editFields(for: item)
+                if let draft = Binding($edit)?.value {
+                    editFields(for: item, draft: draft)
                 } else {
                     viewFields(for: item)
                 }
@@ -97,8 +103,8 @@ struct HardwareDetailView: View {
 
     @ViewBuilder
     private func photoView(for item: Equipment) -> some View {
-        if editing {
-            PSEditablePhotoHeader(data: $dPhotoData, label: item.kind.singular.uppercased())
+        if let draft = Binding($edit)?.value {
+            PSEditablePhotoHeader(data: draft.photoData, label: item.kind.singular.uppercased())
         } else {
             PSPhotoThumb(data: item.photo, label: item.kind.singular.uppercased(), radius: 14, hero: true)
                 .frame(maxWidth: .infinity)
@@ -149,33 +155,18 @@ struct HardwareDetailView: View {
     }
 
     @ViewBuilder
-    private func editFields(for item: Equipment) -> some View {
+    private func editFields(for item: Equipment, draft: Binding<HardwareFormDraft>) -> some View {
         PSSection("Identity") {
             PSCard {
                 VStack(spacing: 0) {
                     PSField(label: "Name") {
-                        PSTextInput(text: $dName, placeholder: item.kind.examplePlaceholder, alignment: .trailing)
+                        PSTextInput(text: draft.name, placeholder: item.kind.examplePlaceholder, alignment: .trailing)
                     }
                     PSField(label: "Brand", last: true) {
-                        PSTextInput(text: $dBrand, placeholder: item.kind.exampleBrandPlaceholder, alignment: .trailing)
+                        PSTextInput(text: draft.brand, placeholder: item.kind.exampleBrandPlaceholder, alignment: .trailing)
                     }
                 }
             }
         }
-    }
-
-    private func load(from item: Equipment) {
-        dName = item.name
-        dBrand = item.brand
-        dPhotoData = item.photoData
-    }
-
-    /// Writes the edit into `item` and saves; false when the save failed
-    /// (nothing changed, the edit stays open).
-    private func commit(into item: Equipment) -> Bool {
-        item.name = dName.isEmpty ? item.kind.defaultName : dName
-        item.brand = dBrand
-        item.photoData = dPhotoData
-        return context.saveOrRollBack()
     }
 }

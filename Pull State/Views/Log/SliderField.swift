@@ -6,11 +6,13 @@ import UIKit
 /// recognizer (`HorizontalDragView`) maps drag x-position to a stepped,
 /// clamped value. The recognizer fails on vertical-first drags so the parent
 /// `ScrollView` receives them. Tap on the readout flips the row into a
-/// focused decimal text field that commits on submit/blur. See DESIGN.md §5.3
-/// for the gesture spec.
+/// focused decimal text field. Each keystroke writes the typed number
+/// through (`liveValue`), so a Save tapped while the field still has focus
+/// saves what was typed; losing focus only closes the field. See DESIGN.md
+/// §5.3 for the gesture spec.
 ///
 /// The readout always shows the *actual* bound value, even when it lies
-/// outside `range` (a 75 s pull edited on a 0–120 s slider, a recipe
+/// outside `range` (a 150 s pull on the 0–120 s slider, a recipe
 /// temperature typed outside the slider span); only the thumb is pinned to
 /// the track's end. Dragging clamps into `range` (the track, e.g.
 /// `BrewDefaults.Espresso.preInfPressureSliderRange`); typing clamps into
@@ -35,6 +37,10 @@ struct SliderField: View {
     @Environment(\.psPalette) private var palette
     @State private var editing = false
     @State private var draft: String = ""
+    /// The value and its text when the readout opened; typing them back
+    /// restores the exact value.
+    @State private var startValue: Double = 0
+    @State private var startShown: String = ""
     @FocusState private var focused: Bool
 
     private var clampedValue: Double {
@@ -65,18 +71,21 @@ struct SliderField: View {
                             .padding(.vertical, 2)
                             .background(palette.accentSoft)
                             .clipShape(RoundedRectangle(cornerRadius: 6))
-                            .onSubmit { commit() }
+                            .onSubmit { endEditing() }
+                            .onChange(of: draft) { _, text in writeThrough(text) }
                             .accessibilityLabel(label)
                         Text(unit)
                             .font(PSFont.mono(11))
                             .foregroundStyle(palette.inkMuted)
                     }
                     .onAppear {
-                        draft = formatted
+                        startValue = value
+                        startShown = formatted
+                        draft = startShown
                         focused = true
                     }
                     .onChange(of: focused) { _, new in
-                        if !new { commit() }
+                        if !new { endEditing() }
                     }
                 } else {
                     Button {
@@ -186,11 +195,29 @@ struct SliderField: View {
         }
     }
 
-    private func commit() {
-        defer { editing = false }
-        if let n = Self.typedValue(draft, shown: formatted, range: entryRange ?? range) {
-            value = n
-        }
+    /// Writes the number typed so far, so the bound value is always what
+    /// the field says, even if the form saves before the field loses focus.
+    private func writeThrough(_ text: String) {
+        guard editing,
+              let new = Self.liveValue(text, shown: startShown, original: startValue, range: entryRange ?? range),
+              new != value else { return }
+        value = new
+    }
+
+    private func endEditing() {
+        writeThrough(draft)
+        editing = false
+    }
+
+    /// What the bound value should be while `text` is in the readout that
+    /// opened showing `shown` for `original`: the typed number, clamped to
+    /// `range`; `original` itself when the text is back to `shown` or
+    /// empty; nil (leave the value as it is) while the text isn't a number
+    /// yet, such as a lone "-".
+    static func liveValue(_ text: String, shown: String, original: Double, range: ClosedRange<Double>) -> Double? {
+        let trimmed = text.trimmingCharacters(in: .whitespaces)
+        if trimmed.isEmpty || trimmed == shown { return original }
+        return typedValue(trimmed, shown: shown, range: range)
     }
 
     /// What typing `text` into the readout sets: nil (keep the value as it

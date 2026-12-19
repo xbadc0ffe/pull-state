@@ -163,4 +163,57 @@ struct OutOfRangeValueTests {
         #expect(SliderField.typedValue("3,5", shown: "6.0", range: 0...4) == 3.5)
         #expect(SliderField.typedValue("9", shown: "6.0", range: 0...4) == 4)
     }
+
+    /// Each keystroke writes through, so a Save tapped while the readout
+    /// still has focus saves what was typed (`SliderField.liveValue`).
+    @Test func aSliderReadoutWritesWhatIsTypedAsItIsTyped() {
+        let live = { (text: String) in SliderField.liveValue(text, shown: "18.0", original: 18.04, range: 0...30) }
+        #expect(live("2") == 2)
+        #expect(live("21") == 21)
+        #expect(live("21,5") == 21.5)
+        #expect(live("45") == 30)
+        // Back to the text it opened with, or cleared: the exact value it
+        // opened with, never the rounded text.
+        #expect(live("18.0") == 18.04)
+        #expect(live(" ") == 18.04)
+        // Not a number yet: leave the value as it is.
+        #expect(live("-") == nil)
+        #expect(live("2..") == nil)
+    }
+}
+
+/// Manual Log's pour count: re-suggested pours keep typed times and the
+/// bloom water stays at or below pour 1 (DESIGN.md §3.1.4).
+struct ManualLogPourCountTests {
+    @Test func aHandSetBloomStaysAtOrBelowPourOne() throws {
+        var draft = ManualLogSheet.suggestedDraft(method: .pourOver)
+        draft.dose = 20
+        draft.setBloomWater(100)
+        let six = ManualLogSheet.changingPourCount(of: draft, to: 6, recipe: PourOverRecipe())
+        #expect(six.pours.count == 6)
+        #expect(six.bloomWater == 100)
+        let first = try #require(six.pours.first)
+        #expect(first.weight >= 100)
+        #expect(zip(six.pours, six.pours.dropFirst()).allSatisfy { $0.weight <= $1.weight })
+    }
+
+    @Test func typedTimesStayWithTheirPour() throws {
+        var draft = ManualLogSheet.suggestedDraft(method: .pourOver)
+        try #require(draft.pours.count == 3)
+        draft.pours[0].endTime = 80
+        draft.pours[2].endTime = 150
+        let four = ManualLogSheet.changingPourCount(of: draft, to: 4, recipe: PourOverRecipe())
+        #expect(four.pours.map(\.endTime) == [80, nil, 150, nil])
+        let two = ManualLogSheet.changingPourCount(of: draft, to: 2, recipe: PourOverRecipe())
+        #expect(two.pours.map(\.endTime) == [80, nil])
+    }
+
+    @Test func noBloomWaterLeavesThePlansPours() {
+        var draft = ManualLogSheet.suggestedDraft(method: .pourOver)
+        draft.bloomWater = nil
+        let five = ManualLogSheet.changingPourCount(of: draft, to: 5, recipe: PourOverRecipe())
+        let plan = PourOverPlan.suggested(recipe: PourOverRecipe(), dose: draft.dose, pourCount: 5)
+        #expect(five.bloomWater == nil)
+        #expect(five.pours.map(\.weight) == plan.pours.map(\.weight))
+    }
 }

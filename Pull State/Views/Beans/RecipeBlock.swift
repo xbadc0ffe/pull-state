@@ -24,6 +24,29 @@ struct PourOverRecipeBlock: View {
     }
 }
 
+/// "+ Espresso recipe" / "+ Pour Over recipe": stands in for a recipe card
+/// with nothing in it (`RecipeCards`); tapping opens that card for editing.
+struct RecipeAddButton: View {
+    let method: BrewMethod
+    let action: () -> Void
+    @Environment(\.psPalette) private var palette
+
+    var body: some View {
+        Button(action: action) {
+            Label("\(method.label) recipe", systemImage: "plus")
+                .font(PSFont.body(12, weight: .semibold))
+                .foregroundStyle(palette.accent)
+                .padding(.horizontal, 12)
+                .padding(.vertical, 7)
+                .background(palette.surface, in: Capsule())
+                .overlay(Capsule().strokeBorder(palette.lineStrong, lineWidth: 0.5))
+                .psExpandedHitArea(8)
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("Add \(method.label.lowercased()) recipe")
+    }
+}
+
 /// The eight espresso recipe rows, in the order every recipe surface uses.
 struct EspressoRecipeRows: View {
     @Binding var recipe: Recipe
@@ -148,7 +171,7 @@ struct PourOverRecipeRows: View {
                         .padding(.vertical, 6)
                         .background(palette.surface, in: Capsule())
                         .overlay(Capsule().strokeBorder(palette.lineStrong, lineWidth: 0.5))
-                        .contentShape(Rectangle())
+                        .psExpandedHitArea(9)
                 }
                 .buttonStyle(.plain)
             }

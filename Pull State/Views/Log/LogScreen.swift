@@ -57,16 +57,14 @@ struct LogScreen: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .sheet(item: $guidedModel) { model in
             GuidedBrewSheet(model: model, onClose: { guidedModel = nil })
-                .environment(\.psPalette, palette)
-                .environment(\.psTempUnit, tempUnit)
+                .psSheetEnvironment(palette, tempUnit)
                 .presentationDetents([.large])
                 .presentationDragIndicator(.visible)
                 .presentationBackground(palette.page)
         }
         .sheet(item: $manualMethod) { method in
             ManualLogSheet(method: method, onClose: { manualMethod = nil })
-                .environment(\.psPalette, palette)
-                .environment(\.psTempUnit, tempUnit)
+                .psSheetEnvironment(palette, tempUnit)
                 .presentationBackground(palette.page)
         }
     }

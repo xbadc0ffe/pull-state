@@ -1,5 +1,7 @@
 import SwiftUI
 
+/// History's sort sheet: one card per `HistorySort` order; picking one
+/// closes the sheet.
 struct SortSheet: View {
     @Binding var sortBy: HistorySort
     let onClose: () -> Void
@@ -7,15 +9,7 @@ struct SortSheet: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            HStack {
-                PSDisplay("Sort by", size: 20)
-                Spacer()
-                PSNavTextButton(title: "Close", muted: true, action: onClose)
-            }
-            .padding(.horizontal, 18)
-            .padding(.top, 14)
-            .padding(.bottom, 12)
-            .psContentColumn()
+            HistorySheetHeader(title: "Sort by", onClose: onClose)
 
             VStack(spacing: 8) {
                 ForEach(HistorySort.allCases) { order in
@@ -43,6 +37,7 @@ struct SortSheet: View {
                         )
                     }
                     .buttonStyle(.plain)
+                    .accessibilityAddTraits(sortBy == order ? .isSelected : [])
                 }
             }
             .padding(.horizontal, 18)

@@ -1,25 +1,16 @@
 import SwiftUI
 import SwiftData
 
-/// History's filter sheet. The rating filters come first, in the order an
-/// entry is rated (minimum stars, then extraction, strength and tasting
-/// notes), with Method between the stars and the rest because it decides
-/// which of them apply. Method narrows to shots or brews; Strength is
-/// pour over only (shown once a brew exists, hidden while filtering to
-/// espresso, and picking espresso clears it); the paper filter section is
-/// espresso-only (hidden while filtering to pour over), and the Brewer
-/// section appears once a brewer exists.
+/// History's filter sheet, editing one `HistoryFilters` value. The rating
+/// filters come first, in the order an entry is rated (minimum stars, then
+/// extraction, strength and tasting notes), with Method between the stars
+/// and the rest because it decides which of them apply. Method narrows to
+/// shots or brews and hides what the other method owns (picking one clears
+/// those, `HistoryFilters.toggleMethod`): Strength and Brewer are pour over
+/// only, Paper filter and Machine espresso only. Strength shows once a brew
+/// exists, and each hardware section once an item of its kind exists.
 struct FilterSheet: View {
-    @Binding var filterMethod: BrewMethod?
-    @Binding var filterEx: Extraction?
-    @Binding var filterStrength: BrewStrength?
-    @Binding var filterRating: Int
-    @Binding var filterBeanID: PersistentIdentifier?
-    @Binding var filterMachineID: PersistentIdentifier?
-    @Binding var filterGrinderID: PersistentIdentifier?
-    @Binding var filterBrewerID: PersistentIdentifier?
-    @Binding var filterTags: Set<TastingTag>
-    @Binding var filterPaper: Bool?
+    @Binding var filters: HistoryFilters
 
     let beans: [Bean]
     let machines: [Equipment]
@@ -34,88 +25,28 @@ struct FilterSheet: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            HStack {
-                PSDisplay("Filter", size: 20)
-                Spacer()
-                PSNavTextButton(title: "Close", muted: true, action: onClose)
-            }
-            .padding(.horizontal, 18)
-            .padding(.top, 14)
-            .padding(.bottom, 12)
-            .psContentColumn()
+            HistorySheetHeader(title: "Filter", onClose: onClose)
 
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
-                    PSSectionLabel("Min rating").padding(.leading, 4).padding(.top, 4).padding(.bottom, 8)
-                    HStack(spacing: 6) {
-                        ForEach([0, 2, 3, 4, 5], id: \.self) { r in
-                            PSPill(
-                                label: r == 0 ? "Any" : "★\(r)+",
-                                active: filterRating == r,
-                                horizontalPadding: 8,
-                                verticalPadding: 9,
-                                fontSize: 12,
-                                action: { filterRating = r }
-                            )
-                            .frame(maxWidth: .infinity)
-                        }
-                    }
-                    .padding(.bottom, 14)
-
-                    PSSectionLabel("Method").padding(.leading, 4).padding(.bottom, 8)
-                    HStack(spacing: 6) {
-                        ForEach(BrewMethod.allCases) { m in
-                            PSPill(
-                                label: m.label,
-                                active: filterMethod == m,
-                                horizontalPadding: 8,
-                                verticalPadding: 9,
-                                fontSize: 12,
-                                action: {
-                                    filterMethod = (filterMethod == m) ? nil : m
-                                    // Drop the filter the new method hides.
-                                    if filterMethod == .pourOver { filterPaper = nil }
-                                    if filterMethod == .espresso { filterStrength = nil }
-                                }
-                            )
-                            .frame(maxWidth: .infinity)
-                        }
-                    }
-                    .padding(.bottom, 14)
-
-                    PSSectionLabel("Extraction").padding(.leading, 4).padding(.bottom, 8)
-                    HStack(spacing: 6) {
-                        ForEach(Extraction.allCases) { ex in
-                            PSPill(
-                                label: ex.rawValue,
-                                active: filterEx == ex,
-                                tone: PSPillTone(ex),
-                                horizontalPadding: 8,
-                                verticalPadding: 9,
-                                fontSize: 12,
-                                action: { filterEx = (filterEx == ex) ? nil : ex }
-                            )
-                            .frame(maxWidth: .infinity)
-                        }
-                    }
-                    .padding(.bottom, 14)
-
-                    if hasBrews && filterMethod != .espresso {
-                        PSSectionLabel("Strength").padding(.leading, 4).padding(.bottom, 8)
-                        HStack(spacing: 6) {
-                            ForEach(BrewStrength.allCases) { st in
-                                PSPill(
-                                    label: st.rawValue,
-                                    active: filterStrength == st,
-                                    horizontalPadding: 8,
-                                    verticalPadding: 9,
-                                    fontSize: 12,
-                                    action: { filterStrength = (filterStrength == st) ? nil : st }
-                                )
-                                .frame(maxWidth: .infinity)
-                            }
-                        }
-                        .padding(.bottom, 14)
+                    pillRow("Min rating", [0, 2, 3, 4, 5], topPad: 4,
+                            title: { $0 == 0 ? "Any" : "★\($0)+" },
+                            isOn: { filters.minRating == $0 },
+                            tap: { filters.minRating = $0 })
+                    pillRow("Method", BrewMethod.allCases,
+                            title: \.label,
+                            isOn: { filters.method == $0 },
+                            tap: { filters.toggleMethod($0) })
+                    pillRow("Extraction", Extraction.allCases,
+                            title: \.rawValue,
+                            tone: { PSPillTone($0) },
+                            isOn: { filters.extraction == $0 },
+                            tap: { filters.extraction = filters.extraction == $0 ? nil : $0 })
+                    if hasBrews && filters.method != .espresso {
+                        pillRow("Strength", BrewStrength.allCases,
+                                title: \.rawValue,
+                                isOn: { filters.strength == $0 },
+                                tap: { filters.strength = filters.strength == $0 ? nil : $0 })
                     }
 
                     PSSectionLabel("Tasting notes").padding(.leading, 4).padding(.bottom, 8)
@@ -123,105 +54,40 @@ struct FilterSheet: View {
                         ForEach(TastingTag.allCases) { tag in
                             PSPill(
                                 label: tag.label,
-                                active: filterTags.contains(tag),
+                                active: filters.tags.contains(tag),
                                 horizontalPadding: 10,
                                 verticalPadding: 8,
                                 fontSize: 12,
                                 action: {
-                                    if filterTags.contains(tag) { filterTags.remove(tag) } else { filterTags.insert(tag) }
+                                    if filters.tags.contains(tag) { filters.tags.remove(tag) } else { filters.tags.insert(tag) }
                                 }
                             )
                         }
                     }
                     .padding(.bottom, 14)
 
-                    if filterMethod != .pourOver {
-                    PSSectionLabel("Paper filter").padding(.leading, 4).padding(.bottom, 8)
-                    HStack(spacing: 6) {
-                        PSPill(
-                            label: "With Filter",
-                            active: filterPaper == true,
-                            horizontalPadding: 8,
-                            verticalPadding: 9,
-                            fontSize: 12,
-                            action: { filterPaper = (filterPaper == true) ? nil : true }
-                        )
-                        .frame(maxWidth: .infinity)
-                        PSPill(
-                            label: "Without Filter",
-                            active: filterPaper == false,
-                            horizontalPadding: 8,
-                            verticalPadding: 9,
-                            fontSize: 12,
-                            action: { filterPaper = (filterPaper == false) ? nil : false }
-                        )
-                        .frame(maxWidth: .infinity)
-                    }
-                    .padding(.bottom, 14)
+                    if filters.method != .pourOver {
+                        pillRow("Paper filter", [true, false],
+                                title: { $0 ? "With Filter" : "Without Filter" },
+                                isOn: { filters.paper == $0 },
+                                tap: { filters.paper = filters.paper == $0 ? nil : $0 })
                     }
 
-                    PSSectionLabel("Beans").padding(.leading, 4).padding(.bottom, 8)
-                    PSCard {
-                        SelectRow(
-                            options: [SelectOption(id: nil, label: "Any beans")] +
-                                beans.map { SelectOption(id: $0.persistentModelID, label: $0.name, sub: $0.pickerSubtitle) },
-                            selectedID: filterBeanID,
-                            onPick: { filterBeanID = $0 },
-                            last: true
-                        )
+                    selectSection("Beans", any: "Any beans", selectedID: $filters.beanID,
+                                  options: beans.map { SelectOption(id: $0.persistentModelID, label: $0.name, sub: $0.pickerSubtitle) })
+                    if !machines.isEmpty && filters.method != .pourOver {
+                        hardwareSection("Machine", machines, selectedID: $filters.machineID)
                     }
-                    .padding(.bottom, 14)
-
-                    PSSectionLabel("Machine").padding(.leading, 4).padding(.bottom, 8)
-                    PSCard {
-                        SelectRow(
-                            options: [SelectOption(id: nil, label: "Any machine")] +
-                                machines.map { SelectOption(id: $0.persistentModelID, label: $0.name, sub: $0.brand) },
-                            selectedID: filterMachineID,
-                            onPick: { filterMachineID = $0 },
-                            last: true
-                        )
+                    if !brewers.isEmpty && filters.method != .espresso {
+                        hardwareSection("Brewer", brewers, selectedID: $filters.brewerID)
                     }
-                    .padding(.bottom, 14)
-
-                    if !brewers.isEmpty {
-                        PSSectionLabel("Brewer").padding(.leading, 4).padding(.bottom, 8)
-                        PSCard {
-                            SelectRow(
-                                options: [SelectOption(id: nil, label: "Any brewer")] +
-                                    brewers.map { SelectOption(id: $0.persistentModelID, label: $0.name, sub: $0.brand) },
-                                selectedID: filterBrewerID,
-                                onPick: { filterBrewerID = $0 },
-                                last: true
-                            )
-                        }
-                        .padding(.bottom, 14)
+                    if !grinders.isEmpty {
+                        hardwareSection("Grinder", grinders, selectedID: $filters.grinderID)
                     }
-
-                    PSSectionLabel("Grinder").padding(.leading, 4).padding(.bottom, 8)
-                    PSCard {
-                        SelectRow(
-                            options: [SelectOption(id: nil, label: "Any grinder")] +
-                                grinders.map { SelectOption(id: $0.persistentModelID, label: $0.name, sub: $0.brand) },
-                            selectedID: filterGrinderID,
-                            onPick: { filterGrinderID = $0 },
-                            last: true
-                        )
-                    }
-                    .padding(.bottom, 14)
 
                     HStack(spacing: 8) {
                         Button {
-                            filterMethod = nil
-                            filterEx = nil
-                            filterStrength = nil
-                            filterRating = 0
-                            filterBeanID = nil
-                            filterMachineID = nil
-                            filterGrinderID = nil
-                            filterBrewerID = nil
-                            filterTags = []
-                            filterPaper = nil
+                            filters.clear()
                         } label: {
                             Text("Clear all")
                                 .font(PSFont.body(13, weight: .semibold))
@@ -258,15 +124,76 @@ struct FilterSheet: View {
             .scrollIndicators(.hidden)
         }
     }
+
+    /// A labelled row of pills, one per option.
+    private func pillRow<T: Hashable>(
+        _ label: String,
+        _ options: [T],
+        topPad: CGFloat = 0,
+        title: @escaping (T) -> String,
+        tone: @escaping (T) -> PSPillTone = { _ in .neutral },
+        isOn: @escaping (T) -> Bool,
+        tap: @escaping (T) -> Void
+    ) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            PSSectionLabel(label).padding(.leading, 4)
+            HStack(spacing: 6) {
+                ForEach(options, id: \.self) { option in
+                    PSPill(
+                        label: title(option),
+                        active: isOn(option),
+                        tone: tone(option),
+                        horizontalPadding: 8,
+                        verticalPadding: 9,
+                        fontSize: 12,
+                        action: { tap(option) }
+                    )
+                    .frame(maxWidth: .infinity)
+                }
+            }
+        }
+        .padding(.top, topPad)
+        .padding(.bottom, 14)
+    }
+
+    private func hardwareSection(_ kind: String, _ items: [Equipment], selectedID: Binding<PersistentIdentifier?>) -> some View {
+        selectSection(kind, any: "Any \(kind.lowercased())", selectedID: selectedID,
+                      options: items.map { SelectOption(id: $0.persistentModelID, label: $0.name, sub: $0.brand) })
+    }
+
+    /// A labelled card with one `SelectRow`, "Any …" first.
+    private func selectSection(_ label: String, any: String, selectedID: Binding<PersistentIdentifier?>,
+                               options: [SelectOption]) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            PSSectionLabel(label).padding(.leading, 4)
+            PSCard {
+                SelectRow(
+                    label: label,
+                    options: [SelectOption(id: nil, label: any)] + options,
+                    selectedID: selectedID.wrappedValue,
+                    onPick: { selectedID.wrappedValue = $0 },
+                    last: true
+                )
+            }
+        }
+        .padding(.bottom, 14)
+    }
 }
 
+/// One choice in a `SelectRow`; a nil id is the "Any …" choice.
 struct SelectOption: Identifiable, Hashable {
     let id: PersistentIdentifier?
     let label: String
     var sub: String? = nil
 }
 
+/// The Filter sheet's single-choice list: the current choice, opening in
+/// place to every option. It differs from the logging `PickerRow` in having
+/// no label column (the section label sits above its card) and an "Any …"
+/// choice standing for no filter.
 struct SelectRow: View {
+    /// What the row picks ("Beans", "Machine"), for VoiceOver.
+    let label: String
     let options: [SelectOption]
     let selectedID: PersistentIdentifier?
     let onPick: (PersistentIdentifier?) -> Void
@@ -275,8 +202,8 @@ struct SelectRow: View {
     @Environment(\.psPalette) private var palette
     @State private var open = false
 
-    private var current: SelectOption {
-        options.first(where: { $0.id == selectedID }) ?? options[0]
+    private var current: SelectOption? {
+        options.first(where: { $0.id == selectedID }) ?? options.first
     }
 
     var body: some View {
@@ -286,10 +213,10 @@ struct SelectRow: View {
             } label: {
                 HStack(spacing: 10) {
                     VStack(alignment: .leading, spacing: 1) {
-                        Text(current.label)
+                        Text(current?.label ?? "")
                             .font(PSFont.body(14, weight: .semibold))
                             .foregroundStyle(palette.ink)
-                        if let sub = current.sub, !sub.isEmpty {
+                        if let sub = current?.sub, !sub.isEmpty {
                             Text(sub)
                                 .font(PSFont.body(11))
                                 .foregroundStyle(palette.inkSoft)
@@ -306,6 +233,10 @@ struct SelectRow: View {
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
+            .accessibilityElement(children: .combine)
+            .accessibilityLabel(label)
+            .accessibilityValue(current?.label ?? "")
+            .accessibilityHint(open ? "Closes the list" : "Opens the list")
 
             if open {
                 VStack(spacing: 0) {
@@ -336,6 +267,7 @@ struct SelectRow: View {
                             .contentShape(Rectangle())
                         }
                         .buttonStyle(.plain)
+                        .accessibilityAddTraits(opt.id == selectedID ? .isSelected : [])
                     }
                 }
                 .background(palette.surfaceAlt)

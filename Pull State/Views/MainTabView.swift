@@ -101,14 +101,12 @@ struct MainTabView: View {
         }
         .sheet(isPresented: $showAddBean) {
             BeanAddForm(settings: settings, onCancel: { showAddBean = false }, onSaved: { _ in showAddBean = false })
-                .environment(\.psPalette, palette)
-                .environment(\.psTempUnit, settings.temperatureUnit)
+                .psSheetEnvironment(palette, settings.temperatureUnit)
                 .presentationBackground(palette.page)
         }
         .sheet(item: $addHardwareKind) { kind in
             HardwareAddForm(kind: kind, onCancel: { addHardwareKind = nil }, onSaved: { _ in addHardwareKind = nil })
-                .environment(\.psPalette, palette)
-                .environment(\.psTempUnit, settings.temperatureUnit)
+                .psSheetEnvironment(palette, settings.temperatureUnit)
                 .presentationBackground(palette.page)
         }
     }

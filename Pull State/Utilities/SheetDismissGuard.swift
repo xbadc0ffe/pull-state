@@ -1,12 +1,13 @@
 // SheetDismissGuard.swift
 //
-// Intentional UIKit exception, two small pieces for the logging sheets.
+// Intentional UIKit exception, two small pieces for the sheets.
 //
 // 1. SwiftUI can switch swipe-to-dismiss off (`interactiveDismissDisabled`)
-//    but has no callback for the attempt, and the logging sheets must ask
-//    "Discard this brew?" (or, in the guided flow, finish the saved entry)
-//    when the user drags a locked sheet down. The guided sheet and Manual
-//    Log both use it. UIKit reports exactly that through
+//    but has no callback for the attempt, and a sheet holding unsaved input
+//    must ask before it is thrown away when the user drags it down: the
+//    logging sheets ask "Discard this brew?" (or, in the guided flow, finish
+//    the saved entry), and the add forms and the Recipe sheet ask "Discard
+//    changes?" (`psConfirmsDiscard`). UIKit reports exactly that through
 //    `UIAdaptivePresentationControllerDelegate.presentationControllerDidAttemptToDismiss`.
 //    SwiftUI already uses the sheet's presentation-controller delegate itself
 //    (that is how it learns a sheet was swiped away), so the guard does not
@@ -112,6 +113,31 @@ struct SheetDismissGuard: UIViewControllerRepresentable {
 }
 
 extension View {
+    /// For a form sheet: while `hasChanges`, swipe-down is held and asks
+    /// "Discard changes?" (`SheetDismissGuard`) instead of throwing the
+    /// entries away. Cancel buttons ask through the same alert by setting
+    /// `isAsking`; `onDiscard` runs once the user confirms.
+    func psConfirmsDiscard(
+        hasChanges: Bool,
+        isAsking: Binding<Bool>,
+        message: String,
+        onDiscard: @escaping () -> Void
+    ) -> some View {
+        interactiveDismissDisabled(hasChanges)
+            .background { SheetDismissGuard(onAttempt: { isAsking.wrappedValue = true }) }
+            .psDiscardChangesAlert(isPresented: isAsking, message: message, onDiscard: onDiscard)
+    }
+
+    /// The one "Discard changes?" alert: Discard, or Keep Editing.
+    func psDiscardChangesAlert(isPresented: Binding<Bool>, message: String, onDiscard: @escaping () -> Void) -> some View {
+        alert("Discard changes?", isPresented: isPresented) {
+            Button("Discard", role: .destructive, action: onDiscard)
+            Button("Keep Editing", role: .cancel) {}
+        } message: {
+            Text(message)
+        }
+    }
+
     /// Keeps the screen from dimming or locking while this view is on
     /// screen; the previous setting comes back when it leaves.
     func psKeepsScreenAwake() -> some View {

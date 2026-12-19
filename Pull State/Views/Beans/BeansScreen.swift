@@ -14,7 +14,7 @@ struct BeansScreen: View {
     var body: some View {
         VStack(spacing: 0) {
             PSNavBar(title: "Beans",
-                     subtitle: beans.isEmpty ? nil : "\(beans.count) BAGS LOGGED",
+                     subtitle: beans.isEmpty ? nil : "\(beans.count) \(beans.count == 1 ? "BAG" : "BAGS") LOGGED",
                      large: true) {
                 EmptyView()
             } trailing: {
@@ -70,6 +70,8 @@ struct BeansScreen: View {
     }
 }
 
+/// One bag on the Beans tab: photo, name and bag number, roaster, then the
+/// roast badge, process and single-origin tags (or DETAILS NOT SET).
 struct BeanRowCard: View {
     let bean: Bean
     @Environment(\.psPalette) private var palette

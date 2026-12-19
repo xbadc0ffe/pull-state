@@ -18,15 +18,13 @@ struct ShotBulkEditSheet: View {
     @Environment(\.psPalette) private var palette
     @Environment(\.psTempUnit) private var tempUnit
 
-    @Query(sort: \Bean.bagNumber, order: .reverse) private var beans: [Bean]
-    @Query(sort: \Equipment.createdAt) private var equipment: [Equipment]
+    @Query(sort: PickerOrder.beans) private var beans: [Bean]
+    @Query(sort: PickerOrder.equipment) private var equipment: [Equipment]
     @Query private var settingsQuery: [AppSettings]
 
     /// nil keeps each shot's bean.
     @State private var beanChoice: Bean? = nil
-    @State private var machineChoice: SourceChoice<Equipment> = .keep
-    @State private var grinderChoice: SourceChoice<Equipment> = .keep
-    @State private var brewerChoice: SourceChoice<Equipment> = .keep
+    @State private var hardware = BulkHardwareChoices()
     @State private var showAddBean = false
     @State private var addHardwareKind: EquipmentKind? = nil
     @State private var saveFailed = false
@@ -38,7 +36,7 @@ struct ShotBulkEditSheet: View {
     private var pourOverBrews: [Shot] { shots.filter { $0.method == .pourOver } }
 
     private var hasChanges: Bool {
-        beanChoice != nil || machineChoice != .keep || grinderChoice != .keep || brewerChoice != .keep
+        beanChoice != nil || hardware.hasChanges
     }
 
     /// "3 shots", "2 brews" or "5 entries" when the selection mixes methods.
@@ -53,15 +51,7 @@ struct ShotBulkEditSheet: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            HStack {
-                PSDisplay("Edit \(shotsLabel)", size: 20)
-                Spacer()
-                PSNavTextButton(title: "Close", muted: true, action: onClose)
-            }
-            .padding(.horizontal, 18)
-            .padding(.top, 14)
-            .padding(.bottom, 12)
-            .psContentColumn()
+            HistorySheetHeader(title: "Edit \(shotsLabel)", onClose: onClose)
 
             ScrollView {
                 VStack(alignment: .leading, spacing: 14) {
@@ -76,12 +66,12 @@ struct ShotBulkEditSheet: View {
                         VStack(spacing: 0) {
                             beanRow
                             if !espressoShots.isEmpty {
-                                hardwareRow(.machine, items: machines, choice: $machineChoice)
+                                hardwareRow(.machine, items: machines, choice: $hardware[.machine])
                             }
                             if !pourOverBrews.isEmpty {
-                                hardwareRow(.brewer, items: brewers, choice: $brewerChoice)
+                                hardwareRow(.brewer, items: brewers, choice: $hardware[.brewer])
                             }
-                            hardwareRow(.grinder, items: grinders, choice: $grinderChoice, last: true)
+                            hardwareRow(.grinder, items: grinders, choice: $hardware[.grinder], last: true)
                         }
                     }
 
@@ -115,8 +105,7 @@ struct ShotBulkEditSheet: View {
                         beanChoice = bean
                     }
                 )
-                .environment(\.psPalette, palette)
-                .environment(\.psTempUnit, tempUnit)
+                .psSheetEnvironment(palette, tempUnit)
                 .presentationBackground(palette.page)
             }
         }
@@ -127,15 +116,10 @@ struct ShotBulkEditSheet: View {
                 onCancel: { addHardwareKind = nil },
                 onSaved: { item in
                     addHardwareKind = nil
-                    switch item.kind {
-                    case .machine: machineChoice = .set(item)
-                    case .brewer: brewerChoice = .set(item)
-                    case .grinder: grinderChoice = .set(item)
-                    }
+                    hardware.select(item)
                 }
             )
-            .environment(\.psPalette, palette)
-            .environment(\.psTempUnit, tempUnit)
+            .psSheetEnvironment(palette, tempUnit)
             .presentationBackground(palette.page)
         }
         .psSaveFailedAlert(isPresented: $saveFailed)
@@ -217,9 +201,9 @@ struct ShotBulkEditSheet: View {
     private func apply() {
         let saved = ShotReassignment.apply(
             bean: beanChoice,
-            machine: machineChoice,
-            grinder: grinderChoice,
-            brewer: brewerChoice,
+            machine: hardware.machine,
+            grinder: hardware.grinder,
+            brewer: hardware.brewer,
             to: shots,
             in: context
         )

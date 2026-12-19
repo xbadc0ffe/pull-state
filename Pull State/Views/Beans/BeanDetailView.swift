@@ -4,11 +4,15 @@ import SwiftData
 /// Bean detail screen. Top-level Edit toggles every metadata field
 /// (name, roaster, origin/process/roast, dates, photo, notes) into edit mode;
 /// each recipe card has its own separate Edit flow so users can adjust a
-/// recipe inline without entering the full edit.
+/// recipe inline without entering the full edit. Edit mode shows the cards
+/// Add Bean uses (`BeanFormCard`) over a `BeanFormDraft`, which writes back
+/// only the fields that changed. With changes (or an inline recipe edit
+/// with changes), a swipe back asks before discarding them; Cancel just
+/// leaves edit mode.
 ///
-/// A bag has an espresso and a pour over recipe. A recipe card shows when it
-/// has values, the bag has entries of that method, or it's the method Log is
-/// on; otherwise a "+ … recipe" button adds it. Once the bag has both shots
+/// A bag has an espresso and a pour over recipe. A recipe card shows only
+/// when it has values or is being edited; otherwise a "+ … recipe" button
+/// opens it (`RecipeCards`). Once the bag has both shots
 /// and brews, the rating trend splits into one chart per method. Delete keeps the bean's
 /// shots and files them under "Unknown" (`ShotReassignment.deleteBean`);
 /// only deleting the "Unknown" placeholder itself takes its shots with it.
@@ -28,26 +32,15 @@ struct BeanDetailView: View {
     @Query private var settingsQuery: [AppSettings]
     private var bean: Bean? { beans.first }
 
-    @State private var editing = false
+    /// Bean edit in progress; nil in view mode.
+    @State private var form: EditSession<BeanFormDraft>?
+    @State private var askDiscard = false
     @State private var draft: Recipe = Recipe()
     @State private var poDraft: PourOverRecipe = PourOverRecipe()
     @State private var showDeleteConfirm = false
     @State private var saveFailed = false
     /// The recipe card in inline edit, if any.
     @State private var editingRecipe: BrewMethod? = nil
-
-    @State private var dName = ""
-    @State private var dRoaster = ""
-    /// nil while the bean has no roast / process set (quick-added beans).
-    @State private var dRoast: Roast? = nil
-    @State private var dProcess: BeanProcess? = nil
-    @State private var dProcessOther = ""
-    @State private var dSingleOrigin = false
-    @State private var dRoastDate: Date = .now
-    @State private var dPurchaseDate: Date = .now
-    @State private var dNotes: String = ""
-    @State private var dPhotoData: Data? = nil
-    @State private var dTastingTags: Set<TastingTag> = []
 
     init(beanID: PersistentIdentifier) {
         self.beanID = beanID
@@ -59,22 +52,22 @@ struct BeanDetailView: View {
         ZStack {
             PSPageBackground()
             VStack(spacing: 0) {
-                PSNavBar(title: editing ? "Edit bean" : "Bean") {
-                    if editing {
-                        PSNavTextButton(title: "Cancel", muted: true) { editing = false }
+                PSNavBar(title: form != nil ? "Edit bean" : "Bean") {
+                    if form != nil {
+                        PSNavTextButton(title: "Cancel", muted: true) { form = nil }
                     } else {
                         PSNavBackButton { dismiss() }
                     }
                 } trailing: {
                     if let bean {
-                        if editing {
+                        if let form {
                             PSNavSaveButton {
-                                if commitEdit(into: bean) { editing = false } else { saveFailed = true }
+                                form.value.apply(to: bean)
+                                if context.saveOrRollBack() { self.form = nil } else { saveFailed = true }
                             }
                         } else {
                             PSNavTextButton(title: "Edit", weight: .semibold) {
-                                loadDraft(from: bean)
-                                editing = true
+                                form = EditSession(BeanFormDraft(bean: bean))
                             }
                         }
                     }
@@ -105,6 +98,24 @@ struct BeanDetailView: View {
             Text(deleteMessage)
         }
         .psSaveFailedAlert(isPresented: $saveFailed)
+        .psConfirmsDiscardOnSwipeBack(
+            hasChanges: hasUnsavedChanges,
+            isAsking: $askDiscard,
+            message: "Your edits to this bean will be lost.",
+            onDiscard: { dismiss() }
+        )
+    }
+
+    /// Bean edit or an inline recipe edit with changes; a swipe back asks
+    /// before throwing them away.
+    private var hasUnsavedChanges: Bool {
+        if form?.hasChanges == true { return true }
+        guard let bean else { return false }
+        switch editingRecipe {
+        case .espresso: return draft != bean.recipe
+        case .pourOver: return poDraft != bean.pourOverRecipe
+        case nil: return false
+        }
     }
 
     @ViewBuilder
@@ -114,8 +125,8 @@ struct BeanDetailView: View {
                 bagPhoto(for: bean)
                     .padding(.bottom, 14)
 
-                if editing {
-                    editFields(for: bean)
+                if let form = Binding($form)?.value {
+                    editFields(for: bean, form: form)
                 } else {
                     viewFields(for: bean)
                 }
@@ -129,8 +140,8 @@ struct BeanDetailView: View {
 
     @ViewBuilder
     private func bagPhoto(for bean: Bean) -> some View {
-        if editing {
-            PSEditablePhotoHeader(data: $dPhotoData, label: "BAG PHOTO")
+        if let form = Binding($form)?.value {
+            PSEditablePhotoHeader(data: form.photoData, label: "BAG PHOTO")
         } else {
             PSPhotoThumb(data: bean.photo, label: "BAG PHOTO", radius: 14, hero: true)
                 .frame(maxWidth: .infinity)
@@ -189,7 +200,7 @@ struct BeanDetailView: View {
             }
         } else {
             ratingSection("Rating trend", points: bean.ratingTrend,
-                          empty: methods == [.pourOver] ? "No rated brews yet" : "No shots yet", topPad: 20)
+                          empty: methods.first.map { "No rated \($0.entryNoun)s yet" } ?? "No shots yet", topPad: 20)
         }
 
         if !bean.notes.isEmpty {
@@ -204,10 +215,10 @@ struct BeanDetailView: View {
             }
         }
 
-        let shown = shownRecipes(for: bean)
-        ForEach(shown) { m in
+        let cards = recipeCards(for: bean)
+        ForEach(cards.shown) { m in
             HStack {
-                PSSectionLabel(shown.count > 1 || m == .pourOver ? "\(m.label) recipe" : "Recipe")
+                PSSectionLabel(cards.shown.count > 1 || m == .pourOver ? "\(m.label) recipe" : "Recipe")
                 Spacer()
                 recipeEditButton(for: bean, method: m)
             }
@@ -227,20 +238,9 @@ struct BeanDetailView: View {
                 )
             }
         }
-        ForEach(BrewMethod.allCases.filter { !shown.contains($0) }) { m in
-            Button {
-                startRecipeEdit(m, bean: bean)
-            } label: {
-                Label("\(m.label) recipe", systemImage: "plus")
-                    .font(PSFont.body(12, weight: .semibold))
-                    .foregroundStyle(palette.accent)
-                    .padding(.horizontal, 12)
-                    .padding(.vertical, 7)
-                    .background(palette.surface, in: Capsule())
-                    .overlay(Capsule().strokeBorder(palette.lineStrong, lineWidth: 0.5))
-            }
-            .buttonStyle(.plain)
-            .padding(.top, 12)
+        ForEach(cards.addable) { m in
+            RecipeAddButton(method: m) { startRecipeEdit(m, bean: bean) }
+                .padding(.top, 12)
         }
 
         let avg = bean.averageRating
@@ -270,16 +270,14 @@ struct BeanDetailView: View {
         }
     }
 
-    /// Recipe cards to show: one with values, one the bag has entries for,
-    /// one being edited, or the method Log is on. Espresso-only users see
-    /// exactly the one card they always had.
-    private func shownRecipes(for bean: Bean) -> [BrewMethod] {
-        let used = bean.methodsUsed
-        let logMethod = settingsQuery.first?.logMethod ?? .espresso
-        return BrewMethod.allCases.filter { m in
-            let hasValues = m == .espresso ? !bean.recipe.isEmpty : !bean.pourOverRecipe.isEmpty
-            return hasValues || used.contains(m) || editingRecipe == m || logMethod == m
-        }
+    /// Recipe cards to show (one with values, or the one being edited) and
+    /// "+ … recipe" buttons for the rest, the Log tab's method first.
+    private func recipeCards(for bean: Bean) -> RecipeCards {
+        RecipeCards(
+            logMethod: settingsQuery.first?.logMethod ?? .espresso,
+            withContent: RecipeCards.withContent(recipe: bean.recipe, pourOver: bean.pourOverRecipe),
+            opened: editingRecipe.map { [$0] } ?? []
+        )
     }
 
     /// "12 SHOTS", "6 BREWS" or "12 SHOTS · 3 BREWS" (a method with none is
@@ -304,7 +302,9 @@ struct BeanDetailView: View {
                 }
                 .font(PSFont.body(11, weight: .semibold))
                 .foregroundStyle(palette.inkSoft)
+                .psExpandedHitArea(11, edges: .vertical)
                 .buttonStyle(.plain)
+                .accessibilityLabel("Cancel \(method.label.lowercased()) recipe edit")
                 Button("Save") {
                     switch method {
                     case .espresso: bean.recipe = draft
@@ -317,7 +317,9 @@ struct BeanDetailView: View {
                 .padding(.horizontal, 10)
                 .padding(.vertical, 5)
                 .background(palette.accent, in: Capsule())
+                .psExpandedHitArea(11, edges: .vertical)
                 .buttonStyle(.plain)
+                .accessibilityLabel("Save \(method.label.lowercased()) recipe")
             }
         } else {
             Button {
@@ -330,148 +332,25 @@ struct BeanDetailView: View {
                     .padding(.vertical, 5)
                     .background(palette.surface, in: Capsule())
                     .overlay(Capsule().strokeBorder(palette.lineStrong, lineWidth: 0.5))
+                    .psExpandedHitArea(11)
             }
             .buttonStyle(.plain)
+            .accessibilityLabel("Edit \(method.label.lowercased()) recipe")
         }
     }
 
     @ViewBuilder
-    private func editFields(for bean: Bean) -> some View {
+    private func editFields(for bean: Bean, form: Binding<BeanFormDraft>) -> some View {
         HStack(alignment: .firstTextBaseline) {
-            PSDisplay(dName.isEmpty ? "—" : dName, size: 26)
+            PSDisplay(form.wrappedValue.name.isEmpty ? "—" : form.wrappedValue.name, size: 26)
             Spacer()
             Text("BAG #\(bean.bagNumber)")
                 .font(PSFont.mono(12))
                 .foregroundStyle(palette.inkMuted)
         }
 
-        PSSection("Identity", topPad: 18) {
-            PSCard {
-                VStack(spacing: 0) {
-                    PSField(label: "Name") { PSTextInput(text: $dName, placeholder: "Black Gold") }
-                    PSField(label: "Roaster", last: true) { PSTextInput(text: $dRoaster, placeholder: "Onyx Coffee Lab") }
-                }
-            }
-        }
-
-        PSSection("Single Origin", topPad: 18) {
-            PSCard {
-                HStack {
-                    Text("Single Origin")
-                        .font(PSFont.body(13))
-                        .foregroundStyle(palette.inkSoft)
-                    Spacer()
-                    PSToggle(isOn: $dSingleOrigin, label: "Single Origin")
-                }
-                .padding(.horizontal, 14)
-                .padding(.vertical, 12)
-            }
-        }
-
-        PSSection("Process", topPad: 18) {
-            PSCard {
-                VStack(alignment: .leading, spacing: 0) {
-                    FlowLayout(spacing: 6, lineSpacing: 8) {
-                        ForEach(BeanProcess.allCases) { p in
-                            PSPill(
-                                label: p.rawValue,
-                                active: dProcess == p,
-                                horizontalPadding: 12,
-                                verticalPadding: 10,
-                                action: {
-                                    withAnimation(.easeInOut(duration: 0.2)) { dProcess = p }
-                                }
-                            )
-                        }
-                    }
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(.horizontal, 14)
-                    .padding(.vertical, 12)
-
-                    if dProcess == .other {
-                        Rectangle()
-                            .fill(palette.line)
-                            .frame(height: 0.5)
-                        PSField(label: "Specify", last: true) {
-                            PSTextInput(text: $dProcessOther, placeholder: "e.g. Anaerobic")
-                        }
-                    }
-                }
-            }
-        }
-
-        PSSection("Roast Level", topPad: 18) {
-            PSCard {
-                HStack(spacing: 6) {
-                    ForEach(Roast.allCases) { r in
-                        PSPill(label: r.rawValue, active: dRoast == r, horizontalPadding: 8, verticalPadding: 9, action: { dRoast = r })
-                            .frame(maxWidth: .infinity)
-                    }
-                }
-                .padding(.horizontal, 14)
-                .padding(.vertical, 12)
-            }
-        }
-
-        PSSection("Tasting Notes", topPad: 18) {
-            PSCard {
-                FlowLayout(spacing: 6, alignment: .leading) {
-                    ForEach(TastingTag.allCases) { tag in
-                        PSPill(
-                            label: tag.label,
-                            active: dTastingTags.contains(tag),
-                            action: {
-                                if dTastingTags.contains(tag) {
-                                    dTastingTags.remove(tag)
-                                } else {
-                                    dTastingTags.insert(tag)
-                                }
-                            }
-                        )
-                    }
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(.horizontal, 14)
-                .padding(.vertical, 12)
-            }
-        }
-
-        PSSection("Dates", topPad: 18) {
-            PSCard {
-                VStack(spacing: 0) {
-                    PSField(label: "Roast Date") {
-                        DatePicker("", selection: $dRoastDate, displayedComponents: .date)
-                            .datePickerStyle(.compact)
-                            .labelsHidden()
-                    }
-                    PSField(label: "Purchase Date", last: true) {
-                        DatePicker("", selection: $dPurchaseDate, displayedComponents: .date)
-                            .datePickerStyle(.compact)
-                            .labelsHidden()
-                    }
-                }
-            }
-        }
-
-        PSSection("Notes", topPad: 18) {
-            PSCard {
-                ZStack(alignment: .topLeading) {
-                    if dNotes.isEmpty {
-                        Text("Tasting notes from the bag…")
-                            .font(PSFont.body(13.5))
-                            .foregroundStyle(palette.inkMuted)
-                            .padding(.horizontal, 4)
-                            .padding(.top, 8)
-                            .allowsHitTesting(false)
-                    }
-                    TextEditor(text: $dNotes)
-                        .font(PSFont.body(13.5))
-                        .foregroundStyle(palette.ink)
-                        .scrollContentBackground(.hidden)
-                        .frame(minHeight: 70)
-                }
-                .padding(8)
-            }
+        ForEach(BeanFormCard.editOrder, id: \.self) { kind in
+            BeanFormCard(kind: kind, draft: form, topPad: 18)
         }
 
         deleteButton(for: bean)
@@ -525,39 +404,5 @@ struct BeanDetailView: View {
             .padding(.vertical, 3)
             .background(accent ? palette.accentSoft : palette.surface, in: Capsule())
             .overlay(Capsule().strokeBorder(accent ? palette.accent : palette.line, lineWidth: 0.5))
-    }
-
-    private func loadDraft(from bean: Bean) {
-        dName = bean.name
-        dRoaster = bean.roaster
-        dRoast = bean.roastIfSet
-        dProcess = bean.processIfSet
-        dProcessOther = bean.processOther
-        dSingleOrigin = bean.singleOrigin
-        dRoastDate = bean.roastDate
-        dPurchaseDate = bean.purchaseDate
-        dNotes = bean.notes
-        dPhotoData = bean.photoData
-        dTastingTags = Set(bean.tastingTags)
-    }
-
-    /// Writes the edit into `bean` and saves; false when the save failed
-    /// (nothing changed, the edit stays open).
-    private func commitEdit(into bean: Bean) -> Bool {
-        let trimmedName = dName.trimmingCharacters(in: .whitespacesAndNewlines)
-        bean.name = trimmedName.isEmpty ? "Untitled" : trimmedName
-        bean.roaster = dRoaster.trimmingCharacters(in: .whitespacesAndNewlines)
-        // Left unset unless the user picked one.
-        if let dRoast { bean.roast = dRoast }
-        if let dProcess { bean.process = dProcess }
-        bean.processOther = dProcessOther
-        bean.isPlaceholder = false
-        bean.singleOrigin = dSingleOrigin
-        bean.roastDate = dRoastDate
-        bean.purchaseDate = dPurchaseDate
-        bean.notes = dNotes
-        bean.photoData = dPhotoData
-        bean.tastingTags = Array(dTastingTags)
-        return context.saveOrRollBack()
     }
 }

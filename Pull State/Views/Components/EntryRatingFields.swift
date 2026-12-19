@@ -46,7 +46,7 @@ struct EntryRatingFields: View {
         PSSection("Extraction") {
             HStack(spacing: 8) {
                 ForEach(Extraction.allCases) { ex in
-                    pill(ex.rawValue, active: extraction == ex, tone: PSPillTone(ex)) {
+                    pill(ex.label, active: extraction == ex, tone: PSPillTone(ex)) {
                         extraction = (extraction == ex) ? nil : ex
                     }
                 }
@@ -58,7 +58,7 @@ struct EntryRatingFields: View {
         PSSection("Strength") {
             HStack(spacing: 8) {
                 ForEach(BrewStrength.allCases) { s in
-                    pill(s.rawValue, active: strength == s, tone: .neutral) {
+                    pill(s.label, active: strength == s, tone: .neutral) {
                         strength = (strength == s) ? nil : s
                     }
                 }

@@ -23,7 +23,7 @@ struct OnbBeanStep: View {
                     PSSectionLabel("Roast Level")
                     HStack(spacing: 6) {
                         ForEach(Roast.allCases) { r in
-                            PSPill(label: r.rawValue, active: bean.roast == r, action: { bean.roast = r })
+                            PSPill(label: r.label, active: bean.roast == r, action: { bean.roast = r })
                         }
                     }
                 }

@@ -18,7 +18,7 @@ struct PSRoastBadge: View {
                 .fill(pip)
                 .frame(width: 7, height: 7)
                 .overlay(Circle().strokeBorder(Color.black.opacity(0.25), lineWidth: 0.5))
-            Text(level.rawValue.uppercased())
+            Text(level.label.uppercased())
                 .font(PSFont.mono(9.5))
                 .tracking(0.8)
                 .foregroundStyle(palette.inkSoft)

@@ -44,7 +44,7 @@ struct OnbReadyStep: View {
                 hardwareRow(label: "GRINDER", setup.savedGrinder)
                 if let bean = setup.savedBean {
                     summaryRow(label: "BEAN", value: bean.name,
-                               sub: "\(bean.roaster.isEmpty ? "—" : bean.roaster) · \(bean.roast.rawValue)", saved: true)
+                               sub: "\(bean.roaster.isEmpty ? "—" : bean.roaster) · \(bean.roast.label)", saved: true)
                 } else {
                     summaryRow(label: "BEAN", value: "—", sub: "", saved: false)
                 }

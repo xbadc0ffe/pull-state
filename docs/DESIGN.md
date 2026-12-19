@@ -596,7 +596,7 @@ struct PourOverRecipe {
 | `AppearanceMode`  | system, light, dark                                               | AppSettings.appearance                    |
 | `TemperatureUnit` | celsius, fahrenheit                                               | AppSettings.temperatureUnit; display only |
 
-`TastingTag` exposes a `label: String` (capitalized rawValue, except "Tea-like" for `teaLike`, whose raw value is `tealike`) for display — the rawValue is lowercase so it persists cleanly. **Unknown raw values are silently dropped** on read via `compactMap(TastingTag.init(rawValue:))` — older shot records that referenced the previous tag set (Acidic / Bitter / Sour / Sweet / …) decode to an empty subset of the new set with no crash, no migration step, and no UI surfacing.
+Raw values are the stored form and never change. Screens show a `label` instead: `Extraction`, `Roast` and `BrewStrength` each spell theirs out (today the same words as the raw values), and the CSV export keeps the raw values. `TastingTag` exposes a `label: String` (capitalized rawValue, except "Tea-like" for `teaLike`, whose raw value is `tealike`) for display — the rawValue is lowercase so it persists cleanly. **Unknown raw values are silently dropped** on read via `compactMap(TastingTag.init(rawValue:))` — older shot records that referenced the previous tag set (Acidic / Bitter / Sour / Sweet / …) decode to an empty subset of the new set with no crash, no migration step, and no UI surfacing.
 
 `TemperatureUnit` provides:
 - `label: String` — `"°C"` / `"°F"`, used as a unit suffix

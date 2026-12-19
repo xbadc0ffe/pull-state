@@ -8,6 +8,16 @@ nonisolated enum Extraction: String, CaseIterable, Codable, Identifiable, Sendab
     case bitter = "Bitter"
 
     var id: String { rawValue }
+
+    /// The name on screen. The raw value is the stored (and exported) form
+    /// and never changes; this can.
+    var label: String {
+        switch self {
+        case .sour: "Sour"
+        case .perfect: "Perfect"
+        case .bitter: "Bitter"
+        }
+    }
 }
 
 /// Bean roast level. Surfaced as a colored pip on `PSRoastBadge`.
@@ -17,6 +27,16 @@ nonisolated enum Roast: String, CaseIterable, Codable, Identifiable, Sendable {
     case dark = "Dark"
 
     var id: String { rawValue }
+
+    /// The name on screen. The raw value is the stored form and never
+    /// changes; this can.
+    var label: String {
+        switch self {
+        case .light: "Light"
+        case .medium: "Medium"
+        case .dark: "Dark"
+        }
+    }
 }
 
 /// Bean processing method. `.other` reveals an inline "Specify" text field
@@ -158,6 +178,16 @@ nonisolated enum BrewStrength: String, CaseIterable, Codable, Identifiable, Send
     case heavy = "Heavy"
 
     var id: String { rawValue }
+
+    /// The name on screen. The raw value is the stored (and exported) form
+    /// and never changes; this can.
+    var label: String {
+        switch self {
+        case .thin: "Thin"
+        case .right: "Right"
+        case .heavy: "Heavy"
+        }
+    }
 }
 
 /// Sort options for the History tab. Not `SortOrder`, which would hide

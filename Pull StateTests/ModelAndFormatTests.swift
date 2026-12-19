@@ -269,6 +269,17 @@ struct ShotAndBeanTests {
         b.process = .washed
         #expect(b.processDisplay == "Washed")
     }
+
+    /// Screens show `label`; stores and the CSV keep the raw value, which
+    /// must never change or saved entries would stop reading back.
+    @Test func displayNamesAreSeparateFromStoredValues() {
+        #expect(Extraction.allCases.map(\.rawValue) == ["Sour", "Perfect", "Bitter"])
+        #expect(Roast.allCases.map(\.rawValue) == ["Light", "Medium", "Dark"])
+        #expect(BrewStrength.allCases.map(\.rawValue) == ["Thin", "Right", "Heavy"])
+        #expect(Extraction.allCases.map(\.label) == ["Sour", "Perfect", "Bitter"])
+        #expect(Roast.allCases.map(\.label) == ["Light", "Medium", "Dark"])
+        #expect(BrewStrength.allCases.map(\.label) == ["Thin", "Right", "Heavy"])
+    }
 }
 
 /// Typed numbers (`TypedNumber`): only plain decimals are read, so nothing

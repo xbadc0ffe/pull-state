@@ -1,60 +1,46 @@
 # Pull State
 
-A local-only espresso shot logbook for iPhone and iPad — for home baristas who want to dial in beans deliberately rather than guess.
+A logbook for espresso shots and pour over brews, for iPhone and iPad. It is for home baristas who want to dial in each bag of beans on purpose rather than by guesswork: log what you did, rate how it tasted, and keep the best settings as the bean's recipe. Everything stays on the device: no account, no network requests, no analytics.
 
-## Screenshots
+Screenshots are on the [App Store listing](https://apps.apple.com/app/id6765922700).
 
-See the [App Store listing](https://apps.apple.com/app/id6765922700).
+## What's in the app
 
-## Features
-
-- Guided logging: **Start Pull** walks through a shot page by page (dial in, prep, pull, result, review, rate) with a one-button stopwatch that shows when to tap; **Manual Log** takes a whole entry as one form. No setup required: hardware is optional and a missing bean is named when you save
-- Pour over brews too (hold or double-tap the LOG tab to switch): **Start Brew** guides the rinse, bloom, each pour to its scale reading, and the drawdown, recording when each one ended. Pour weights are approximate ("~"), every brew can be rated for strength, and each bean has a separate pour over recipe with optional pour targets
-- Starter values for both methods, so the first shot or brew needs no recipe; the bean's recipe takes over wherever it has a value
-- Fix shots up later: change a shot's bean, machine or grinder, edit a brew's pours, bulk-edit a selection in History, or apply newly added hardware to past shots
-- Per-bean recipes (grind, dose, yield, water temperature, pre-infusion and pull times and pressures), used as the starting values when logging and updated through smart "Save recipe?" / "Adjust recipe?" prompts
-- Equipment library for espresso machines, grinders and pour over brewers, with autocomplete catalog and live shot counts
-- Bean library with bag numbering, photos, processing details, the bag's claimed tasting notes, and a per-bean rating trend chart
-- Filterable and sortable shot history (rating, method, extraction, strength, tasting tags, bean, machine, brewer, grinder, with/without paper filter)
-- CSV export of the whole shot history via the share sheet, and a Wipe Data option (shots only, all logged data, or a full reset)
-- Tip-jar in-app purchase — no features are gated behind it
-- Light / dark / system appearance and Celsius / Fahrenheit, selectable from Onboarding and About
-- iPhone (portrait) and iPad layouts from a single SwiftUI codebase
+- **Log** — **Start Pull** or **Start Brew** walks through one shot or brew page by page, with a one-button stopwatch that shows when to tap; **Manual Log** takes a whole entry as one form. Hold or double-tap the LOG tab to switch between espresso and pour over. Starting values come from the bean's recipe, or from starter values where it has none.
+- **History** — every shot and brew, with filters (rating, method, extraction, strength, tasting notes, paper filter, bean, machine, brewer, grinder), four sorts, and bulk editing to re-file a group of entries.
+- **Beans** — each bag with its number, photo, roast and process, the tasting notes on its label, an espresso and a pour over recipe, and a rating trend chart.
+- **Hardware** — espresso machines, pour over brewers and grinders, with suggestions from a built-in catalogue and a count of the entries made with each.
+- **About** — temperature unit and appearance, recipe suggestions on or off, CSV export of the whole history, Wipe Data, and an optional tip jar that unlocks nothing.
+- **Setup** — a short first-launch setup for your gear and first bean; every step can be skipped.
 
 ## Requirements
 
-- iOS 26.0+ / iPadOS 26.0+
-- Xcode 27+ (Swift 6 language mode)
+- iOS or iPadOS 26.0 or later
+- Xcode 27 or later (Swift 6)
 - No third-party dependencies
 
 ## Building
 
-1. Clone the repository.
-2. Open `Pull State.xcodeproj` in Xcode.
-3. Select an iOS or iPadOS simulator (or a connected device with provisioning configured).
-4. Build and run with ⌘R.
+Open `Pull State.xcodeproj` in Xcode, pick a simulator and run the **Pull State** scheme. To run it on a device or upload it, change the team (`DEVELOPMENT_TEAM`) and the bundle ID (`com.badc0ffe.pullstate`) in the project to your own.
 
-The shared **Pull State** scheme references `Pull State/Resources/PullState.storekit` as its StoreKit Configuration, so the tip-jar purchase sheet works in the Simulator without any App Store Connect setup.
+From the command line, the scripts in `scripts/` build and test the app (details in [WIKI.md §5](docs/WIKI.md#5-build-test-and-ship)):
 
-Unit tests (Swift Testing) live in `Pull StateTests` and run with ⌘U or:
-
-```
-xcodebuild test -scheme "Pull State" -destination 'platform=iOS Simulator,name=iPhone 17' -collect-test-diagnostics never
+```bash
+scripts/gate     # compile the app and both test targets; fails on any warning
+scripts/test     # unit tests
+scripts/uitest   # UI tests on the simulator
 ```
 
-`-collect-test-diagnostics never` stops a crashing test from hanging the run.
+## Documentation
 
-## Architecture
-
-Pull State is a SwiftUI app backed by SwiftData, with no third-party dependencies. All data is local to the device — no accounts, no backend, no analytics, no network requests.
-
-The UI is structured around a single `NavigationStack` and four launch-time tabs — **Log**, **History**, **Beans**, **Hardware** — wrapped by a custom design system (`PSPalette`, `PSFont`, and the reusable components in `Views/Components/`). Detail screens push onto the same stack via a `NavRoute` enum and render their own navigation chrome. Sheets handle guided logging / manual log / add-bean / add-hardware / about / recipe / filter / sort flows.
-
-For the full file map, the SwiftData schema, screen specifications, the guided logging flow and its timer, IAP wiring, and the deferred V2 list, see [docs/DESIGN.md](docs/DESIGN.md). [docs/WIKI.md](docs/WIKI.md) covers repo layout, conventions and the build/ship flow.
+- [docs/DESIGN.md](docs/DESIGN.md) — the behaviour spec: every screen, the data model and the guided timer.
+- [docs/WIKI.md](docs/WIKI.md) — how the project is laid out, built, tested and shipped, and its code conventions.
+- [Privacy policy](https://xbadc0ffe.github.io/pull-state/privacy.html)
+- [SECURITY.md](SECURITY.md) — how to report a security problem.
 
 ## Contributing
 
-Pull State is open source under the MIT licence. Issues and pull requests are welcome — for anything non-trivial, please open an issue first so we can align on the approach. Match the existing style: SwiftUI-first (the few intentional UIKit exceptions are documented in `Pull State/Utilities/`), no force unwraps in shipped code, and no third-party SPM dependencies.
+Issues and pull requests are welcome; for anything larger than a small fix, please open an issue first so we can agree on the approach. The conventions are in [WIKI.md §4](docs/WIKI.md#4-conventions).
 
 ## Licence
 

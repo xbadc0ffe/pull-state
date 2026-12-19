@@ -1,14 +1,14 @@
 # Pull State — Design Document
 
-A precision logbook for espresso practice. Free, open source (MIT), distributed on the App Store under the handle **badc0ffe**. iPhone + iPad, SwiftUI + SwiftData, no third-party dependencies.
+A precision logbook for espresso shots and pour over brews. Free, open source (MIT), distributed on the App Store under the handle **badc0ffe**. iPhone and iPad, SwiftUI and SwiftData, no third-party dependencies.
 
-This document reflects the implementation as committed. When code and doc disagree, the code is the source of truth.
+This is the behaviour spec: what the app does and why. When it and the code disagree, one of them is wrong and gets fixed in the same change. How the project is organised, built and tested (the file map, build settings, the UIKit utilities, the tests) is in [WIKI.md](WIKI.md).
 
 ---
 
-## 1. App Overview
+## 1. App overview
 
-Pull State is built around a single user (no accounts, no sync in v1) tracking espresso shots against a personal library of beans and hardware. The app launches into a four-tab structure with a custom warm-toned design system. All data lives in a local SwiftData store. The app starts empty: an onboarding flow offers to set up the user's first machine, grinder, and bean, but none of it is required — the Log tab saves shots from the first launch (a missing bean is named at save time, hardware is optional; see §3.1.5), and shots can be re-filed onto the right bean and hardware later (§3.2).
+Pull State is built around a single user (no accounts, no sync) tracking espresso shots against a personal library of beans and hardware. The app launches into a four-tab structure with a custom warm-toned design system. All data lives in a local SwiftData store. The app starts empty: an onboarding flow offers to set up the user's first machine, grinder, and bean, but none of it is required — the Log tab saves shots from the first launch (a missing bean is named at save time, hardware is optional; see §3.1.5), and shots can be re-filed onto the right bean and hardware later (§3.2).
 
 **Primary loop:** dial in a bean → log a shot → review the result → adjust the bean's saved recipe → repeat.
 
@@ -18,29 +18,29 @@ The same loop covers **pour over** (manual drippers such as the Fellow Stagg [XF
 
 ---
 
-## 2. Tab Structure & Navigation
+## 2. Tab structure and navigation
 
-### Tabs (in order)
+### 2.1 Tabs
 
 1. **LOG** — launch tab. Starts logging a shot or a brew (§3.1).
-2. **HISTORY** — chronological list of all shots, with filter and sort.
+2. **HISTORY** — every shot and brew, newest first, with filter and sort.
 3. **BEANS** — bag library, including per-bag recipes and rating-trend charts.
-4. **HARDWARE** — machines, brewers and grinders, with shot counts.
+4. **HARDWARE** — machines, brewers and grinders, with entry counts.
 
-The tab bar is a custom rounded chrome at the bottom of the screen (`PSTabBar`), not the system `TabView`. Active tab gets an inset card background and the accent-colored icon. The Beans tab uses a custom `BeanIcon` shape (Canvas-drawn three-bean cluster — three rotated-oval-with-seam glyphs in a loose triangle, each in its own `drawLayer` block for isolated transforms) since SF Symbols has no coffee-bean glyph. The Hardware tab uses `cup.and.saucer.fill` (there is no espresso-machine symbol).
+The tab bar is a custom rounded chrome at the bottom of the screen (`PSTabBar`), not the system `TabView`; the active tab gets an inset card background and an accent-coloured icon. The icons: LOG `doc.text`, HISTORY `clock.arrow.circlepath`, BEANS a Canvas-drawn three-bean cluster (`BeanIcon`: three rotated ovals with a seam in a loose triangle, each in its own `drawLayer` block), since SF Symbols has no coffee bean, and HARDWARE `cup.and.saucer.fill`, since it has no espresso machine either.
 
-### LOG tab menu (Espresso / Pour Over)
+### 2.2 LOG tab menu (Espresso / Pour Over)
 
 What the Log tab logs (`AppSettings.logMethod`) is picked from a small menu that opens just above the LOG tab item (`LogMethodMenu`, in `Views/Components/LogMethodMenu.swift`):
 
-- A tap on LOG selects the tab at once; a **second tap within 0.35 s** (a double tap) or a **long press of 0.4 s** opens the menu (`LogTabTapDetector`, timed on the ordinary clock, so no privacy-manifest API is needed; a clock change between two taps just makes the second a plain tap). LOG is not a `Button`, so releasing a long press doesn't also select a tab under the menu.
+- A tap on LOG selects the tab at once; a **second tap within 0.35 s** (a double tap) or a **long press of 0.4 s** opens the menu (`LogTabTapDetector`, timed on the ordinary clock; a clock change between two taps just makes the second a plain tap). LOG is not a `Button`, so releasing a long press doesn't also select a tab under the menu.
 - The menu is a card with two rows, **Espresso** (cup icon) and **Pour Over** (drop icon), the current one ticked. Its bottom-left corner sits 8 pt above the tab bar, lined up with the LOG item (found through `LogTabAnchorKey`); it springs in (no scale under Reduce Motion).
 - Picking a row saves `AppSettings.logMethod`, shows the Log tab and closes the menu; a tap anywhere else closes it. A selection haptic plays when it opens and when the method changes.
 - VoiceOver: LOG reads "Log" with the method as its value and has a **Switch to Pour Over** / **Switch to Espresso** action; the open menu is a modal group that the escape gesture closes.
 
 The Log page shows the hint "Hold or double-tap LOG to switch to …" (§3.1). Onboarding sets the starting method (§3.6).
 
-### Navigation model
+### 2.3 Navigation model
 
 A single `NavigationStack` lives in `MainTabView`. Tab switches are state-driven, not pushed: all four tab screens stay mounted in a `ZStack` and the inactive ones are hidden with opacity (`allowsHitTesting(false)`, `accessibilityHidden(true)`), so each tab keeps its state across a visit to another tab. Detail views are pushed onto the stack via a `NavRoute` enum:
 
@@ -52,17 +52,17 @@ enum NavRoute: Hashable {
 }
 ```
 
-Detail views render their own `PSNavBar` with a round chevron back button (`PSNavBackButton`); while a detail page is in edit mode the back button is replaced by **Cancel** on the left, with the filled **Save** capsule on the right (§5.3). The system navigation bar is hidden via `.toolbar(.hidden, for: .navigationBar)`. Critically, **`.navigationBarBackButtonHidden(true)` is never called anywhere** — that modifier silently disables the interactive swipe-from-left pop gesture. To make swipe-back continue working even with a hidden toolbar, a `UINavigationController` extension (`Utilities/SwipeBackFix.swift`, see §15.1) installs itself as the `interactivePopGestureRecognizer` delegate. **Unsaved edits are never lost to a swipe.** On a detail page in edit mode (Bean, Shot, Hardware), Cancel leaves edit mode at once, but once anything differs from how the edit opened (or, on the Bean page, an open recipe card has changes), swiping back asks *"Discard changes?"* — *"Your edits to this shot will be lost."* (bean, brew, machine, …) — with **Discard** (leaves the page) and **Keep Editing** (`psConfirmsDiscardOnSwipeBack`, §15.1). The add forms (Add Bean, Add Hardware) ask the same before Cancel or a swipe-down throws away anything entered: *"Everything entered for this bean will be lost."* (`psConfirmsDiscard`, §15.6). "Changed" is one comparison against the values as opened (`EditSession`), so editing a value back counts as no change.
+Detail views render their own `PSNavBar` with a round chevron back button (`PSNavBackButton`); while a detail page is in edit mode the back button is replaced by **Cancel** on the left, with the filled **Save** capsule on the right (§5.3). The system navigation bar is hidden via `.toolbar(.hidden, for: .navigationBar)`. Critically, **`.navigationBarBackButtonHidden(true)` is never called anywhere** — that modifier silently disables the interactive swipe-from-left pop gesture. To make swipe-back continue working even with a hidden toolbar, a `UINavigationController` extension (`Utilities/SwipeBackFix.swift`, see WIKI.md §6.1) installs itself as the `interactivePopGestureRecognizer` delegate. **Unsaved edits are never lost to a swipe.** On a detail page in edit mode (Bean, Shot, Hardware), Cancel leaves edit mode at once, but once anything differs from how the edit opened (or, on the Bean page, an open recipe card has changes), swiping back asks *"Discard changes?"* — *"Your edits to this shot will be lost."* (bean, brew, machine, …) — with **Discard** (leaves the page) and **Keep Editing** (`psConfirmsDiscardOnSwipeBack`, WIKI.md §6.1). The add forms (Add Bean, Add Hardware) ask the same before Cancel or a swipe-down throws away anything entered: *"Everything entered for this bean will be lost."* (`psConfirmsDiscard`, WIKI.md §6.4). "Changed" is one comparison against the values as opened (`EditSession`), so editing a value back counts as no change.
 
-Sheet presentations propagate `\.psPalette` and `\.psTempUnit` into the sheet's environment explicitly — sheets do not inherit environment by default in SwiftUI, so each `.sheet { … .environment(\.psPalette, palette).environment(\.psTempUnit, settings.temperatureUnit) }` block sets them.
+A sheet does not inherit the environment, so every sheet and full-screen cover re-applies `\.psPalette` and `\.psTempUnit` (`.psSheetEnvironment(palette, tempUnit)`).
 
-### Orientation
+### 2.4 Orientation
 
 iPhone is **portrait only** (`INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone = UIInterfaceOrientationPortrait`); the guided flow's pages are laid out for a phone held upright. iPad keeps all four orientations.
 
-### iPad layout
+### 2.5 iPad layout
 
-The single-column iPhone design is preserved on iPad by capping content to **560pt** centered, via `PSContentColumn`. The page background fills the whole screen, cards / navigation bars / the tab bar all live inside the constrained column.
+The single-column iPhone design is preserved on iPad by capping content to **560pt** centred, via `PSContentColumn`. The page background fills the whole screen, cards / navigation bars / the tab bar all live inside the constrained column.
 
 `psContentColumn()` is applied **per surface** — never to the outer `VStack` wrapping a `ScrollView`. The pattern on every scrollable screen is:
 
@@ -72,7 +72,7 @@ The single-column iPhone design is preserved on iPad by capping content to **560
 
 This keeps the warm-wash gradient edge-to-edge **and** lets vertical drags on the blank sides of the column still scroll the page (the `ScrollView` itself runs full-width). The History, Beans and Hardware tabs, every detail view (Bean / Hardware / Shot detail), the add forms (Bean / Hardware), Manual Log, the guided flow's pages, the Filter sheet, and the Sort sheet follow this structure. The Log page doesn't scroll; its nav bar and its two buttons sit in the same capped column.
 
-### Sheets and modals
+### 2.6 Sheets and modals
 
 - **Guided logging** (`GuidedBrewSheet`) — large detent with the drag indicator, over the page background, from the Log page's Start button; its closing rules are in §3.1.1
 - **Manual Log** (`ManualLogSheet`) — sheet over the page background, from the Log page's Manual Log button (§3.1.2)
@@ -81,8 +81,9 @@ This keeps the warm-wash gradient edge-to-edge **and** lets vertical drags on th
 - **Add bean** / **Add hardware** — sheets (page background). Opened from the Beans / Hardware tabs and also from any Source picker's "+ New …" row (the Source card in Manual Log and the guided flow, Shot edit, bulk edit), which present their own copy of the form and select the result
 - **Filter** / **Sort** — large/medium detents over palette.surface
 - **Bulk edit** — large detent over `palette.surface`, from History's Select mode (§3.2)
-- **Onboarding** — full-screen overlay rendered in place of `MainTabView` until `AppSettings.hasCompletedOnboarding` flips
-- **Camera capture** — full-screen cover hosting `UIImagePickerController(.camera)` from `PSPhotoSourceMenu` (see §14)
+- **Plan editor** (`GuidedPlanSheet`) — large detent with the drag indicator, over the page background, from the guided Setup page's plan (§3.1.1)
+- **Onboarding** — rendered in place of `MainTabView` until `AppSettings.hasCompletedOnboarding` is set (§3.6)
+- **Camera capture** and **Crop photo** — full-screen covers from `PSPhotoSourceMenu` (§11)
 
 ---
 
@@ -108,23 +109,23 @@ Both sheets share the Source card (§3.1.3), the suggested starting values (§3.
 
 The pages in bold are the timed pages: they share the stopwatch (§6).
 
-**Chrome.** The header has a back chevron (only where going back is allowed), the page title ("Setup", "Dial In", "Pour 2 of 3", …) and a round ✕. Under it, progress dots: one per page, pages done in the accent, the current one wider. Pages slide sideways (a crossfade under Reduce Motion). The timed pages are one view, so the stopwatch stays in place from the bloom to the drawdown and only the part above it slides. Every other page scrolls, with the round accent "next" arrow (62 pt, captioned "NEXT · RINSE") pinned in a footer under it; scrolling stops while an input tile is being slid. On a tall phone, Rinse, Dial In, Prep and Result sit as one group a little above the middle of the space between the header and the arrow, and their drawing (up to 200 pt tall) and the Yield tile (up to 230 pt) grow with the page; Setup, Review and Rate stay top-aligned, because their height changes while in use (expanding pickers, Edit). On a 375 × 667 pt phone every page starts at the top. The screen stays awake while the sheet is up (§15.6).
+**Chrome.** The header has a back chevron (only where going back is allowed), the page title ("Setup", "Dial In", "Pour 2 of 3", …) and a round ✕. Under it, progress dots: one per page, pages done in the accent, the current one wider. Pages slide sideways (a crossfade under Reduce Motion). The timed pages are one view, so the stopwatch stays in place from the bloom to the drawdown and only the part above it slides. Every other page scrolls, with the round accent "next" arrow (62 pt, captioned "NEXT · RINSE") pinned in a footer under it; scrolling stops while an input tile is being slid. On a tall phone, Rinse, Dial In, Prep and Result sit as one group a little above the middle of the space between the header and the arrow, and their drawing (up to 200 pt tall) and the Yield tile (up to 230 pt) grow with the page; Setup, Review and Rate stay top-aligned, because their height changes while in use (expanding pickers, Edit). On a 375 × 667 pt phone every page starts at the top. The screen stays awake while the sheet is up (WIKI.md §6.4).
 
 **Pages.**
 - **Setup** — "Check your gear and beans.", the Source card (§3.1.3), then **Plan**: a stat strip (pour over: Coffee, Water, Pours, Temp; espresso: In, Out, Ratio, Temp) and a line saying where the numbers come from ("Using Black Gold's pour over recipe" / "Using the starter recipe") with **Edit ›** at its end. Picking another bean reloads the suggestions from its recipe. Tapping the plan opens the **plan editor** (`GuidedPlanSheet`, "For this brew only. The bean's recipe stays as it is."): the Coffee / Dose and Water temp tiles as on Dial In, then for pour over **Pours** (1–6), **Bloom Water** ("bloom for about 0:45") and each **Pour N** reading ("done by about 1:20"), − / + in 5 g steps; for espresso the **Target Yield** ("~36 g", with its ratio; 1 g steps). Changes apply at once to the values Dial In and the timed pages use (the same setters, so the hand-set rule below holds), and the stopwatch's schedule follows the pour count; Done or a swipe down closes. Nothing is written to the bean's recipe.
-- **Rinse** (pour over) — a line drawing of the dripper on its server and three steps: set the dripper and a paper filter on the server or mug; rinse the paper and pour that water away; heat the kettle to ~{temperature}.
-- **Dial In** — "Set the grind, weigh the beans (or the dose) and heat the water.", the Grind Setting (typed, prefilled from the recipe; the placeholder "e.g. 2.0.0" for pour over or "e.g. 22" is only a hint), for pour over a **Pours** stepper (1–6, the suggested scale readings under the label: "~125 · 210 · 300 g"), then two hold-and-slide tiles side by side (§5.3): **Coffee** / **Dose** (scale) and **Water temp** (kettle), each hinting where the suggestion came from ("recipe 20 g" / "starter 20 g"; always the recipe's or starter value, whatever has been dialled in). A dose change re-suggests the bloom water and pour weights (pour over) until either has been set by hand, as in Manual Log (§3.8), or scales the target yield at its ratio (espresso); a pour-count change re-suggests the pours and keeps a bloom water set by hand. It ends with "Add the grounds and tare the scale." / "Grind into the basket."
-- **Prep** (espresso) — a line drawing of a tamper over the portafilter and four steps (distribute the grounds, tamp level and firm, lock in the portafilter, cup on the scale then tare), and the **Paper Filter** switch ("For this shot only", off at the start).
+- **Rinse** (pour over) — a line drawing of the dripper on its server and three steps under "Rinse the filter": set the dripper and a paper filter on the server or mug; rinse the paper and pour that water away; heat the kettle to ~{temperature}.
+- **Dial In** — "Set the grind, weigh the beans and heat the water." (espresso: "Set the grind, weigh the dose and heat the water."), the Grind Setting (typed, prefilled from the recipe; the placeholder "e.g. 2.0.0" for pour over or "e.g. 22" is only a hint), for pour over a **Pours** stepper (−, the count, +; 1–6, with the suggested scale readings under the label: "~125 · 210 · 300 g"), then two hold-and-slide tiles side by side (§5.3): **Coffee** / **Dose** (scale) and **Water temp** (kettle), each hinting where the suggestion came from ("recipe 20 g" / "starter 20 g"; always the recipe's or starter value, whatever has been dialled in). A dose change re-suggests the bloom water and pour weights (pour over) until either has been set by hand, as in Manual Log (§3.8), or scales the target yield at its ratio (espresso); a pour-count change re-suggests the pours and keeps a bloom water set by hand. It ends with "Add the grounds and tare the scale." / "Grind into the basket."
+- **Prep** (espresso) — a line drawing of a tamper over the portafilter and four steps under "Prep the puck" (distribute the grounds, tamp level and firm, lock in the portafilter, cup on the scale then tare), and the **Paper Filter** switch ("For this shot only", off at the start).
 - **Timed pages** — the stopwatch (§6), and above it: on Bloom a **Bloom water** tile (hint: its ratio to the dose, "1:2 · twice the dose"); on each pour a **Pour to** tile, the cumulative scale reading to pour up to (hint "+85 g this pour"); on Drawdown a drawing of the bed draining over a strip (Water, Ratio, "Done by 3:00–3:30"); on Pull a strip of targets (Pre-inf, Pull, Out). Pour over weights show "~" and can be corrected mid-brew; the readings stay in order: a raised reading lifts the later ones below it, a lowered one brings the earlier ones (and the bloom water) down, and a raised bloom water lifts the pours below it (`PourWeights`). Under the stopwatch, a small round arrow does the same as tapping the stopwatch (off until the clock runs), **Undo tap** sits at the left once the clock has started, and at the right, while the clock runs, the time the last tap logged ("Bloom done 0:46", "Pour 1 done 1:21", "First drip 0:08"; `GuidedText.lastSplit`), so each tap shows its time was recorded; this row stays at the foot of the page, and the tile or strip and the stopwatch sit centred above it as one group. The stopwatch and the pour tiles grow with the page (§6). Everything fits a 375 × 667 pt phone without scrolling.
 - **Result** (espresso) — "Weigh the shot and note the pressures.", what the timer recorded (Pre-inf, Pull, Total), a **Yield** tile (hint "target ~36 g · 1:2.1": the target and the ratio as set) and two gauge tiles, **Pre-infusion** and **Pull pressure**, hinting the recipe or starter pressure.
-- **Review** — every value in cards (`GuidedText.reviewSections`): **Source** (Machine or Brewer, Grinder, Beans; "Not set" when empty); for espresso **Shot** (Grind, Dose, Yield with ratio, Water Temp) and **Pull** (Pre-Infusion "8.0s · 2.0 bar", Pull "28.0s · 9.0 bar", Paper Filter "Yes" only when on); for pour over **Brew** (Grind, Dose, Water Temp) and **Pours** (Bloom "~40 g · 0:45", each pour "~125 g · 1:20", Total Water "~300 g · 1:15.0", Total Brew Time). The footer holds **Edit** and a larger **SAVE SHOT** / **SAVE BREW**. Edit turns the cards into editable rows in place (the Source card, the grind, steppers for dose, yield, temperature, pressures, bloom water and each pour's weight, typed times, the Paper Filter switch) and reads **Done** to go back; pour weights stay in order as on the timed pages. Save writes the entry to History (§3.1.5) and moves on to Rate; if the bean-name alert is cancelled the page stays.
+- **Review** — "Check every value, then save.", then every value in cards (`GuidedText.reviewSections`): **Source** (Machine or Brewer, Grinder, Beans; "Not set" when empty); for espresso **Shot** (Grind, Dose, Yield with ratio, Water Temp) and **Pull** (Pre-Infusion "8.0s · 2.0 bar", Pull "28.0s · 9.0 bar", Paper Filter "Yes" only when on); for pour over **Brew** (Grind, Dose, Water Temp) and **Pours** (Bloom "~40 g · 0:45", each pour "~125 g · 1:20", Total Water "~300 g · 1:15.0", Total Brew Time). The footer holds **Edit** and a larger **SAVE SHOT** / **SAVE BREW**. Edit turns the cards into editable rows in place (the Source card, the grind, steppers for dose, yield, temperature, pressures, bloom water and each pour's weight, typed times, the Paper Filter switch) and reads **Done** to go back (the lead line reads "Fix anything that's off, then tap Done."); pour weights stay in order as on the timed pages. Save writes the entry to History (§3.1.5) and moves on to Rate; if the bean-name alert is cancelled the page stays.
 - **Rate** — a green "Saved to History" note ("Everything here is optional. Closing keeps what you enter."), the rating block (§7), **Photo** (`PSPhotoRow`: thumbnail with Add / Change / ✕ through `PSPhotoSourceMenu`; no date row, because the entry is dated when the timer started) and **Notes** (`PSNotesEditor`), then **SAVE**, which writes them onto the saved entry, asks the recipe prompt if one is due and closes the sheet. A page left untouched leaves the entry unrated.
 
 **Moving through the pages.** The next arrow moves on from every non-timed page before Review. On a timed page the stopwatch moves on (§6): the first tap starts the clock, each later tap ends a phase and shows the next timed page, and the last tap stops the clock and moves to Review (pour over) or Result (espresso). Back goes to the previous page, except on the first page, on a timed page once the clock has started (a mis-tap is taken back with Undo tap instead), and after the save. Going back from the page after the timer (Review for pour over, Result for espresso) shows the stopped stopwatch ("Done", "tap to continue"): a tap or the arrow moves on again, and Undo tap takes back the stop.
 
 **Closing.**
 - Before the clock starts: ✕ or a swipe down closes the sheet at once; nothing is saved.
-- Once the clock has started and until the save: swipe-to-dismiss is off. ✕, or a swipe attempt (caught by `SheetDismissGuard`, §15.6), asks **"Discard this shot?"** / **"Discard this brew?"** with "The timer and everything entered so far will be lost." and the buttons **Discard** / **Keep Pulling** or **Keep Brewing**.
+- Once the clock has started and until the save: swipe-to-dismiss is off. ✕, or a swipe attempt (caught by `SheetDismissGuard`, WIKI.md §6.4), asks **"Discard this shot?"** / **"Discard this brew?"** with "The timer and everything entered so far will be lost." and the buttons **Discard** / **Keep Pulling** or **Keep Brewing**.
 - After the save (the Rate page): swipe-to-dismiss stays off, and ✕ or a swipe attempt does the same as Rate's SAVE: it writes whatever Rate holds onto the entry (nothing entered leaves it unrated), asks the recipe prompt if one is due, then closes (`GuidedBrewModel.finish`).
 - While a tile is being slid, ✕ and swipe-to-dismiss do nothing.
 
@@ -136,21 +137,21 @@ The state lives in one `GuidedBrewModel` per sheet (`Views/Guided/`), created wh
 
 1. **Source** — the Source card (§3.1.3).
 2. **Times** — typed and optional (`TimeEntryRow`; empty reads "Not recorded"). Espresso: Pre-Infusion Time and Pull Time in seconds, with "Optional. Pull time counts from the first drip." Pour over: Bloom Time, "Pour N done" for each pour and Total Brew Time, all as m:ss from the start ("3:20", "3:" or plain seconds, `PSFmt.parseDuration`), with "Optional. Time from the start, like 3:20."
-3. **Settings** — espresso: Grind Setting (placeholder "e.g. 22"), then sliders for **Dose / Weight In**, **Yield / Weight Out**, **Water Temp** (in the user's unit, §11.2), **Pre-Infusion Pressure** and **Pull Pressure**, and the **Paper Filter** switch at the bottom (ranges and steps: §3.1.4). Pour over: §3.8. Under the card, "Loaded from {bean} recipe" (or "… pour over recipe") when that recipe has at least one value, so a new or quick-added bean doesn't claim to have loaded anything.
+3. **Settings** — espresso: Grind Setting (placeholder "e.g. 22"), then sliders for **Dose / Weight In**, **Yield / Weight Out**, **Water Temp** (in the user's unit, §9.2), **Pre-Infusion Pressure** and **Pull Pressure**, and the **Paper Filter** switch at the bottom (ranges and steps: §3.1.4). Pour over: §3.8. Under the card, "Loaded from {bean} recipe" (or "… pour over recipe") when that recipe has at least one value, so a new or quick-added bean doesn't claim to have loaded anything.
 4. The rating block (§7): Rating, Extraction, Strength (pour over), Tasting notes.
 5. **Photo + Date** card — the shared photo row (`PSPhotoRow`: thumbnail with Add / Change / ✕ through `PSPhotoSourceMenu`) and a compact `DatePicker` that starts at now.
 6. **Notes** — the shared notes editor (`PSNotesEditor`, a multi-line `TextEditor` with a placeholder).
 7. **SAVE SHOT** / **SAVE BREW** — always enabled (gear is optional and a missing bean is asked for). It saves the entry with its rating in one go, asks the recipe prompt if one is due, then closes the sheet (§3.1.5). It runs once: a second tap while the sheet closes does nothing; only a cancelled bean-name alert allows another try.
 
-**Closing.** While nothing differs from how the form opened, Cancel or a swipe down closes at once. Once anything was entered or changed (a value, time, rating field, note, photo, the date or the source), swipe-to-dismiss is off and Cancel or a swipe attempt (`SheetDismissGuard`, §15.6) asks **"Discard this shot?"** / **"Discard this brew?"** with "Everything entered so far will be lost." and the buttons **Discard** / **Keep Editing**. While a save is under way, close attempts are ignored. The rules are a plain value, `ManualLogSession`.
+**Closing.** While nothing differs from how the form opened, Cancel or a swipe down closes at once. Once anything was entered or changed (a value, time, rating field, note, photo, the date or the source), swipe-to-dismiss is off and Cancel or a swipe attempt (`SheetDismissGuard`, WIKI.md §6.4) asks **"Discard this shot?"** / **"Discard this brew?"** with "Everything entered so far will be lost." and the buttons **Discard** / **Keep Editing**. While a save is under way, close attempts are ignored. The rules are a plain value, `ManualLogSession`.
 
 Starting values come from the effective bean's recipe, with the starter values filling the gaps (§3.1.4); they load on open and again whenever the effective bean or its recipe changes (§3.1.4). Times, the rating, notes and the photo are never touched by a reload. A reload on an untouched form becomes its new starting point, so closing still doesn't ask. Values are taken as they are: a recipe's 6 bar pre-infusion shows as 6.0 with the slider's thumb pinned at the end of its track, and is saved unchanged.
 
-**Keyboard.** The form closes the keyboard when it scrolls and on any tap (`dismissKeyboard()`, §15.7). Single-line fields select their content on focus (§15.2).
+**Keyboard.** The form closes the keyboard when it scrolls and on any tap (`dismissKeyboard()`, WIKI.md §6.5). Single-line fields select their content on focus (§5.4).
 
 #### 3.1.3 Source card and pre-selection
 
-`SourcePickerCard` (`Views/Log/SourcePickerCard.swift`) is the Source card of Manual Log and of the guided Setup and Review pages: three inline `PickerRow`s in one card — **Machine** (espresso) or **Brewer** (pour over), **Grinder**, **Beans** — **always shown** (no setup is required to log). Each row expands inline when tapped to show options (newest first, `PickerOrder`, the one order for beans and hardware in every picker: Source card, Shot edit, bulk edit and the History filter); the current choice carries a checkmark and every list ends in a **"+ New machine / brewer / grinder / bean"** row that opens the matching add form (§3.3, §3.4) and selects the item it creates. Each row and each option renders a leading thumbnail (`PSPhotoThumb`, §5.3) from the entity's `photo` (§4.1), falling back to the striped `PSPlaceholder`. **A row with nothing set up yet** (its list is empty) reads **"Not set"** in the accent colour with a hint ("Tap to add your machine", "Tap to add your dripper", "Tap to add, or name it when you save"), shows a dashed "+" badge in place of the photo, and **pulses** with `PSAttentionGlow` (a steady highlight when Reduce Motion is on); tapping it opens the add form directly. When a bean is selected, a **View Recipe** chip under the card opens `RecipeSheet` (§3.7) for the method being logged.
+`SourcePickerCard` (`Views/Log/SourcePickerCard.swift`) is the Source card of Manual Log and of the guided Setup and Review pages: three inline `PickerRow`s in one card — **Machine** (espresso) or **Brewer** (pour over), **Grinder**, **Beans** — **always shown** (no setup is required to log). Each row expands inline when tapped to show options (newest first, `PickerOrder`, the one order for beans and hardware in every picker: Source card, Shot edit, bulk edit and the History filter); the current choice carries a checkmark and every list ends in a **"+ New machine / brewer / grinder / bean"** row that opens the matching add form (§3.3, §3.4) and selects the item it creates. Each row and each option renders a leading thumbnail (`PSPhotoThumb`, §5.3) from the entity's `photo` (§4.1), falling back to the striped `PSPlaceholder`. **A row with nothing set up yet** (its list is empty) reads **"Not set"** in the accent colour with a hint ("Tap to add your machine", "Tap to add your dripper", "Tap to add your grinder", "Tap to add, or name it when you save"), shows a dashed "+" badge in place of the photo, and **pulses** with `PSAttentionGlow` (a steady highlight when Reduce Motion is on); tapping it opens the add form directly. When a bean is selected, a **View Recipe** chip under the card opens `RecipeSheet` (§3.7) for the method being logged.
 
 **Pre-selection** when a sheet opens (`SourceSelection.initial`): the machine from the newest espresso shot, the brewer from the newest pour over brew, the grinder from the newest entry of the method being logged (else the newest entry of any method, since many people grind differently for each), the bean from the newest entry. Anything those leave unset falls back to the first item of its list (newest first); so does a picked item that has since been deleted. The card reports the *effective* bean to the sheet on appear and whenever it changes, including when the picked bean disappears and the row falls back to another one, so the suggestions follow it. Saving resolves the same way (`SourceSelection.resolved`), and drops gear the method doesn't use.
 
@@ -185,7 +186,7 @@ The suggestions follow the effective bean and its recipe for the method being lo
 
 Consecutive alerts, and the sheet closing after the last one, wait until 0.45 s after the previous alert was answered (`EntrySaver.alertSpacing`), so they never collide.
 
-**A save that fails** (§15.8) saves nothing: the entry, a bean the name prompt created for it and its bag number are discarded, the sheet stays as it was with Save available again, and *"Couldn't save — Your changes are still on screen. Please try again."* appears. When saving a recipe prompt's answer fails, the recipe stays as it was and the sheet closes once that alert is dismissed.
+**A save that fails** (§4.7) saves nothing: the entry, a bean the name prompt created for it and its bag number are discarded, the sheet stays as it was with Save available again, and *"Couldn't save — Your changes are still on screen. Please try again."* appears. When saving a recipe prompt's answer fails, the recipe stays as it was and the sheet closes once that alert is dismissed.
 
 **Bean-name prompt (no beans yet).** An entry always gets a bean. When Save is tapped while the bean library is empty, an alert asks for one: title `Name this bean`, a text field (placeholder `Unknown`, word capitalisation), message *"No beans are set up yet. Enter this coffee's name, or leave it blank to save it as "Unknown". You can add the details on the Beans tab later."*, buttons **Save Shot** / **Save Brew** and **Cancel**. Save creates a real bean with `Bean.quickAdd(name:bagNumber:)` — trimmed name or "Unknown", the next bag number (`AppSettings.takeNextBagNumber()`, §8), empty roaster, roast and process **left unset** (see §3.3), single origin off, empty recipes — then saves the entry against it, so later entries pre-select it and the prompt only ever appears while no bean exists. A bean saved as "Unknown" (blank or typed, case-insensitive) is a **placeholder** (`Bean.isPlaceholder`): it is deleted automatically once its last shot is moved to another bean (§3.2) unless the user has edited it. Cancel saves nothing and leaves Manual Log or the Review page as it was.
 
@@ -207,7 +208,7 @@ Shots and pour over brews share one list. What a brew shows differently (card li
 
 **Populated:**
 - Large title with subtitle "N SHOTS LOGGED" ("1 SHOT LOGGED"; pour over: §3.8)
-- Three stat cards: SHOTS / GRAMS (sum of yield) / AVG ★ (the AVG card uses accent color; the average covers **rated shots only** — a rating of 0 means "unrated", not zero stars)
+- Three stat cards: SHOTS / GRAMS (sum of yield) / AVG ★ (the AVG card uses accent colour; the average covers **rated shots only** — a rating of 0 means "unrated", not zero stars)
 - Filter chip (with badge showing active filter count) + Sort chip + filtered/total ratio
 - Vertical list of `ShotCard` rows, each tappable to push `ShotDetailView`. The list is lazy (`LazyVStack`), so a card and its photo load only near the screen, and the filters and sort run once per update.
 
@@ -221,7 +222,7 @@ Filters that point at a bean, machine, brewer or grinder that no longer exists (
 
 **Sort sheet** — four options: Newest first, Oldest first, Highest rated, Lowest rated. Selection is highlighted with accent ring and a checkmark. Both rating orders put unrated entries last (0 is "not rated", not zero stars) and break ties newest first (`HistorySort.sorted`). Filter, Sort and bulk edit share one header, title and Close (`HistorySheetHeader`).
 
-`ShotCard` shows a one-line preview of shot stats below the rating row (stars, then the extraction pill, "—" when none), ordered **`time - ratio - dose → yield`** with plain ASCII hyphens between groups (e.g. `27.0s - 1:2.0 - 18g → 36g`). Every ratio on screen (cards, Shot detail, Manual Log, the guided flow) has one decimal and reads "—" without a dose (`GuidedText.ratio`; the CSV export keeps two, §10). The arrow between dose and yield is the Unicode rightwards arrow `→` (U+2192). A shot with no bean shows "UNKNOWN" and no bag number (never "#0"). VoiceOver reads the card as one sentence (`ShotCard.spokenSummary`: bean and bag, stars, extraction, time, grams, ratio, date) rather than piece by piece with its separators.
+`ShotCard` shows a one-line preview of shot stats below the rating row (stars, then the extraction pill, "—" when none), ordered **`time - ratio - dose → yield`** with plain ASCII hyphens between groups (e.g. `27.0s - 1:2.0 - 18g → 36g`). Every ratio on screen (cards, Shot detail, Manual Log, the guided flow) has one decimal and reads "—" without a dose (`GuidedText.ratio`; the CSV export keeps two, §3.5.2). The arrow between dose and yield is the Unicode rightwards arrow `→` (U+2192). A shot with no bean shows "UNKNOWN" and no bag number (never "#0"). VoiceOver reads the card as one sentence (`ShotCard.spokenSummary`: bean and bag, stars, extraction, time, grams, ratio, date) rather than piece by piece with its separators.
 
 **Shot detail (view mode):**
 - Photo (or placeholder) — square at top, `.scaledToFit()` inside the slot
@@ -234,7 +235,7 @@ Filters that point at a bean, machine, brewer or grinder that no longer exists (
 - Detail timestamp footer
 
 **Shot detail (edit mode):**
-Same screen, but every field becomes editable. This is how a shot logged without full setup is fixed up later. **Cancel** replaces the back button on the left and the **Save** capsule sits on the right. Top to bottom: the square photo, which is itself the editable surface (`PSEditablePhotoHeader`, §14, so there is no separate Photo section); the rating block (§7: stars, extraction, tasting notes); the **Source** card, whose Machine / Grinder / Beans pickers show "Not set" (accent, no pulse) when empty, Machine and Grinder offering **None** at the top of their lists, and every list ending in **"+ New …"**, which opens the add form over the editor and selects what it creates (adding hardware here still offers the backfill prompt, §3.4); the **Settings** card, the same rows as Manual Log's (`EspressoSettingsRows`): a **Grind Setting** text row (`GrindSettingField`, placeholder "e.g. 22", trimmed on save), sliders for Dose / Weight In, Yield / Weight Out, Water Temp (with the C/F conversion, §11.2), Pre-Infusion Pressure and Pull Pressure, then (Shot edit only) Pre-Infusion Time and Pull Time (ranges and steps: `BrewDefaults`, §3.1.4), and the **Paper Filter** `PSToggle` at the bottom; a value outside a slider's track (a 150 s pull typed in Manual Log) is still shown exactly, with the thumb pinned at the end, and is saved back unchanged unless edited; then the date picker, the notes editor (`PSNotesEditor`) and a red **Delete shot** button, which asks *"Delete this shot?"* — *"This shot will be permanently removed."* The edit works on a `ShotEditDraft` (`Utilities/ShotEditDraft.swift`), loaded as stored and written back field by field: only what was changed is written, so an untouched value, the tag order and the photo's file stay exactly as they were. A shot always keeps a bean — there is no "None" for beans. On Save, if the bean changed and the previous bean is a placeholder ("Unknown") left with no shots, that bean is deleted (`ShotReassignment.removeEmptyPlaceholders`); the bean pages, charts, hardware shot counts, History filters and stats all follow the new assignment automatically through the SwiftData relationships.
+Same screen, but every field becomes editable. This is how a shot logged without full setup is fixed up later. **Cancel** replaces the back button on the left and the **Save** capsule sits on the right. Top to bottom: the square photo, which is itself the editable surface (`PSEditablePhotoHeader`, §11, so there is no separate Photo section); the rating block (§7: stars, extraction, tasting notes); the **Source** card, whose Machine / Grinder / Beans pickers show "Not set" (accent, no pulse) when empty, Machine and Grinder offering **None** at the top of their lists, and every list ending in **"+ New …"**, which opens the add form over the editor and selects what it creates (adding hardware here still offers the backfill prompt, §3.4); the **Settings** card, the same rows as Manual Log's (`EspressoSettingsRows`): a **Grind Setting** text row (`GrindSettingField`, placeholder "e.g. 22", trimmed on save), sliders for Dose / Weight In, Yield / Weight Out, Water Temp (with the C/F conversion, §9.2), Pre-Infusion Pressure and Pull Pressure, then (Shot edit only) Pre-Infusion Time and Pull Time (ranges and steps: `BrewDefaults`, §3.1.4), and the **Paper Filter** `PSToggle` at the bottom; a value outside a slider's track (a 150 s pull typed in Manual Log) is still shown exactly, with the thumb pinned at the end, and is saved back unchanged unless edited; then the date picker, the notes editor (`PSNotesEditor`) and a red **Delete shot** button, which asks *"Delete this shot?"* — *"This shot will be permanently removed."* The edit works on a `ShotEditDraft` (`Utilities/ShotEditDraft.swift`), loaded as stored and written back field by field: only what was changed is written, so an untouched value, the tag order and the photo's file stay exactly as they were. A shot always keeps a bean — there is no "None" for beans. On Save, if the bean changed and the previous bean is a placeholder ("Unknown") left with no shots, that bean is deleted (`ShotReassignment.removeEmptyPlaceholders`); the bean pages, charts, hardware shot counts, History filters and stats all follow the new assignment automatically through the SwiftData relationships.
 
 ### 3.3 Beans
 
@@ -249,17 +250,17 @@ List of `BeanRowCard`s sorted by bag number descending. Each card shows: bag pho
 **Bean detail (view mode):**
 - Bag photo (or placeholder if `bean.photo` is nil) — square at the top, photo `.scaledToFit()` inside the slot
 - Name + "BAG #X"
-- Roaster line, with the **roast date and purchase date** rendered just below it as a single small caption (`PSFmt.longDate` — the long date style for the phone's region, e.g. "October 27, 2026" or "27 October 2026", joined by `·`). The Dates card has been removed from view mode in v1.2; both dates appear once, in this header position.
-- A `PSFlowLayout` containing the roast badge, the process chip, the optional **Single Origin** accent chip, and **inline tasting-tag chips** — each tasting tag from `bean.tastingTags` renders as a small uppercased text chip styled to match the process chip (same mono font, padding, surface background). The whole row wraps when needed. The tags are the bag's claimed flavor profile (what the label says to expect), independent from `Shot.tagsRaw` — they are never surfaced while logging, on shot detail, or in History. There is no longer a standalone "Tasting Notes" section on view mode.
-- **Rating trend chart** — `RatingChart`, a Path-drawn line chart over the bean's **rated** shots (rating 0 = unrated, excluded; the footer average excludes them too). The visible viewport sizes for **10 slots** (most-recent shots fill from the right; if fewer than 10 shots exist, points sit on the left and the right slots stay empty). When more than 10 shots exist the chart is **horizontally scrollable** (`ScrollView(.horizontal)` with a fixed Y-axis column outside the scroll area) and starts scrolled to the trailing edge so the newest shots are visible. The line is a uniform **Catmull-Rom curve** (factor `1/6`) built from `Path.addCurve(to:control1:control2:)` and **passes exactly through every data point** — interpolation, not approximation. Dots, gridlines, MM-DD x labels, and the translucent fill below the curve carry over from the original sparkline. VoiceOver reads the chart as one element, "Rating trend", with a summary value ("5 ratings, average 3.8 stars, latest 4 stars", `RatingChart.spokenSummary`).
+- Roaster line, with the **roast date and purchase date** rendered just below it as a single small caption (`PSFmt.longDate` — the long date style for the phone's region, e.g. "October 27, 2026" or "27 October 2026", joined by `·`). The dates appear only here in view mode.
+- A `PSFlowLayout` containing the roast badge, the process chip, the optional **Single Origin** accent chip, and **inline tasting-tag chips** — each tasting tag from `bean.tastingTags` renders as a small uppercased text chip styled to match the process chip (same mono font, padding, surface background). The whole row wraps when needed. The tags are the bag's claimed flavour profile (what the label says to expect), independent from `Shot.tagsRaw` — they are never surfaced while logging, on shot detail, or in History.
+- **Rating trend chart** — `RatingChart`, a Path-drawn line chart over the bean's **rated** shots (rating 0 = unrated, excluded; the footer average excludes them too). The visible viewport sizes for **10 slots** (most-recent shots fill from the right; if fewer than 10 shots exist, points sit on the left and the right slots stay empty). When more than 10 shots exist the chart is **horizontally scrollable** (`ScrollView(.horizontal)` with a fixed Y-axis column outside the scroll area) and starts scrolled to the trailing edge so the newest shots are visible. The line is a uniform **Catmull-Rom curve** (factor `1/6`) built from `Path.addCurve(to:control1:control2:)` and **passes exactly through every data point** — interpolation, not approximation. It has dots, gridlines, a translucent fill below the curve and short date labels in the phone's region order (`PSFmt.shortDateMono`: "10/27" or "27/10"). VoiceOver reads the chart as one element, "Rating trend", with a summary value ("5 ratings, average 3.8 stars, latest 4 stars", `RatingChart.spokenSummary`).
 - Notes card (if any)
-- **Recipe card** — shown only while the recipe has a value or is being edited; an empty recipe is a "+ Espresso recipe" / "+ Pour Over recipe" button instead (§3.8). Inline-editable: tap "Edit" to flip the recipe block into edit mode (Cancel / Save). The small Edit, Cancel and Save capsules keep their look but answer taps over a 44 pt tall area (`psExpandedHitArea`, as do "+ … recipe", the View Recipe chip and Suggest pours), and VoiceOver names the card ("Edit espresso recipe"). The recipe object lives as JSON `Data` on the bean; see §4. Each row shows "—" when its underlying field is nil. The rows are the shared `RecipeRows.swift` views (also used by `RecipeSheet`), so the Water Temp row converts through `\.psTempUnit` here exactly as it does everywhere else (§11.2).
+- **Recipe card** — shown only while the recipe has a value or is being edited; an empty recipe is a "+ Espresso recipe" / "+ Pour Over recipe" button instead (§3.8). Inline-editable: tap "Edit" to flip the recipe block into edit mode (Cancel / Save). The small Edit, Cancel and Save capsules keep their look but answer taps over a 44 pt tall area (`psExpandedHitArea`, as do "+ … recipe", the View Recipe chip and Suggest pours), and VoiceOver names the card ("Edit espresso recipe"). The recipe object lives as JSON `Data` on the bean; see §4. Each row shows "—" when its underlying field is nil. The rows are the shared `RecipeRows.swift` views (also used by `RecipeSheet`), so the Water Temp row converts through `\.psTempUnit` here exactly as it does everywhere else (§9.2).
 - Footer: the entry count and the average rating ("6 SHOTS · AVG 4.0★"); a method with no entries is left out (§3.8), and an empty bag reads "0 SHOTS · AVG —★"
 
 **Bean detail (edit mode):**
-The bag photo at the top is itself editable in this mode — it renders as `PSEditablePhotoHeader` (§14) with the pencil-overlay button opening `PSPhotoSourceMenu`, so there is no standalone "Photo" section in edit mode. Top-level Edit toggles all other bean metadata, in the cards Add Bean uses (`BeanFormCard`, in this order): Identity (Bean Name, Roaster), single-origin toggle, process pills inside a `PSCard` with an inline "Specify process" text row revealed below the pills when **Other** is chosen (pills + reveal share the same card so the row participates in normal flow and never overlaps the Roast Level section below); roast pills inside their own matching `PSCard`; a **Tasting Notes card** with a multi-select `PSFlowLayout` of all eleven `TastingTag` pills bound to the edit draft; dates; notes. The edit works on a `BeanFormDraft` (`Utilities/BeanForm.swift`) and writes back only the fields that changed, so an untouched name, the tag order and the photo's file stay exactly as stored; the name and roaster are trimmed, and a blank name becomes "Untitled" (`Bean.untitledName`). The recipe has its own separate Edit flow (mid-page) so users can dial in a recipe without entering the full edit flow. Bottom: red **Delete bean** button. Deleting a bean **keeps its shots**: `ShotReassignment.deleteBean` moves them to the "Unknown" placeholder (the existing one, or a new one with the next bag number), where Shot edit or History → Select re-files them, and the placeholder is tidied away once they have all moved (§4). Confirmation: *"Delete {bean name}?"* with *"Its N shots will be kept and moved to “Unknown”. You can re-file them from History → Select."* The one exception is the "Unknown" placeholder itself: there is nowhere left to file its shots, so they are deleted with it and the message says *"Its N shots will be deleted too. To keep them, move them to another bean first (History → Select)."* A bean without shots just says *"This bean will be removed."* (Until 26.1.5 deleting any bean deleted its shots.)
+The bag photo at the top is itself editable in this mode — it renders as `PSEditablePhotoHeader` (§11) with the pencil-overlay button opening `PSPhotoSourceMenu`, so there is no standalone "Photo" section in edit mode. Top-level Edit toggles all other bean metadata, in the cards Add Bean uses (`BeanFormCard`, in this order): Identity (Bean Name, Roaster), single-origin toggle, process pills inside a `PSCard` with an inline "Specify process" text row revealed below the pills when **Other** is chosen (pills + reveal share the same card so the row participates in normal flow and never overlaps the Roast Level section below); roast pills inside their own matching `PSCard`; a **Tasting Notes card** with a multi-select `PSFlowLayout` of all eleven `TastingTag` pills bound to the edit draft; dates; notes. The edit works on a `BeanFormDraft` (`Utilities/BeanForm.swift`) and writes back only the fields that changed, so an untouched name, the tag order and the photo's file stay exactly as stored; the name and roaster are trimmed, and a blank name becomes "Untitled" (`Bean.untitledName`). The recipe has its own separate Edit flow (mid-page) so users can dial in a recipe without entering the full edit flow. Bottom: red **Delete bean** button. Deleting a bean **keeps its shots**: `ShotReassignment.deleteBean` moves them to the "Unknown" placeholder (the existing one, or a new one with the next bag number), where Shot edit or History → Select re-files them, and the placeholder is tidied away once they have all moved (§4). Confirmation: *"Delete {bean name}?"* with *"Its N shots will be kept and moved to “Unknown”. You can re-file them from History → Select."* The one exception is the "Unknown" placeholder itself: there is nowhere left to file its shots, so they are deleted with it and the message says *"Its N shots will be deleted too. To keep them, move them to another bean first (History → Select)."* A bean without shots just says *"This bean will be removed."*
 
-**Add bean form** — a sheet over the page background. The first thing in the form is the **photo header** (`PSEditablePhotoHeader`, label `BAG PHOTO`); tapping the pencil overlay opens `PSPhotoSourceMenu` and routes through the same crop sheet as everywhere else. Below it is the auto-assigned bag-number banner (`AppSettings.nextBagNumber` rendered in an accent capsule).
+**Add bean form** — a sheet over the page background (not full-screen, so a swipe down closes it, after the discard question if anything was entered, §2.3). The first thing in the form is the **photo header** (`PSEditablePhotoHeader`, label `BAG PHOTO`); tapping the pencil overlay opens `PSPhotoSourceMenu` and routes through the same crop sheet as everywhere else. Below it is the auto-assigned bag-number banner (`AppSettings.nextBagNumber` rendered in an accent capsule).
 
 Section order, top to bottom — **Identity → Dates → Single Origin → Roast Level → Process → Tasting Notes → Notes → Recipe**:
 
@@ -272,23 +273,21 @@ Section order, top to bottom — **Identity → Dates → Single Origin → Roas
 7. **Notes** — multi-line `TextEditor` over the card background
 8. **Recipes** — "+ Espresso recipe" / "+ Pour Over recipe" buttons, each opening its editable recipe block (§3.8)
 
-**Recipe preload from existing bag** — as the user types Name and Roaster, the form looks for an existing bean whose name AND roaster match (case-insensitive, trimmed); when a match is found, the most recent matching bean's `recipe` is copied into the draft. The match is tracked by `persistentModelID`, so re-typing the same combination never overwrites in-progress recipe edits, but switching to a different match does refresh. Save creates the bean (with optional `photoData` and `tastingTags`) and increments `nextBagNumber`. Cancel discards.
+**Recipe preload from existing bag** — as the user types Name and Roaster, the form looks for an existing bean whose name AND roaster match (case-insensitive, trimmed); when a match is found, the most recent matching bean's two recipes (`recipe` and `pourOverRecipe`) are copied into the draft. The match is tracked by `persistentModelID`, so re-typing the same combination never overwrites in-progress recipe edits, but switching to a different match does refresh. Save creates the bean (with optional `photoData` and `tastingTags`) and increments `nextBagNumber`. Cancel discards.
 
 ### 3.4 Hardware
 
-Three stacked sections: **Espresso Machines**, **Pour Over Brewers** (§3.8) and **Grinders**. The count pill and detail stat say "SHOTS" / "Shots pulled" for a machine and "BREWS" / "Brews logged" for a brewer; a grinder says brews only when every entry on it is a pour over. Each section header has an accent "+ Add" capsule (18 pt label, 44 pt tall hit area; 1.5× the original, like the other tab-screen buttons); VoiceOver names the section ("Add Machine"). Cards (`HardwareCard`) show the equipment photo (`PSPhotoThumb` over `equipment.photo`, §4.1, falling back to the striped `PSPlaceholder` when nil), name, brand, and a "N SHOTS" pill (live count via the inverse relationship).
-
-The Hardware tab icon is the SF Symbol `cup.and.saucer.fill` (SF Symbols has no espresso machine). The Beans tab icon is a Canvas-drawn three-bean cluster (drawn via repeated `GraphicsContext.drawLayer` blocks for per-bean translation/rotation).
+Three stacked sections: **Espresso Machines**, **Pour Over Brewers** (§3.8) and **Grinders**. The count pill and detail stat say "SHOTS" / "Shots pulled" for a machine and "BREWS" / "Brews logged" for a brewer; a grinder says brews only when every entry on it is a pour over. Each section header has an accent "+ Add" capsule (18 pt label, 44 pt tall hit area, like the other tab-screen buttons); VoiceOver names the kind ("Add Machine", "Add Brewer", "Add Grinder"). An empty section reads "None yet — tap Add to log your first." Cards (`HardwareCard`) show the equipment photo (`PSPhotoThumb` over `equipment.photo`, §4.1, falling back to the striped `PSPlaceholder` when nil), name, brand, and a "N SHOTS" pill (live count via the inverse relationship).
 
 **Hardware detail (view mode):**
 - Photo (or placeholder) — square at top, sourced from `equipment.photo` and `.scaledToFit()` inside the slot
 - Name + brand
-- Stats card: Shots pulled (live count), Date added (`createdAt`)
-- Red **Delete machine/grinder** button. Confirmation note: *"Past shots logged on this machine/grinder will stay in your history but will no longer reference it."* Implemented via `@Relationship(deleteRule: .nullify, …)` — so shot data is preserved even after the hardware is deleted.
+- Stats card: "Shots pulled" (machine) or "{Brews|Shots} logged" (live count), Date added (`createdAt`, `PSFmt.shortDate`)
+- Red **Delete machine** / **Delete brewer** / **Delete grinder** button. Confirmation *"Delete {name}?"* with *"Past shots logged with this machine will stay in your history but will no longer reference it."* ("brews" for a brewer or a pour-over-only grinder; "brewer", "grinder"). Each relationship uses `@Relationship(deleteRule: .nullify, …)`, so the entries keep their data after the hardware is deleted.
 
-**Hardware detail (edit mode):** Edit button in the nav bar trailing slot. The square photo at the top of the screen becomes editable in place via `PSEditablePhotoHeader` (§14) — pencil overlay opens `PSPhotoSourceMenu`, no standalone Photo section. Below it: an Identity card with editable Name + Brand `PSTextInput`s; both are trimmed on save, and a blank name becomes the default ("New Machine"), as in the add form (`HardwareFormDraft`). A field left untouched is saved back exactly as stored. **Cancel** replaces the back button on the leading side and **Save** sits in the trailing slot, as on the other detail pages.
+**Hardware detail (edit mode):** Edit button in the nav bar trailing slot. The square photo at the top of the screen becomes editable in place via `PSEditablePhotoHeader` (§11) — pencil overlay opens `PSPhotoSourceMenu`, no standalone Photo section. Below it: an Identity card with editable Name + Brand `PSTextInput`s; both are trimmed on save, and a blank name becomes the default ("New Machine", "New Brewer", "New Grinder"), as in the add form (`HardwareFormDraft`). A field left untouched is saved back exactly as stored. **Cancel** replaces the back button on the leading side and **Save** sits in the trailing slot, as on the other detail pages.
 
-**Add hardware form** — a sheet, kind-aware: same form for "Add Machine" and "Add Grinder". The form opens with a `PSEditablePhotoHeader` at the top — the pencil overlay opens `PSPhotoSourceMenu` and the chosen image goes through the same crop sheet as everywhere else, then is persisted as `Equipment.photoData` on save. (In v1.1 this slot was a non-interactive "Add a photo" placeholder; in v1.2 the form actually attaches the photo at creation time.) Below the photo: Name uses `PSCombobox` driven by `HardwareCatalog` (substring case-insensitive match against name; selecting a suggestion auto-fills Brand via `HardwareCatalog.brand(forName:kind:)`, and Brand stays user-editable). Brand uses `PSLabeledField`. The catalog covers manual/lever espresso machines and the common hand-grinder + electric-grinder ranges (Flair, Cafelat, Wacaco, La Pavoni, 1Zpresso, Comandante, Timemore, Kinu, Knock, Weber Workshops, Option-O, Fellow, Niche, DF, Baratza, Mazzer, Eureka, Fiorenzato, …). The user can type a fully custom name not in the catalog.
+**Add hardware form** — a sheet over the page background, one form for every kind, titled "Add Machine", "Add Brewer" or "Add Grinder". The form opens with a `PSEditablePhotoHeader` at the top — the pencil overlay opens `PSPhotoSourceMenu` and the chosen image goes through the same crop sheet as everywhere else, then is saved as `Equipment.photoData`. Below the photo: Name uses `PSCombobox` ("Search or type a model…") driven by `HardwareCatalog` (§10: case-insensitive substring match on the name; picking a suggestion fills Brand through `HardwareCatalog.brand(forName:kind:)`, and Brand stays editable). Brand uses `PSLabeledField`. Any name can be typed, in the catalogue or not.
 
 **Backfill offer.** After Save, if any logged shots have no machine (for a new machine) or no grinder (for a new grinder) — logged before any hardware existed, or whose hardware was deleted — the form stays up with an alert that counts the entries by method (`BackfillOffer`): title `Use {name} for past shots?` ("brews" when only brews are missing one, "entries" for both), message *"6 shots have no machine yet. You can still change any of them later."* ("3 shots and 2 brews have no grinder yet."; "1 brew has no grinder yet. You can still change it later."), buttons **Assign to 6 shots** / **Not now**. Assign attaches the new item to exactly those shots (`ShotReassignment.backfill`); shots that already have one are never touched. No alert appears when every shot already has one. This runs from every entry point (Hardware tab, the Source card's "+ New …" while logging, Shot edit) except History's bulk edit, which passes `offerBackfill: false`. Save can't insert twice while the alert is up. `onSaved` hands the new `Equipment` back so the opener can select it (the Add Bean form does the same with the new `Bean`).
 
@@ -297,26 +296,71 @@ The Hardware tab icon is the SF Symbol `cup.and.saucer.fill` (SF Symbols has no 
 Presented from any tab via the `…` (ellipsis) icon in the top-right of the navigation bar. Large detent. Contents:
 
 - × close button (top-right, `PSNavCloseButton`)
-- App logo — `Image("badc0ffe-logo")` from the asset catalog, capped at 160 pt wide
+- App logo — `Image("badc0ffe-logo")` from the asset catalogue, capped at 160 pt wide
 - Title "Pull State"
 - Version line "v {CFBundleShortVersionString}", read from the bundle at runtime
-- Card with rows: **Built by** (badc0ffe), **Website** (tappable `Link` to `https://badc0ffe.net`, shown as badc0ffe.net), **Contact** (tappable `mailto:` `Link`, shown as info@badc0ffe.net), **GitHub** (tappable `Link` to `https://github.com/xbadc0ffe/pull-state`; all three links accent-colored + underlined, via the sheet's `linkValue` helper), **Temperature** (Celsius / Fahrenheit switch — see §11.1), **Appearance** (System / Light / Dark switch), **Recipe Suggestions** (toggle for the post-save prompts, §3.1.5), **Export Shots** (share icon in place of a toggle; asks first, then opens the share sheet — §10.3)
-- Red-outlined **Wipe Data** button directly under the card — §10.3
-- **Tip jar** and **Restore Purchases** — see §10
+- Card with rows: **Built by** (badc0ffe), **Website** (tappable `Link` to `https://badc0ffe.net`, shown as badc0ffe.net), **Contact** (tappable `mailto:` `Link`, shown as info@badc0ffe.net), **GitHub** (tappable `Link` to `https://github.com/xbadc0ffe/pull-state`; shown as github.com/xbadc0ffe/pull-state; all three links accent-coloured and underlined, through the sheet's `linkValue` helper), **Temperature** (Celsius / Fahrenheit switch — see §9.1), **Appearance** (System / Light / Dark switch), **Recipe Suggestions** (toggle for the post-save prompts, §3.1.5), **Export Shots** (share icon in place of a toggle; asks first, then opens the share sheet — §3.5.2)
+- Red-outlined **Wipe Data** button directly under the card — §3.5.2
+- **Tip jar** and **Restore Purchases** — §3.5.1
 - Footer copy block on `surfaceAlt` background
+
+#### 3.5.1 Tip jar (in-app purchase)
+
+- **Product ID:** `com.badc0ffe.pullstate.tip`
+- **Type:** Non-Consumable
+- **Price:** $2.99 (display price loaded from StoreKit when available)
+- **Product name:** "Buy Me a Coffee" (the button itself reads "Buy me a coffee!")
+
+Implemented via **StoreKit 2**, async/await, in `Utilities/StoreManager.swift` — an `@Observable` class (main actor, the default isolation) with **one app-wide instance** created in `Pull_StateApp` and injected with `.environment(store)`. On init it starts a `Transaction.updates` listener (so Ask-to-Buy approvals, interrupted purchases and refunds are observed and finished even when the About sheet is closed) and derives `tipEntitled` from `Transaction.currentEntitlements`. The product (its display price) is requested only when the About sheet opens or a purchase starts, never at launch. Verification uses `Transaction.verified` and discards unverified results. A failed product load (offline, product not yet live) is not an error: the price pill is hidden, the button is disabled, and the subtitle reads "The tip jar isn't available right now."
+
+State persistence: on a verified purchase, `AppSettings.hasTipped` flips true. Before a purchase the button reads "Buy me a coffee!" over "Support development with a one-time tip." with the price pill; afterwards it shows a checkmark, "Thanks for the coffee!" and "Means the world. Now back to dialing in." It stays in this state across launches, until the purchase is refunded.
+
+`StoreManager.hasPriorEntitlement()` walks `Transaction.currentEntitlements` for the tip product. The About sheet's `.task` calls it on appear and copies the result into `settings.hasTipped`, and the sheet also mirrors `store.tipEntitled` into it (saving the context) whenever it flips — both ways, so the tipped state comes back on a fresh install or after wiping local data without a re-purchase, and a refund clears it. **Restore Purchases** calls `AppStore.sync()` then re-reads entitlements; a cancelled sign-in is reported as cancelled, not failure.
+
+**No features are gated behind the IAP** — it is purely a tip jar.
+
+#### 3.5.2 Your data: export and wipe
+
+Both live right under the settings rows, above the tip jar.
+
+**Export Shots** — the last row of the settings card, laid out like Recipe Suggestions with a share icon (`square.and.arrow.up`, accent; muted when there are no shots) where the toggle would be; the whole row is the button. Tapping it asks first:
+
+- with shots: *"Export N shots as a CSV table?"* — "Creates PullState-Shots-YYYY-MM-DD.csv, a table you can save to Files, send, or open in Excel, Numbers or Google Sheets. Photos aren't included." — **Cancel** / **Export**
+- with none: *"No shots to export yet"* — "Log a shot first, then export your history here." — **OK**
+
+On **Export** the CSV is written with `ShotCSV.writeFile` to a temporary `Export/` folder (emptied first, so only the newest export is kept; iOS purges tmp on its own) and, ~0.45 s later once the alert has gone, `ShareSheetPresenter` (`Utilities/ShareSheet.swift`, a documented UIKit exception — WIKI.md §6.3) opens the system share sheet on that **file URL**, anchored to the row so the iPad popover points at it. Sharing a real file rather than in-memory data is what makes Files keep the name and `.csv` extension and makes Mail and Messages attach a file instead of pasting the table as text, as a `ShareLink` over in-memory data does. If writing the file fails, "Couldn't create the export file. Please try again." appears right under the Export Shots row. Format (`ShotCSV`, unit-tested):
+
+- RFC 4180: comma-separated, fields containing a comma, quote or line break are quoted with inner quotes doubled, CRLF line endings; a UTF-8 byte-order mark first so Excel on Windows reads accents and "°" correctly
+- One header row, then one row per shot, **oldest first**. Columns: Date (`yyyy-MM-dd HH:mm`, POSIX/Gregorian, device time zone; fixed on purpose so spreadsheets parse it, unlike the regional dates on screen, §5.2), Bean, Bag #, Roaster, Machine, Grinder, Grind, Dose (g), Yield (g), Ratio (1:x), Water Temp (°C or °F — the user's chosen unit, named in the header), Pre-Infusion Pressure (bar), Pre-Infusion Time (s), Pull Pressure (bar), Pull Time (s), Extraction, Tasting Notes (`; `-separated), Rating, Paper Filter (Yes/No), Notes. Numbers use a `.` decimal point (one decimal, ratio two)
+- Ten pour over columns follow Notes: **Method** (Espresso / Pour Over), **Brewer**, **Water (g)**, **Bloom Water (g)**, **Bloom Time (s)**, **Pours**, **Total Brew Time (s)**, **Pour Weights (g)**, **Pour Times (s)**, **Strength**. They come after the espresso columns so those keep their positions. Water, bloom water and the times are whole numbers. Pour Weights lists each pour's cumulative scale reading, `; `-separated ("125; 210; 300"); Pour Times lists each pour's end time to 0.1 s the same way, an unrecorded pour leaving its place empty ("80.0; ; 150.0"), and the cell is empty when no pour time was recorded. Strength is Thin / Right / Heavy. A brew leaves Yield, the pressures, Pre-Infusion Time, Pull Time and Paper Filter empty and its Ratio is water / dose; an espresso shot leaves the pour over columns empty; unrecorded optional values are empty
+- Missing values are empty cells: no bean / machine / grinder, no extraction, a zero dose (no ratio), and **unrated shots (rating 0) leave Rating blank** rather than "0"
+- Free-text cells that start like a spreadsheet formula (`=`, `+`, `-`, `@`, tab, carriage return) get a leading apostrophe, so a note such as "-1 step finer" stays text (Excel hides the apostrophe) and nothing in a note can run as a formula
+- Photos are not exported
+
+**Wipe Data** — a red-outlined button directly under the settings card. Tapping it opens a `confirmationDialog` *"Wipe data — Choose what to delete. You'll be asked to confirm twice before anything is removed."* with three destructive choices (`WipeScope`, `Utilities/DataWiper.swift`):
+
+| Choice | Deletes | Keeps |
+|---|---|---|
+| **Shots only** | every shot and shot photo | beans, recipes, hardware, settings, bag counter |
+| **Shots, beans & hardware** | all shots, beans (with recipes and photos) and hardware | settings; `nextBagNumber` restarts at 1 |
+| **Everything (full reset)** | all of the above, and every setting back to first-launch values (appearance System, °C, recipe suggestions on, tip state cleared — re-derived from StoreKit next time About opens) | nothing; `hasCompletedOnboarding` flips off and the app returns to onboarding |
+
+Two alerts follow in a row: first a scope-specific one ("Delete all shots?" / "Delete shots, beans & hardware?" / "Reset everything?") whose message states the counts and ends "Export your shots first if you want a copy." — **Cancel** / **Continue**; then *"Are you sure?"* — *"This can't be undone."* — **Cancel** / **Wipe Shots** · **Wipe Data** · **Reset Everything**. Each dialog is presented 0.45 s after the previous one closes (`EntrySaver.alertSpacing`, the one delay for every hand-off in About) so presentations never collide. Models are fetched and deleted one by one (not a batch delete) so relationship rules run and external-storage photos are removed with them. Every scope wipes while the sheet is still open (`WipeDataSection`). A partial wipe then shows "Shot history wiped." / "Shots, beans and hardware wiped." under the button; a full reset deletes and resets everything except the onboarding flag, closes the sheet, and flips `hasCompletedOnboarding` off a moment later (`DataWiper.returnToOnboarding`), so the switch to onboarding never happens under an open sheet. A wipe that can't be saved changes nothing (every unsaved change is discarded, so no later save can commit half a wipe), leaves the sheet open and says "Couldn't wipe your data. Please try again." under the button.
+
+The wipe runs while the four tab screens are still mounted, and SwiftUI can redraw a list card for a model the same save just deleted (a Hardware card is invalidated because its shot count changed, then redrawn before the list drops it). Ordinary attributes still read their last values, but photos are external storage and loaded lazily, and loading one for a deleted model is a fatal SwiftData error. So every view reads photos through the models' `photo` accessor, which returns nil once `PersistentModel.isDetached` (deleted and saved) — see §4. `LiveDeleteTests` runs every scope, plus single deletes, under the real `RootView` in a window over an on-disk store with photos.
 
 ### 3.6 Onboarding
 
-Four steps, progress dots at the top:
+`RootView` shows onboarding (`Views/Onboarding/`) in place of the main screen while `AppSettings.hasCompletedOnboarding` is false. Four steps, Welcome → Hardware → Bean → Ready, with progress dots at the top (VoiceOver reads them as "Step 2 of 4"):
 
-1. **Welcome** — logo, title, "Three quick steps" card listing the three onboarding stages, then a **Temperature Unit** card (Celsius / Fahrenheit) and an **Appearance** card, both `PSSegmentedSwitch`es. Choosing in either writes immediately to `AppSettings.temperatureUnit` / `AppSettings.appearance`.
-2. **Hardware** — a **What do you brew?** pill pair (Espresso / Pour Over; one or both, at least one stays on), then the sections for the picked methods (Espresso Machine and/or Pour Over Brewer) and Grinder, each with `PSCombobox` driven by `HardwareCatalog` (substring case-insensitive match against name; selecting a suggestion auto-fills the corresponding Brand `PSLabeledField` via the catalog's brand lookup). The user can pick a suggestion or type a custom name; brand stays editable after auto-fill.
+1. **Welcome** — logo, title, a "THREE QUICK STEPS" card listing the three onboarding stages, then a **Temperature Unit** card (Celsius / Fahrenheit) and an **Appearance** card, both `PSSegmentedSwitch`es. Choosing in either writes immediately to `AppSettings.temperatureUnit` / `AppSettings.appearance`.
+2. **Hardware** — a **What do you brew?** pill pair (Espresso / Pour Over; one or both, at least one stays on), then the sections for the picked methods (Espresso Machine and/or Pour Over Brewer) and Grinder, each with `PSCombobox` driven by `HardwareCatalog` (substring case-insensitive match against name; selecting a suggestion auto-fills the corresponding Brand `PSLabeledField` via the catalogue's brand lookup). The user can pick a suggestion or type a custom name; brand stays editable after auto-fill.
 3. **Bean** — Bean name, Roaster, Roast level pills, plus an accent card with the bag number the bean will get ("BAG #001") and a note that bag numbers count up.
-4. **Ready** — "You're dialed." over "Here's your setup." and a summary card per piece: what finishing will save, each with an accent check, or "—" and no check for anything that won't be saved (no name, or a brand alone).
+4. **Ready** — "You're dialed." over "Here's your setup. Time to pull your first shot." (or "… brew your first pour over." when only pour over is picked) and a summary card (MACHINE / BREWER / GRINDER / BEAN) per piece: what finishing will save, each with an accent check, or "—" and no check for anything that won't be saved (no name, or a brand alone).
 
-Footer: primary action button (BEGIN SETUP / CONTINUE / PULL YOUR FIRST SHOT, or LOG YOUR FIRST BREW when only pour over is picked) plus a `< Back` link and a "Skip setup" link.
+Footer: primary action button (BEGIN SETUP / CONTINUE / PULL YOUR FIRST SHOT, or LOG YOUR FIRST BREW when only pour over is picked) plus a "‹ Back" link (after the first step) and a "Skip setup" link (on every step).
 
-Finishing and skipping save the same way (§12).
+On finish or skip, `OnboardingSetup` (in `OnboardingFlow.swift`, unit-tested by `OnboardingSetupTests`) saves the setup: names, brands and the roaster are trimmed; a machine is saved only if espresso is picked and a brewer only if pour over is, and any piece of hardware or the bean only with a name (a brand alone is dropped); a saved bean takes the next bag number, so `nextBagNumber` moves only then; `logMethod` is set (espresso unless only pour over was picked); and `hasCompletedOnboarding` flips. A second tap does nothing once onboarding is done. If the save fails, everything is rolled back (the bag number too), the failed-save alert shows and onboarding stays open. The user lands on the Log tab.
 
 ### 3.7 Recipe sheet
 
@@ -336,7 +380,7 @@ Built for a **manual dripper** where the user pours from a kettle onto a scale: 
 
 **What a brew records.** Grind, dose and water temperature, and the water (the ratio is derived from dose and water). The **pours**: one cumulative scale reading per pour (the bloom water included, so the last reading is the total water) with an optional end time each, in seconds from the start (`PourStep`, §4.2). Optional, "Not recorded" until set: bloom water, bloom time, total brew time, and the **strength** (§7). No yield, pressures, pre-infusion, pull time or paper filter.
 
-**"~" on water weights.** Pour over water weights (bloom water, each pour's reading, the total water) are what the eye reads off a scale mid-pour, a few grams either way, so they show with "~" in front everywhere (`PourFormat`, `PSWeightTile(approximate:)`, `StepperValueRow(approximate:)`); typed values may start with "~". Espresso **targets** show it too, as whole grams: the target yield on Setup's plan ("Out ~36 g"), the plan editor, the Pull strip and cue, and Result's hint. The dose and every recorded espresso number never do.
+**"~" marks what the brewer aims for.** Pour over water weights (bloom water, each pour's reading, the total water) are scale readings hit mid-pour, a few grams either way, so they show "~" everywhere, recorded or planned (`PourFormat`, `PSWeightTile(approximate:)`, `StepperValueRow(approximate:)`, `PSOptionalStepperRow(approximate:)`); typed values may start with "~". Other targets show it too: the espresso target yield, as whole grams (Setup's plan "Out ~36 g", the plan editor, the Pull strip and cue, Result's hint), and the kettle temperature on Rinse. The dose and every recorded espresso number never do. VoiceOver reads "~" as "about" (`GuidedText.spoken`).
 
 **Log (pour over)** — `AppSettings.logMethod == .pourOver`; the guided pages are in §3.1.1 and the starter values in §3.1.4.
 - **Source**: the first row is **Brewer** (equipment kind `.brewer`; "Tap to add your dripper", "+ New brewer") instead of Machine; Grinder and Beans as for espresso (§3.1.3).
@@ -361,15 +405,15 @@ Built for a **manual dripper** where the user pours from a kettle onto a scale: 
 - **Add bean**: the same rule: "+ Espresso recipe" / "+ Pour Over recipe" buttons, the Log tab's method first, each opening its card ("Espresso recipe · optional", "Pour Over recipe · optional"); the name+roaster preload copies both recipes, and a copied recipe with values shows its card at once.
 - Delete messages count "shots", "brews" or "entries".
 
-**Hardware** — `EquipmentKind.brewer` ("Brewer", section "Pour Over Brewers", placeholder "Stagg [XF] Dripper" / "Fellow"); `HardwareCatalog.brewers` lists common drippers (Fellow Stagg [XF] / [X], Hario V60 02 / 01 and Switch, Kalita Wave 185 / 155, Chemex 6- / 3-cup, Origami M / S, April, Orea V4). The backfill offer for a new brewer covers only brews without a brewer; for a new machine only espresso shots without one; a new grinder any entry without one.
+**Hardware** — `EquipmentKind.brewer` ("Brewer", section "Pour Over Brewers", placeholder "Stagg [XF] Dripper" / "Fellow"); `HardwareCatalog.brewers` lists common drippers (§10). The backfill offer for a new brewer covers only brews without a brewer; for a new machine only espresso shots without one; a new grinder any entry without one.
 
 **About** — the export and wipe texts count only the methods logged: "12 shots", "6 brews" or "12 shots and 6 brews".
 
 ---
 
-## 4. SwiftData Data Model
+## 4. Data model
 
-Four `@Model` classes plus Codable value types stored as JSON on them (`Recipe`, `PourOverRecipe`, `PourStep`). All persistence is local; no CloudKit / no server in v1.
+Four `@Model` classes plus Codable value types stored as JSON on them (`Recipe`, `PourOverRecipe`, `PourStep`). All persistence is local: no CloudKit, no server.
 
 ### 4.1 Bean
 
@@ -407,18 +451,18 @@ Computed/exposed:
 
 `isPlaceholder` marks the auto-created "Unknown" bean. `ShotReassignment.removeEmptyPlaceholders` deletes a placeholder once its last shot has been moved to another bean (Shot edit, bulk edit); saving an edit on the bean's page clears the flag. Deleting or wiping shots does not trigger it — only a move does. Deleting another bean files that bean's shots under the placeholder (`ShotReassignment.deleteBean`, §3.3), creating one with the next bag number when there is none (`unknownBean(in:)` picks the lowest bag number). The inline default lets existing stores migrate.
 - `recipe: Recipe` — JSON-decoded; **falls back to an empty `Recipe()` (all-nil)** when `recipeData` is nil or fails to decode. Setter encodes.
-- `tastingTags: [TastingTag]` — get/set wrapper over `tastingTagsRaw`. Read uses `compactMap(TastingTag.init(rawValue:))` so unrecognized raw values are silently dropped, matching the existing `Shot.tags` pattern. Stores the bag's claimed flavor profile (label expectations) — independent from `Shot.tagsRaw`, never surfaced outside the Beans tab.
+- `tastingTags: [TastingTag]` — get/set wrapper over `tastingTagsRaw`. Read uses `compactMap(TastingTag.init(rawValue:))` so unrecognised raw values are silently dropped, matching the existing `Shot.tags` pattern. Stores the bag's claimed flavour profile (label expectations) — independent from `Shot.tagsRaw`, never surfaced outside the Beans tab.
 - `pourOverRecipe: PourOverRecipe` — same pattern over `pourOverRecipeData` (empty when absent); the init stores it only when non-empty
 - `ratedShots(_ method:)`, `ratingTrend(_ method:)`, `methodsUsed` — per-method variants for the split charts (§3.8)
 - `ratedShots: [Shot]` — shots with `rating > 0`; 0 means "unrated"
 - `ratingTrend: [BeanRatingPoint]` — rated shots sorted by date, mapped to (date, rating) for the chart
 - `averageRating: Double?` — mean over rated shots; nil when none are rated
 
-Delete rule: `.nullify` on `shots` (`.cascade` until 26.1.5). The Bean page doesn't rely on it: `ShotReassignment.deleteBean` moves the shots to "Unknown" first, or deletes them explicitly when the bean is the placeholder itself. The rule just makes sure no other path can take shot history with a bean. Delete rules aren't stored in the database, so changing it needed no migration.
+Delete rule: `.nullify` on `shots`. The Bean page doesn't rely on it: `ShotReassignment.deleteBean` moves the shots to "Unknown" first, or deletes them explicitly when the bean is the placeholder itself. The rule makes sure no other path can take shot history with a bean.
 
 `photoData` uses `@Attribute(.externalStorage)` so bag photos live outside the SQLite file.
 
-**Displaying photos — `photo`, not `photoData`.** Bean, Shot and Equipment each have `var photo: Data? { isDetached ? nil : photoData }`, and every view that *shows* a photo reads `photo` (`photoData` is still what forms load and save). `PersistentModel.isDetached` (`Models/PersistentModel+Detached.swift`) is `modelContext == nil`, i.e. deleted and saved. External-storage data is loaded lazily, and loading it for a deleted model is a fatal SwiftData error ("backing data was detached from a context without resolving attribute faults"), which SwiftUI can trigger by redrawing a list card one last time during a wipe (§10.3).
+**Displaying photos — `photo`, not `photoData`.** Bean, Shot and Equipment each have `var photo: Data? { isDetached ? nil : photoData }`, and every view that *shows* a photo reads `photo` (`photoData` is still what forms load and save). `PersistentModel.isDetached` (`Models/PersistentModel+Detached.swift`) is `modelContext == nil`, i.e. deleted and saved. External-storage data is loaded lazily, and loading it for a deleted model is a fatal SwiftData error ("backing data was detached from a context without resolving attribute faults"), which SwiftUI can trigger by redrawing a list card one last time during a wipe (§3.5.2).
 
 ### 4.2 Shot
 
@@ -474,7 +518,7 @@ One model holds both methods so History, filters, bulk edit, bean charts, hardwa
 
 `@Attribute(.externalStorage)` keeps photo blobs out of the main SQLite file, so the DB stays small even with many photos.
 
-The references to Bean/Machine/Grinder are optional — a hardware item can be deleted without orphaning the shot's data. `machine` and `grinder` can also be nil from the moment a shot is logged (no hardware set up yet); they are filled in later through Shot edit, History's bulk edit, or the backfill offer when hardware is added (§3.4). Logging always sets `bean` (creating one via the name prompt if needed, §3.1.5), so in practice only legacy data could have a nil bean; the UI shows such a shot as "Unknown" without a bag number.
+The references to Bean, Machine, Grinder and Brewer are optional — a bean or a hardware item can be deleted without losing the shot's data. `machine`, `brewer` and `grinder` can also be nil from the moment an entry is logged (no hardware set up yet); they are filled in later through Shot edit, History's bulk edit, or the backfill offer when hardware is added (§3.4). Logging always sets `bean` (creating one via the name prompt if needed, §3.1.5), so in practice only legacy data could have a nil bean; the UI shows such a shot as "Unknown" without a bag number.
 
 `usedPaperFilter` records whether the user pulled the shot through a paper filter (e.g. AeroPress disk in a portafilter, paper basket disk). It is a per-shot decision, not a recipe parameter — `Recipe` carries no equivalent field — and every new shot starts with it off. Manual Log and Shot edit place the switch at the **bottom** of the Settings card (below Pull Pressure); the guided flow has it on the Prep page ("For this shot only") and in Review's edit mode. The History filter sheet exposes it as a three-state filter (Any / With Filter / Without Filter, backed by an optional `Bool?` binding). The Shot detail's Numbers card surfaces a `Paper Filter: Yes` row only when the value is `true`.
 
@@ -507,7 +551,7 @@ Computed:
 - `shotCount: Int` — returns the right collection's count based on `kind`
 - `countNoun: String` — "shot" (machine), "brew" (brewer), and for a grinder "brew" only when every entry on it is a pour over
 
-Delete rule: `.nullify` for all three — deleting hardware preserves the shots, just nulls the reference. `photoData` uses external storage, same pattern as `Bean.photoData` and `Shot.photoData`.
+Delete rule: `.nullify` for all three (`machineShots`, `grinderShots`, `brewerShots`) — deleting hardware keeps the entries and only clears their reference. `photoData` uses external storage, same pattern as `Bean.photoData` and `Shot.photoData`.
 
 ### 4.4 AppSettings
 
@@ -585,8 +629,8 @@ struct PourOverRecipe {
 
 | Enum              | Values                                                            | Where used                                |
 | ----------------- | ----------------------------------------------------------------- | ----------------------------------------- |
-| `Extraction`      | sour, perfect, bitter                                             | Shot.extraction; shows as colored pill    |
-| `Roast`           | light, medium, dark                                               | Bean.roast; pip color in `PSRoastBadge`   |
+| `Extraction`      | sour, perfect, bitter                                             | Shot.extraction; shows as coloured pill    |
+| `Roast`           | light, medium, dark                                               | Bean.roast; pip colour in `PSRoastBadge`   |
 | `BeanProcess`     | washed, natural, honey, wetHulled, other                          | Bean.process; "Other" reveals text input  |
 | `EquipmentKind`   | machine, grinder, brewer                                          | Equipment.kind                            |
 | `BrewMethod`      | espresso, pourOver                                                | Shot.method, AppSettings.logMethod; `label`, `entryNoun` ("shot"/"brew") |
@@ -596,7 +640,7 @@ struct PourOverRecipe {
 | `AppearanceMode`  | system, light, dark                                               | AppSettings.appearance                    |
 | `TemperatureUnit` | celsius, fahrenheit                                               | AppSettings.temperatureUnit; display only |
 
-Raw values are the stored form and never change. Screens show a `label` instead: `Extraction`, `Roast` and `BrewStrength` each spell theirs out (today the same words as the raw values), and the CSV export keeps the raw values. `TastingTag` exposes a `label: String` (capitalized rawValue, except "Tea-like" for `teaLike`, whose raw value is `tealike`) for display — the rawValue is lowercase so it persists cleanly. **Unknown raw values are silently dropped** on read via `compactMap(TastingTag.init(rawValue:))` — older shot records that referenced the previous tag set (Acidic / Bitter / Sour / Sweet / …) decode to an empty subset of the new set with no crash, no migration step, and no UI surfacing.
+Raw values are the stored form and never change. Screens show a `label` instead: `Extraction`, `Roast` and `BrewStrength` each spell theirs out (today the same words as the raw values), and the CSV export keeps the raw values. `TastingTag` exposes a `label: String` (capitalised rawValue, except "Tea-like" for `teaLike`, whose raw value is `tealike`) for display — the rawValue is lowercase so it persists cleanly. **Unknown raw values are silently dropped** on read via `compactMap(TastingTag.init(rawValue:))`, with no crash, no migration step and nothing shown.
 
 `TemperatureUnit` provides:
 - `label: String` — `"°C"` / `"°F"`, used as a unit suffix
@@ -604,17 +648,32 @@ Raw values are the stored form and never change. Screens show a `label` instead:
 - `display(celsius:) -> Double` — Celsius → user's chosen unit
 - `toCelsius(_:) -> Double` — inverse, applied on input
 
+### 4.7 Opening and saving the logbook
+
+`Pull_StateApp` opens the store through `LogbookStore.open`, with the app's one model list (`PullStateSchema`). When the `ModelContainer` can't be opened, SwiftData only reports an opaque load error, so `LogbookStore.failure(of:storeAt:schema:)` examines the file itself, read-only:
+
+- **Unreadable** — the file's bytes can be read but it isn't a store this version can use: Core Data rejects it (not in the correct format, `NSFileReadCorruptFileError`; SQLite `SQLITE_CORRUPT` / `SQLITE_NOTADB`; a store-type, schema or migration error), or it is a store of a model this version can't migrate from. The store files (`default.store`, `-shm`, `-wal`, and the external-storage folder) are moved into a timestamped `Unreadable-<seconds>` folder beside it and a fresh store is created. `RootView` shows a one-time **"Logbook reset"** alert: *"Pull State couldn't read its saved logbook, so it started a new, empty one. The old files were kept on this device, not deleted."*
+- **Unavailable** — anything else: the file is missing, can't be read right now (no permission, file protection while the device is locked, an I/O error), or the disk is full. Nothing is moved. The app runs on an in-memory store for the session, skipping onboarding, and shows **"Logbook unavailable"**: *"Pull State couldn't open your logbook right now. Nothing was deleted. Entries you add won't be saved until you close Pull State and open it again."*
+
+If a fresh store can't be created after moving the old one aside, the app also runs in memory and the alert says both. A crash loop on launch is never acceptable. `StoreOpenTests` covers each path on real files, and opens a store written by the App Store release (WIKI.md §5).
+
+Every save of the SwiftData context goes through one of two helpers, never a bare `try? context.save()`:
+
+- **`saveOrRollBack()`** — for something the user did: saving a form, an entry, a recipe or a recipe-prompt answer, deleting, bulk editing, the backfill offer, finishing onboarding. If the save fails, every unsaved change is discarded (so the screens show what is stored and a second try can't store anything twice) and it returns false. The screen then stays where it is, with the user's input still in its form, and shows `psSaveFailedAlert`: *"Couldn't save — Your changes are still on screen. Please try again."* The alert opens `EntrySaver.alertSpacing` after the failure, so it never collides with the alert or dialog whose button started the save.
+- **`saveQuietly()`** — housekeeping nobody waits on: the settings row on first launch, deleting an emptied "Unknown" bean, the LOG tab's method, the tip-jar mirror. A failure keeps the changes pending for the next save and shows nothing.
+
+
 ---
 
-## 5. UI / UX Decisions
+## 5. UI and UX decisions
 
 ### 5.1 Design system
 
-Two color palettes (`PSPalette.light`, `PSPalette.dark`) with hand-picked warm-leather tokens — page, surface, surfaceAlt, card, line, lineStrong, ink, inkSoft, inkMuted, accent, accentDeep, accentSoft, good, bad, chrome, plus two placeholder stripe colors, the page background's two washes (washWarm, washDeep), the active Bitter pill (bitter) and the three roast pips (roastLight, roastMedium, roastDark). The accent is the espresso-crema orange `#C8794A` (light) / `#D88B5A` (dark). Views take every colour from the palette, never a hex value of their own.
+Two colour palettes (`PSPalette.light`, `PSPalette.dark`) with hand-picked warm-leather tokens — page, surface, surfaceAlt, card, line, lineStrong, ink, inkSoft, inkMuted, accent, accentDeep, accentSoft, good, bad, chrome, plus two placeholder stripe colours, the page background's two washes (washWarm, washDeep), the active Bitter pill (bitter) and the three roast pips (roastLight, roastMedium, roastDark). The accent is the espresso-crema orange `#C8794A` (light) / `#D88B5A` (dark). Views take every colour from the palette, never a hex value of their own.
 
 Shapes: `PSRadius` holds the shared corner radii (`card` 14 pt for cards, full-width buttons and grouped sections; `panel` 12 pt for summaries, notices and dropdown lists), and `.psCardChrome(fill:stroke:radius:lineWidth:)` draws the usual panel look (a fill, card by default, with a hairline edge, line by default) on one continuous rounded rectangle. One-off shapes keep their own number.
 
-Active palette is delivered via SwiftUI environment (`\.psPalette`), resolved against the current color scheme. Every reusable component reads it from environment, so no view passes the palette down the tree.
+Active palette is delivered via SwiftUI environment (`\.psPalette`), resolved against the current colour scheme. Every reusable component reads it from environment, so no view passes the palette down the tree.
 
 ### 5.2 Typography
 
@@ -624,7 +683,7 @@ Active palette is delivered via SwiftUI environment (`\.psPalette`), resolved ag
 
 Sizes are explicit points rather than system text styles. `PSFont` scales each size with the user's Dynamic Type setting via `UIFontMetrics(forTextStyle: .body)`, capped at 1.5× so the fixed-size chrome (tab bar, 48 pt nav-bar icon buttons, the guided flow's stopwatch and input tiles) stays usable at accessibility sizes. (`Font.system(size:)` alone would be a fixed size.)
 
-**Dates** follow the phone's region and its 12/24-hour setting through `PSFmt` (`Date.FormatStyle` on the autoupdating locale). Shot cards show the date and time, uppercased ("OCT 27, 2026 · 8:05 AM" in the US, "27 OCT 2026 · 08:05" in the UK); the shot detail adds seconds; Hardware "Date added" is the date alone; bean roast and purchase dates use the long style ("October 27, 2026"); rating-chart labels are month and day ("10/27" / "27/10"). Month names are English because the app is English-only. The CSV export alone uses a fixed ISO pattern (`yyyy-MM-dd HH:mm`) so spreadsheets parse it (§10.3).
+**Dates** follow the phone's region and its 12/24-hour setting through `PSFmt` (`Date.FormatStyle` on the autoupdating locale). Shot cards show the date and time, uppercased ("OCT 27, 2026 · 8:05 AM" in the US, "27 OCT 2026 · 08:05" in the UK); the shot detail adds seconds; Hardware "Date added" is the date alone; bean roast and purchase dates use the long style ("October 27, 2026"); rating-chart labels are month and day ("10/27" / "27/10"). Month names are English because the app is English-only. The CSV export alone uses a fixed ISO pattern (`yyyy-MM-dd HH:mm`) so spreadsheets parse it (§3.5.2).
 
 ### 5.3 Reusable components
 
@@ -636,10 +695,10 @@ Defined in `Views/Components/` and used everywhere:
 - `PSPill` — capsule button with neutral/sour/perfect/bitter tone palette
 - `PSStars` — interactive or read-only star rating; VoiceOver reads one "Rating" element ("Not rated" at 0) that is adjustable when interactive, and each star is 44 pt tall to tap without looking bigger
 - `PSPlaceholder` — diagonal-stripe Canvas, shown where a photo is missing
-- `PSPhotoThumb` — square thumbnail that decodes `Data?` into a `UIImage` and falls back to `PSPlaceholder` when the data is missing or undecodable; used by every photo display in the app (overview rows, Source pickers, detail-view hero photos, edit cards). Decoding goes through `Utilities/PSThumbnailCache.swift`: off the main actor, downsampled with ImageIO to 320 px (thumbnails) or 1700 px (`hero: true`), and cached by content hash (at most 400 images and 64 MB of decoded bitmaps), so list rows never decode full-size JPEGs on the main thread. The hash covers every byte, so each thumbnail makes its keys once per photo and keeps them in state rather than hashing on every redraw; a cache hit still paints in the first frame. The image is rendered with `.scaledToFit()` so any non-square photo sits as a centered rectangle inside the square slot with transparent space around it — no overflow into adjacent text
-- `PSPhotoCropSheet` — full-screen square-crop UI shown after every photo pick or capture (see §14)
+- `PSPhotoThumb` — square thumbnail that decodes `Data?` into a `UIImage` and falls back to `PSPlaceholder` when the data is missing or undecodable; used by every photo display in the app (overview rows, Source pickers, detail-view hero photos, edit cards). Decoding goes through `Utilities/PSThumbnailCache.swift`: off the main actor, downsampled with ImageIO to 320 px (thumbnails) or 1700 px (`hero: true`), and cached by content hash (at most 400 images and 64 MB of decoded bitmaps), so list rows never decode full-size JPEGs on the main thread. The hash covers every byte, so each thumbnail makes its keys once per photo and keeps them in state rather than hashing on every redraw; a cache hit still paints in the first frame. The image is rendered with `.scaledToFit()` so any non-square photo sits as a centred rectangle inside the square slot with transparent space around it — no overflow into adjacent text
+- `PSPhotoCropSheet` — full-screen square-crop UI shown after every photo pick or capture (see §11)
 - `PSNavBar` — top bar with leading and trailing slots. `large: true` is the tab-screen style (48 pt `PSIconBtn`s in a row, 32 pt serif title underneath; History's Select is a `PSNavTextButton`, so tab-screen controls match the sub-pages'). The default compact style is for sub-pages (detail pages, add forms) and is sized by `PSNavMetrics` so the back arrow is easy to hit and the title easy to read: 48 pt round buttons, 22 pt semibold title, 21 pt text actions. A small custom `Layout` centres the title on the bar, or between the controls when one side is too wide, so it never runs under a button (it shrinks to 70 % and then truncates as a last resort). Its controls are shared components: `PSNavBackButton` (round chevron), `PSNavCloseButton` (round ✕ for the About, Recipe and guided-brew sheets), `PSNavTextButton` (Edit / Cancel / Save / Close; accent, or `muted` grey; 44 pt tall hit area) and `PSNavSaveButton` (filled capsule used while editing; `title:` makes it the crop screen's Done). The Filter, Sort and bulk-edit sheet headers and the photo crop screen use the same sizes
-- `PSTabBar` — custom rounded chrome bar; the Beans tab uses a Canvas-drawn three-bean cluster (`BeanIcon`); the Hardware tab uses `cup.and.saucer.fill`. The LOG item is a tap-and-hold control rather than a `Button` (§2)
+- `PSTabBar` — the custom rounded tab bar and its icons (§2.1); the LOG item is a tap-and-hold control rather than a `Button` (§2.2)
 - `LogMethodMenu`, `LogMethodMenuLayer`, `LogTabTapDetector`, `LogTabAnchorKey` (`LogMethodMenu.swift`) — the LOG tab's Espresso / Pour Over menu, the layer that places it above the tab bar and closes it on an outside tap, and the plain tap-timing rule (double tap within 0.35 s, hold 0.4 s; §2)
 - `PSRoundButton` — the round icon button (symbol on a filled circle with a hairline ring; `standard`, `close` and `remove` styles), behind `PSIconBtn`, `PSNavCloseButton` and both remove-photo ✕s; whatever the circle's size, its tap area is at least 44 pt (`psHitArea`). The steppers keep their own buttons
 - `PSIconBtn` (requires an accessibility `label`), `PSToggle` (accessibility-represented as a real `Toggle`; its `label` is required, and its tap area is 44 pt tall), `psHitArea` (grows a small control's tap area without changing its layout or look), `PSRoastBadge`, `IconChip`, `StatCard`, `PSSection` (section label + content, used by every detail/add screen)
@@ -653,8 +712,8 @@ Defined in `Views/Components/` and used everywhere:
 - `PSFlowLayout` — custom `Layout` for tag clouds. `alignment: HorizontalAlignment` parameter (`.leading` default; supports `.center` and `.trailing`) is set per-callsite — the rating block's Tasting notes use `.center`, Process pills in the Bean form use the default `.leading`. Two-pass placement: first pass groups subviews into lines by width, second pass places each line with the requested horizontal alignment. Both passes break lines by one rule against the same proposed width, so every line holds as many items as fit and the cloud is drawn exactly as measured (`PSFlowLayoutTests`).
 - `PSPageBackground` — radial-gradient warm wash, full screen
 - `PSLabeledField`, `PSCombobox` — a labelled text field, and a labelled free-text field with a filtered suggestions dropdown whose pick can fill a related field (onboarding's Hardware and Bean pages, the Add Hardware form)
-- `PSContentColumn` — caps content to 560pt centered (iPad layout)
-- `PSPhotoSourceMenu` — universal photo entry point (§14): action sheet over Take Photo / Choose from Photos, falls back to Photos-only when the camera is unavailable
+- `PSContentColumn` — caps content to 560pt centred (iPad layout)
+- `PSPhotoSourceMenu` — universal photo entry point (§11): action sheet over Take Photo / Choose from Photos, falls back to Photos-only when the camera is unavailable
 - `PSEditablePhotoHeader` — the square photo header used at the top of every add/edit form (Bean add, Bean detail edit, Hardware add, Hardware detail edit, Shot detail edit). Composes `PSPhotoThumb` (or `PSPlaceholder` when no photo is set) with a bottom-right pencil button wired to `PSPhotoSourceMenu`, plus an ✕ remove button that appears alongside the pencil whenever a photo is set. Hit area is ≥ 44 pt; the pencil is visually subtle (palette surface circle + line stroke) but findable
 - `PSSegmentedSwitch` — the capsule segmented control for Temperature (Celsius / Fahrenheit) and Appearance (System / Light / Dark), in both About and Onboarding; VoiceOver marks the chosen option selected
 - `PSAttentionGlow` — repeating accent glow (a `PhaseAnimator` cycling a tinted, stroked, softly shadowed rounded rect every 1.1 s) drawn behind something that still needs setting up; a steady highlight under Reduce Motion. Used by `PickerRow(pulse:)` on the Source card's empty rows (§3.1.3)
@@ -673,7 +732,7 @@ Guided-flow pieces in `Views/Guided/` (§3.1.1):
 - `GuidedPage.swift` — the page frame: a scrolling body with the round next arrow pinned in a footer (`GuidedScrollPage`, `GuidedNextButton`; `centred: true` sits a short page as a group a little above the middle, §3.1.1), primary and secondary buttons, the lead line, numbered instructions, footnotes and stat strips; `GuidedProgressDots` in `GuidedBrewSheet`
 - `Inputs/PSStopwatch.swift` — the stopwatch face (§6)
 - `Inputs/`: `PSWeightTile`, `PSKettleTile`, `PSGaugeTile` on `PSInputTileChrome` — square input tiles: a label, a line drawing (scale, kettle, pressure gauge with a needle), the value, a hint and a cue line ("hold & slide · tap to type", then "slide up or down · release to set" while sliding). The value keeps its design size at large text sizes so it never outgrows the tile. The kettle tile shows the user's unit (0.5 °C or 1 °F steps) and stores Celsius; the gauge steps 0.1 bar
-- `Inputs/DragAdjust.swift` — `.psDragAdjust`, the hold-and-slide gesture of the tiles: hold 0.25 s, then slide anywhere on screen; up raises the value, down lowers it. Moving more than 10 pt before the hold is up leaves the touch to the page, which scrolls. The touch is decided by one UIKit recognizer, `HoldSlideGesture` (§15.9). Slow movement moves one step per 10 pt; faster movement speeds up smoothly (up to 25× at 1500 pt/s), and a change of direction starts precise again. A tap opens a typed prompt instead. While sliding, the tile grows slightly (not under Reduce Motion), the page doesn't scroll and the sheet can't be swiped away. Haptics: an impact on entering, a selection tick per step, a firmer knock at either end of the range. VoiceOver gets an adjustable element whose value includes the tile's hint (swipe up or down, about 100 steps across the range, or the matching stepper's step where one is given); a double-tap opens the typed prompt. The pure math is `DragAdjuster` (tuning in `DragAdjustTuning`), unit-tested
+- `Inputs/DragAdjust.swift` — `.psDragAdjust`, the hold-and-slide gesture of the tiles: hold 0.25 s, then slide anywhere on screen; up raises the value, down lowers it. Moving more than 10 pt before the hold is up leaves the touch to the page, which scrolls. The touch is decided by one UIKit recogniser, `HoldSlideGesture` (WIKI.md §6.6). Slow movement moves one step per 10 pt; faster movement speeds up smoothly (up to 25× at 1500 pt/s), and a change of direction starts precise again. A tap opens a typed prompt instead. While sliding, the tile grows slightly (not under Reduce Motion), the page doesn't scroll and the sheet can't be swiped away. Haptics: an impact on entering, a selection tick per step, a firmer knock at either end of the range. VoiceOver gets an adjustable element whose value includes the tile's hint (swipe up or down, about 100 steps across the range, or the matching stepper's step where one is given); a double-tap opens the typed prompt. The pure math is `DragAdjuster` (tuning in `DragAdjustTuning`), unit-tested
 - `Inputs/ValueEntryPrompt.swift` — `.psValueEntry`, the typed-value alert (decimal pad prefilled with the value, "Set" / "Cancel", a line such as "In g, from 0 to 1500."); also used by `StepperValueRow`. `ValueEntryParser` accepts "," or "." and a leading "~", clamps to the range and rounds to the field's decimals
 - `Steps/` — one view per page; `GuidedPlanSheet.swift` is Setup's plan editor; `GuidedIllustrations.swift` holds the decorative line drawings (rinse, drawdown, puck prep), hidden from VoiceOver
 
@@ -681,28 +740,24 @@ Slider note: `SliderField` (in `Views/Log/`) does its own gesture handling — a
 
 Two safety properties hold simultaneously:
 
-- **Tap-to-jump is disabled.** Once the recognizer has seen ≥4 pt of movement it checks the touch's start x against the rendered thumb center (`max(9, min(trackWidth - 9, trackWidth * fraction))` — clamped to the visible thumb position even at the slider extremes). If the start lands outside `halfThumb + forgiveness` (9 + 12 pt, i.e. ±21 pt of the thumb center), the gesture is latched inactive and ignored for the remainder of that drag — taps far from the thumb do nothing.
-- **Vertical scroll passes through.** The recognizer allows simultaneous recognition with the parent `UIScrollView`'s pan, and it **fails itself** unless the first 4 pt of movement are predominantly horizontal (`|dx| > |dy|`). Vertical drags that start on a slider track therefore scroll the page normally — the Manual Log and Shot-edit Settings cards never trap finger drags on the slider rows.
+- **Tap-to-jump is disabled.** Once the recogniser has seen ≥4 pt of movement it checks the touch's start x against the rendered thumb centre (`max(9, min(trackWidth - 9, trackWidth * fraction))` — clamped to the visible thumb position even at the slider extremes). If the start lands outside `halfThumb + forgiveness` (9 + 12 pt, i.e. ±21 pt of the thumb centre), the gesture is latched inactive and ignored for the remainder of that drag — taps far from the thumb do nothing.
+- **Vertical scroll passes through.** The recogniser allows simultaneous recognition with the parent `UIScrollView`'s pan, and it **fails itself** unless the first 4 pt of movement are predominantly horizontal (`|dx| > |dy|`). Vertical drags that start on a slider track therefore scroll the page normally — the Manual Log and Shot-edit Settings cards never trap finger drags on the slider rows.
 
-The recognizer resets on touch end, so each fresh touch is re-evaluated.
+The recogniser resets on touch end, so each fresh touch is re-evaluated.
 
 ### 5.4 Decisions worth flagging
 
 - **No Form / List**. The whole app uses `ScrollView` + `VStack` + cards because the design language doesn't match the iOS Form aesthetic and because the warm page background needs to bleed into the empty space around the cards.
-- **No third-party deps.** First-party Apple frameworks only (per `CLAUDE.md`).
-- **Photos** go through `PSPhotoSourceMenu` everywhere, never `PhotosPicker` directly. The menu wraps `PhotosPicker` for the library path and a `UIImagePickerController` `UIViewControllerRepresentable` for the camera path, then routes both through `PSPhotoCropSheet` so every saved JPEG is square. Required Info.plist keys (`NSCameraUsageDescription`, `NSPhotoLibraryUsageDescription`) are set as `INFOPLIST_KEY_*` build settings on both Debug and Release configurations.
-- **No force unwraps** in shipped code; optionals are unwrapped via `if let` / `guard`.
-- **iOS / iPadOS only.** `SUPPORTED_PLATFORMS` is `iphoneos iphonesimulator` and the device family is iPhone + iPad; there are no macOS/visionOS conditionals in the code. `.navigationBarBackButtonHidden(true)` is never used (it silently kills the swipe-back gesture). iPhone runs in portrait only; iPad in every orientation (§2).
-- **Swift 6 language mode** with `SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor`, so nothing repeats `@MainActor`. Pure value types (they touch no model, view or UIKit object: the enums, `Recipe`, `PourOverRecipe`, `PourStep`, the plans, the prompt values and evaluators, `HardwareCatalog`, `PourEditing`, the guided flow's schedule and targets) are marked `nonisolated`, plus `Sendable` when they hold values, so they can be used from any actor and in tests without hopping to the main actor. Types that build or read models (`EntryDraft`, `ShotCSV`, `EntrySaving`) stay on the main actor.
-- **Rules as plain values.** The logging rules (plans, the one-button timeline, page order, cues, pour editing, prompt decisions, the drag math, the LOG tab's tap timing) are plain types in `Utilities/` or beside their view, with no SwiftUI state, so the unit tests cover them directly (WIKI.md §5).
+- **iPhone and iPad only.** No macOS or visionOS version. iPhone runs in portrait only, iPad in every orientation (§2.4).
+- **Select all on focus.** Tapping a single-line field that already holds a value selects it, so the first keystroke replaces it (`SelectAllOnFocus`, WIKI.md §6.2). The notes editors are left alone, so a keystroke never erases a whole note.
 
 ---
 
-## 6. Guided Timer (Stopwatch)
+## 6. Guided timer (stopwatch)
 
 The guided flow (§3.1.1) times an entry with one button: the stopwatch face on the timed pages. Each tap ends a phase, so the user never has to find the right button mid-pour. Manual Log has no timer; its times are typed (§3.1.2).
 
-### One-button timeline
+### 6.1 One-button timeline
 
 `BrewTimeline` (`Utilities/GuidedBrew.swift`) records the taps as seconds from the start:
 
@@ -723,11 +778,11 @@ So espresso takes 3 taps and pour over n + 3 (6 with the default 3 pours). Each 
 
 **Recorded times.** Pour over: the bloom time (the 2nd tap), each pour's end time, and the total brew time (the last tap). Espresso: the pre-infusion (the 2nd tap) and the pull time, **counted from the first drip** to the stop. On the last tap they are copied into the entry rounded to 0.1 s (`EntryDraft.apply(timeline:)`), and the recipe prompts compare the same rounded values. The entry's date is the moment of the first tap.
 
-### The clock
+### 6.2 The clock
 
-Elapsed time comes from the wall clock (`Date` of the first tap), not from a ticking counter, so it stays right when the app is in the background or the phone is locked and unlocked mid-brew. The face redraws with `TimelineView(.animation)` only while the clock runs, so nothing ticks before the start or after the stop. The screen stays awake for the whole sheet (§15.6).
+Elapsed time comes from the wall clock (`Date` of the first tap), not from a ticking counter, so it stays right when the app is in the background or the phone is locked and unlocked mid-brew. The face redraws with `TimelineView(.animation)` only while the clock runs, so nothing ticks before the start or after the stop. The screen stays awake for the whole sheet (WIKI.md §6.4).
 
-### The stopwatch face
+### 6.3 The stopwatch face
 
 `PSStopwatch` (`Views/Guided/Inputs/`): a round face with 60 faint ticks, 260 pt across (`baseDiameter`) and growing with the page height up to 340 pt (`maxDiameter`) on tall phones, smaller where the page is short; it has a seconds hand (one turn a minute) and a short minutes hand (one turn an hour), behind a large digital time — "0:45.3" (tenths, truncated) under ten minutes, then "12:05" (`StopwatchGuide.format`). A title sits above the time, a subtitle under it, and under that the green window's time in words behind a small green dot, the **target line** (`GuidedCues`). The face keeps no clock of its own: `GuidedBrewModel` gives it the elapsed time and whether it runs. The hands keep moving under Reduce Motion, because they carry information. A tap anywhere on the face counts, with a heavy impact haptic.
 
@@ -759,7 +814,7 @@ The pour over schedule is absolute from the start, as in the recipe: an early or
 
 ---
 
-## 7. Rating, Extraction, Strength & Tasting Notes
+## 7. Rating, extraction, strength and tasting notes
 
 Every entry is rated with one shared block, `EntryRatingFields` (`Views/Components/`), used by Manual Log, the guided Rate page and Shot edit, so the three always look and behave alike. Top to bottom, in the order a cup is judged:
 
@@ -770,25 +825,25 @@ Every entry is rated with one shared block, `EntryRatingFields` (`Views/Componen
 
 The single-select rows clear back to "not specified" when the active pill is tapped again. All four are optional.
 
-### Extraction
+### 7.1 Extraction
 
 Single-select pill row with three values: **Sour** (red), **Perfect** (green), **Bitter** (deep brown). The active state uses a tone-specific background. `Shot.extractionRaw` stores `.rawValue`; nil means "not specified" (allowed). The History filter uses the same tones and supports filtering by extraction.
 
-### Strength (pour over)
+### 7.2 Strength (pour over)
 
-Single-select pill row with three neutral-toned values: **Thin**, **Right**, **Heavy** — how the body of a pour over came out, which the extraction pill doesn't say. `Shot.strengthRaw` stores `BrewStrength.rawValue`; nil means "not specified". Espresso entries never have one (the row is hidden for them and logging never stores one). Brew detail shows it as "Strength: Right" after the extraction pill; the History filter has a Strength row while a brew exists (§3.8); the CSV export has a Strength column (§10.3).
+Single-select pill row with three neutral-toned values: **Thin**, **Right**, **Heavy** — how the body of a pour over came out, which the extraction pill doesn't say. `Shot.strengthRaw` stores `BrewStrength.rawValue`; nil means "not specified". Espresso entries never have one (the row is hidden for them and logging never stores one). Brew detail shows it as "Strength: Right" after the extraction pill; the History filter has a Strength row while a brew exists (§3.8); the CSV export has a Strength column (§3.5.2).
 
-### Tasting tags
+### 7.3 Tasting tags
 
-Eleven values: **Chocolate, Caramel, Fruity, Citrus, Floral, Nutty, Smoky, Earthy, Berry, Sweet, Tea-like**. Multi-select via flow-laid pills. Active state is filled with the accent color. Stored as `[String]` of lowercase raw values; the convenience `tags: [TastingTag]` getter maps them back via `compactMap`, so any unrecognized rawValue (e.g. a tag from a previous tag-set version) is silently dropped without a crash and without surfacing a migration prompt.
+Eleven values: **Chocolate, Caramel, Fruity, Citrus, Floral, Nutty, Smoky, Earthy, Berry, Sweet, Tea-like**. Multi-select via flow-laid pills. Active state is filled with the accent colour. Stored as `[String]` of lowercase raw values; the convenience `tags: [TastingTag]` getter maps them back via `compactMap`, so a raw value the app doesn't know is skipped without a crash.
 
 The History filter sheet exposes the same pills as a multi-select group. Selecting more than one applies an **AND match** — only shots whose tag set is a superset of the selected tags pass.
 
-All of these are intentionally small and fixed for v1 — no custom tags. This keeps filtering clean and keeps tagging from becoming a categorization chore.
+The list is small and fixed — no custom tags. This keeps filtering clean and keeps tagging from becoming a chore.
 
 ---
 
-## 8. Bean Bag Numbering
+## 8. Bean bag numbering
 
 Every Bean has a `bagNumber: Int`. The next number is held on `AppSettings.nextBagNumber`, starting at **1** for a fresh install. Every new bean (the Add Bean form, onboarding, the bean-name prompt on save, the "Unknown" bean a delete files shots under) takes its number from `AppSettings.takeNextBagNumber()`, which advances the counter. Without a settings row the number is one above the highest bag, so a number is never handed out twice.
 
@@ -798,87 +853,11 @@ The bag # appears on bean rows, bean detail header, and on every shot card and s
 
 ---
 
-## 9. Hardware Tracking
-
-Three kinds of equipment (machine, brewer, grinder) via the `EquipmentKind` enum on a single `Equipment` model. Per-instance shot count is computed live from the inverse relationship — no denormalized counter to keep in sync.
-
-The Hardware tab shows machines, brewers and grinders in three sections, with a per-section "+ Add" affordance (§3.4). Tapping a card pushes `HardwareDetailView` with photo placeholder, live shot count, date added (`createdAt`), and a delete button.
-
-Delete behavior: cascade rule is `.nullify`. Past shots stay in History but their `machine` / `brewer` / `grinder` reference becomes nil. The detail's confirmation message tells the user this so deletion doesn't feel destructive.
-
----
-
-## 10. About Sheet
-
-Presented from the `…` icon in any tab's nav bar. Large detent over `palette.surface`. Custom × close button (top-right) on top of the standard sheet drag handle.
-
-Layout (top to bottom):
-
-1. App logo — `Image("badc0ffe-logo")` from the asset catalog (max 160 pt wide, `.scaledToFit()`)
-2. Title "Pull State" + version line read from `CFBundleShortVersionString`
-3. Identity card — Built by, Website (tappable `Link` to badc0ffe.net), Contact (tappable `mailto:` `Link`), GitHub (tappable `Link`), **Temperature** (Celsius/Fahrenheit) and **Appearance** (System/Light/Dark), both `PSSegmentedSwitch`es, **Recipe Suggestions** (toggle), **Export Shots** (`ExportShotsRow`, §10.3)
-
-The sheet is split by section: `AboutSheet` (header, settings card, footer), `ExportShotsRow`, `WipeDataSection` and `TipJarSection`, all in `Views/About/`.
-4. **Wipe Data** button (§10.3)
-5. Tip jar (see below)
-6. Tagline footer on `surfaceAlt`
-
-### 10.1 In-App Purchase — Tip Jar
-
-- **Product ID:** `com.badc0ffe.pullstate.tip`
-- **Type:** Non-Consumable
-- **Price:** $2.99 (display price loaded from StoreKit when available)
-- **Title:** "Buy Me a Coffee"
-
-Implemented via **StoreKit 2**, async/await, in `Utilities/StoreManager.swift` — an `@Observable` class (main actor, the default isolation) with **one app-wide instance** created in `Pull_StateApp` and injected with `.environment(store)`. On init it starts a `Transaction.updates` listener (so Ask-to-Buy approvals, interrupted purchases and refunds are observed and finished even when the About sheet is closed) and derives `tipEntitled` from `Transaction.currentEntitlements`. The product (its display price) is requested only when the About sheet opens or a purchase starts. Verification uses `Transaction.verified` and discards unverified results. A failed product load (offline, product not yet live) is not an error: the price pill is hidden, the button is disabled, and the subtitle reads "The tip jar isn't available right now."
-
-State persistence: on a verified purchase, `AppSettings.hasTipped` flips true. The button visually flips to a checkmark + "Thanks for the coffee!" + "Means the world. Now back to dialing in." It stays in this state across launches, until the purchase is refunded.
-
-`StoreManager.hasPriorEntitlement()` walks `Transaction.currentEntitlements` for the tip product. The About sheet's `.task` calls it on appear and copies the result into `settings.hasTipped`, and the sheet also mirrors `store.tipEntitled` into it (saving the context) whenever it flips — both ways, so the tipped state comes back on a fresh install or after wiping local data without a re-purchase, and a refund clears it. **Restore Purchases** calls `AppStore.sync()` then re-reads entitlements; a cancelled sign-in is reported as cancelled, not failure.
-
-**No features are gated behind the IAP** — per the project's design rules. It's purely a tip jar.
-
-### 10.2 Local StoreKit testing
-
-`Resources/PullState.storekit` defines the product locally so the purchase sheet works in the Simulator without setting it up in App Store Connect. The shared **Pull State** scheme references it (Run → Options → StoreKit Configuration), so it is active for every Debug run out of the box. The file is excluded from the app target (a membership exception in `project.pbxproj`), so it is never copied into the app; when the live product exists in App Store Connect with the same ID, the live store takes over automatically — no code change.
-
-### 10.3 Your data — export and wipe
-
-Both live right under the settings rows, above the tip jar.
-
-**Export Shots** — the last row of the settings card, laid out like Recipe Suggestions with a share icon (`square.and.arrow.up`, accent; muted when there are no shots) where the toggle would be; the whole row is the button. Tapping it asks first:
-
-- with shots: *"Export N shots as a CSV table?"* — "Creates PullState-Shots-YYYY-MM-DD.csv, a table you can save to Files, send, or open in Excel, Numbers or Google Sheets. Photos aren't included." — **Cancel** / **Export**
-- with none: *"No shots to export yet"* — "Log a shot first, then export your history here." — **OK**
-
-On **Export** the CSV is written with `ShotCSV.writeFile` to a temporary `Export/` folder (emptied first, so only the newest export is kept; iOS purges tmp on its own) and, ~0.45 s later once the alert has gone, `ShareSheetPresenter` (`Utilities/ShareSheet.swift`, a documented UIKit exception — §15.5) opens the system share sheet on that **file URL**, anchored to the row so the iPad popover points at it. Sharing a real file rather than in-memory data is what makes Files keep the name and `.csv` extension and makes Mail and Messages attach a file instead of pasting the table as text (1.5 build 202610302343 used a `ShareLink` with a `DataRepresentation`, which did exactly that). If writing the file fails, "Couldn't create the export file. Please try again." appears right under the Export Shots row. Format (`ShotCSV`, unit-tested):
-
-- RFC 4180: comma-separated, fields containing a comma, quote or line break are quoted with inner quotes doubled, CRLF line endings; a UTF-8 byte-order mark first so Excel on Windows reads accents and "°" correctly
-- One header row, then one row per shot, **oldest first**. Columns: Date (`yyyy-MM-dd HH:mm`, POSIX/Gregorian, device time zone; fixed on purpose so spreadsheets parse it, unlike the regional dates on screen, §5.2), Bean, Bag #, Roaster, Machine, Grinder, Grind, Dose (g), Yield (g), Ratio (1:x), Water Temp (°C or °F — the user's chosen unit, named in the header), Pre-Infusion Pressure (bar), Pre-Infusion Time (s), Pull Pressure (bar), Pull Time (s), Extraction, Tasting Notes (`; `-separated), Rating, Paper Filter (Yes/No), Notes. Numbers use a `.` decimal point (one decimal, ratio two)
-- Ten pour over columns follow Notes: **Method** (Espresso / Pour Over), **Brewer**, **Water (g)**, **Bloom Water (g)**, **Bloom Time (s)**, **Pours**, **Total Brew Time (s)**, **Pour Weights (g)**, **Pour Times (s)**, **Strength**. They come after the espresso columns so those keep their positions. Water, bloom water and the times are whole numbers. Pour Weights lists each pour's cumulative scale reading, `; `-separated ("125; 210; 300"); Pour Times lists each pour's end time to 0.1 s the same way, an unrecorded pour leaving its place empty ("80.0; ; 150.0"), and the cell is empty when no pour time was recorded. Strength is Thin / Right / Heavy. A brew leaves Yield, the pressures, Pre-Infusion Time, Pull Time and Paper Filter empty and its Ratio is water / dose; an espresso shot leaves the pour over columns empty; unrecorded optional values are empty
-- Missing values are empty cells: no bean / machine / grinder, no extraction, a zero dose (no ratio), and **unrated shots (rating 0) leave Rating blank** rather than "0"
-- Free-text cells that start like a spreadsheet formula (`=`, `+`, `-`, `@`, tab, carriage return) get a leading apostrophe, so a note such as "-1 step finer" stays text (Excel hides the apostrophe) and nothing in a note can run as a formula
-- Photos are not exported
-
-**Wipe Data** — a red-outlined button directly under the settings card. Tapping it opens a `confirmationDialog` *"Wipe data — Choose what to delete. You'll be asked to confirm twice before anything is removed."* with three destructive choices (`WipeScope`, `Utilities/DataWiper.swift`):
-
-| Choice | Deletes | Keeps |
-|---|---|---|
-| **Shots only** | every shot and shot photo | beans, recipes, hardware, settings, bag counter |
-| **Shots, beans & hardware** | all shots, beans (with recipes and photos) and hardware | settings; `nextBagNumber` restarts at 1 |
-| **Everything (full reset)** | all of the above, and every setting back to first-launch values (appearance System, °C, recipe suggestions on, tip state cleared — re-derived from StoreKit next time About opens) | nothing; `hasCompletedOnboarding` flips off and the app returns to onboarding |
-
-Two alerts follow in a row: first a scope-specific one ("Delete all shots?" / "Delete shots, beans & hardware?" / "Reset everything?") whose message states the counts and ends "Export your shots first if you want a copy." — **Cancel** / **Continue**; then *"Are you sure? This can't be undone."* — **Cancel** / **Wipe Shots** · **Wipe Data** · **Reset Everything**. Each dialog is presented ~0.45 s after the previous one closes so presentations never collide. Models are fetched and deleted one by one (not a batch delete) so relationship rules run and external-storage photos are removed with them. Every scope wipes while the sheet is still open (`WipeDataSection`). A partial wipe then shows "Shot history wiped." / "Shots, beans and hardware wiped." under the button; a full reset deletes and resets everything except the onboarding flag, closes the sheet, and flips `hasCompletedOnboarding` off a moment later (`DataWiper.returnToOnboarding`), so the switch to onboarding never happens under an open sheet. A wipe that can't be saved changes nothing (every unsaved change is discarded, so no later save can commit half a wipe), leaves the sheet open and says "Couldn't wipe your data. Please try again." under the button.
-
-The wipe runs while the four tab screens are still mounted, and SwiftUI can redraw a list card for a model the same save just deleted (a Hardware card is invalidated because its shot count changed, then redrawn before the list drops it). Ordinary attributes still read their last values, but photos are external storage and loaded lazily, and loading one for a deleted model is a fatal SwiftData error. 1.5 build 202610302343 crashed exactly there on **Everything** (and **Shots, beans & hardware** did too whenever hardware had photos). So every view reads photos through the models' `photo` accessor, which returns nil once `PersistentModel.isDetached` (deleted and saved) — see §4. `LiveDeleteTests` runs every scope, plus single deletes, under the real `RootView` in a window over an on-disk store with photos.
-
----
-
-## 11. User preferences (Appearance + Temperature unit)
+## 9. User preferences (appearance and temperature unit)
 
 Two app-wide preferences live on `AppSettings` and are pushed into the SwiftUI environment by `MainTabView`, so deep child views read them without prop drilling.
 
-### 11.1 Appearance (Dark / Light / System)
+### 9.1 Appearance (Dark / Light / System)
 
 `AppearanceMode` is a three-value enum on `AppSettings`. `RootView` reads it and applies `.preferredColorScheme(...)` to the entire scene:
 - `.system` → no override (`nil`), follows OS
@@ -887,7 +866,7 @@ Two app-wide preferences live on `AppSettings` and are pushed into the SwiftUI e
 
 Both `PSPalette.light` and `PSPalette.dark` are hand-tuned with separate hex values for every token (not a `colorScheme`-conditional opacity hack). The active palette is resolved via `PSPalette.resolve(for: ColorScheme)` and pushed into `EnvironmentValues.psPalette`.
 
-### 11.2 Temperature unit (Celsius / Fahrenheit)
+### 9.2 Temperature unit (Celsius / Fahrenheit)
 
 `TemperatureUnit` is stored on `AppSettings.temperatureUnitRaw` (default `"celsius"`). `MainTabView` exposes the resolved value via the `\.psTempUnit` environment key (`PSTempUnitKey.defaultValue == .celsius`).
 
@@ -898,7 +877,7 @@ Both `PSPalette.light` and `PSPalette.dark` are hand-tuned with separate hex val
 - Shot detail's read-only Numbers card (`ShotNumbersCard`) formats it with a `formattedTemp(_:)` helper.
 - `RecipeSheet` and `RecipeBlock` use a dedicated `RecipeTempRow` that converts on display and on commit, so the user always types in their chosen unit while `Recipe.temp` stays in Celsius.
 
-### 11.3 Where the user can change them
+### 9.3 Where the user can change them
 
 Both preferences are exposed in two places:
 - **Onboarding Welcome step** — a Temperature Unit card and an Appearance card, written live to `AppSettings`.
@@ -906,35 +885,18 @@ Both preferences are exposed in two places:
 
 ---
 
-## 12. Onboarding Flow
-
-Lives in `Views/Onboarding/`. Rendered by `RootView` when `AppSettings.hasCompletedOnboarding` is false.
-
-Four steps with a top progress-dot indicator (read by VoiceOver as "Step 2 of 4"): **Welcome → Hardware → Bean → Ready**.
-
-- **Welcome** — logo, three-step explainer card, **Temperature Unit** card, **Appearance picker** card (both write to settings live)
-- **Hardware** — "What do you brew?" (Espresso / Pour Over, one or both), then Machine combobox + Brand (espresso), Brewer combobox + Brand (pour over), and Grinder combobox + Brand. `PSCombobox` is driven by `HardwareCatalog` (substring case-insensitive name match); selecting a suggestion auto-fills the Brand field via `HardwareCatalog.brand(forName:kind:)`. Brand stays user-editable and the user can also type a fully custom name.
-- **Bean** — Name, Roaster, Roast level pills, and an info card with the bag number the bean will get ("BAG #001").
-- **Ready** — a summary of exactly what finishing will save (accent check), with "—" for anything that won't be.
-
-Footer: primary action button changes per step (BEGIN SETUP / CONTINUE / PULL YOUR FIRST SHOT, or LOG YOUR FIRST BREW for pour over only). Below it: `< Back` (after step 0) and "Skip setup" (always).
-
-On finish or skip, `OnboardingSetup` (in `OnboardingFlow.swift`, unit-tested by `OnboardingSetupTests`) saves the setup: names, brands and the roaster are trimmed; a machine is saved only if espresso is picked and a brewer only if pour over is, and any piece of hardware or the bean only with a name (a brand alone is dropped); a saved bean takes the next bag number, so `nextBagNumber` moves only then; `logMethod` is set (espresso unless only pour over was picked); and `hasCompletedOnboarding` flips. A second tap does nothing once onboarding is done. If the save fails, everything is rolled back (the bag number too), the failed-save alert shows and onboarding stays open. The user lands on the Log tab.
-
----
-
-## 13. Hardware Catalog
+## 10. Hardware catalogue
 
 `Utilities/HardwareCatalog.swift` is the single source of truth for the autocomplete suggestions used by both the onboarding hardware step and the Add Hardware form.
 
 ```swift
-struct HardwareEntry: Hashable, Identifiable {
+nonisolated struct HardwareEntry: Hashable, Identifiable, Sendable {
     let name: String
     let brand: String
     var id: String { "\(brand)::\(name)" }
 }
 
-enum HardwareCatalog {
+nonisolated enum HardwareCatalog {
     static let machines: [HardwareEntry] = [...]
     static let grinders: [HardwareEntry] = [...]
     static let brewers: [HardwareEntry] = [...]   // pour over drippers
@@ -943,20 +905,20 @@ enum HardwareCatalog {
 }
 ```
 
-Lists are intentionally focused on the audience: manual/lever espresso machines (Flair, Cafelat, Wacaco, La Pavoni, Elektra, Olympia Express, Ponte Vecchio, Portaspresso, Gaggiuino) plus a small set of common prosumer dual-boilers (La Marzocco Linea Micra, Lelit Bianca V3, Decent DE1Pro), and the popular hand- and electric-grinder ranges (1Zpresso, Comandante, Timemore, Kinu, Orphan Espresso, Knock, Weber Workshops, Option-O, Fellow, Niche, DF Grinders, Baratza, Mazzer, Eureka, Fiorenzato). Brewers are common manual drippers: Fellow Stagg [XF] / [X], Hario V60 and Switch, Kalita Wave, Chemex, Origami, April, Orea.
+The lists suit the audience: manual and lever espresso machines (Flair, Cafelat, ROK, Wacaco, La Pavoni, Elektra, Olympia Express, Ponte Vecchio, Portaspresso, Gaggiuino) plus a few common prosumer dual boilers (La Marzocco Linea Micra, Lelit Bianca V3, Decent DE1Pro); the popular hand and electric grinder ranges (1Zpresso, Comandante, Timemore, Kinu, Orphan Espresso, Knock, Weber Workshops, Option-O, Fellow, Niche, DF Grinders, Baratza, Mazzer, Eureka, Fiorenzato); and common manual drippers (Fellow Stagg [XF] / [X], Hario V60 02 / 01 and Switch, Kalita Wave 185 / 155, Chemex 6- / 3-cup, Origami M / S, April, Orea V4).
 
-The catalog is *suggestions only* — the combobox accepts any custom name and the brand field stays editable after auto-fill.
+The catalogue is *suggestions only* — the combobox accepts any custom name and the brand field stays editable after auto-fill.
 
 ---
 
-## 14. Photo Capture
+## 11. Photo capture
 
 A single component, `PSPhotoSourceMenu`, is used everywhere the user can attach a photo (Manual Log, the guided Rate page, Bean add/edit, Hardware add/edit, Shot edit). It owns:
 
 - A `confirmationDialog` action sheet with **Take Photo** and **Choose from Photos** options
 - A `.photosPicker(isPresented:selection:matching:photoLibrary:)` for the library path
 - A `.fullScreenCover` (iOS-only) hosting a `UIViewControllerRepresentable` wrapper around `UIImagePickerController(sourceType: .camera)` for the camera path
-- A second `.fullScreenCover` keyed on a `PendingCropImage` state that hosts `PSPhotoCropSheet` — every successful pick or capture is funneled through it before the JPEG reaches the bound `Data?`; nothing else is ever written there (bytes that aren't a readable image are never stored)
+- A second `.fullScreenCover` keyed on a `PendingCropImage` state that hosts `PSPhotoCropSheet` — every successful pick or capture is funnelled through it before the JPEG reaches the bound `Data?`; nothing else is ever written there (bytes that aren't a readable image are never stored)
 - Both covers re-apply `\.psPalette` and `\.psTempUnit`, like every sheet
 
 Camera availability is gated by `UIImagePickerController.isSourceTypeAvailable(.camera)`. When the camera is unavailable (e.g. iOS Simulator, iPad without rear camera), the action sheet is bypassed and the picker opens directly into Photos.
@@ -965,21 +927,21 @@ Camera availability is gated by `UIImagePickerController.isSourceTypeAvailable(.
 
 Before the crop screen opens, the photo is prepared once, off the main thread (`PSPhotoCrop.sourceImage`): picked bytes are downsampled with ImageIO (`PSThumbnailCache.downsample`, which never decodes the full-size bitmap and applies the EXIF orientation) to at most 4096 px on the long edge; a camera capture is drawn upright at the same cap. The crop screen and the final cut then work on that upright image, so a 24 or 48 MP photo is never decoded or redrawn at full size on the main thread. While this runs (an iCloud original may have to download first) the menu's label dims under a spinner and can't be tapped again. If the photo can't be loaded or read, or the crop can't be made, an alert says *"Couldn't load this photo — Try again, or pick another photo. A photo kept in iCloud needs a connection to download."*
 
-### Square crop step
+### 11.1 Square crop step
 
 `PSPhotoCropSheet` (also in `Views/Components/`) is a full-screen SwiftUI sheet with:
 
-- A black backdrop, a centered translucent dim mask cut by a square outline drawn with an even-odd fill, and a 1.25 pt white border on the outline
+- A black backdrop, a centred translucent dim mask cut by a square outline drawn with an even-odd fill, and a 1.25 pt white border on the outline
 - Pan + pinch gestures (`SimultaneousGesture(DragGesture, MagnifyGesture)`) on the underlying `Image`
 - A geometry model where the **base** rendered size makes the image's shorter edge equal the on-screen crop side (so `scale = 1` is the cover scale); `minScale = 1`, `maxScale = 6`
 - Drag offsets clamped per axis to `±(effective − cropSide)/2`, so the crop outline is always fully populated
 - A top bar built from the sub-page bar pieces (`PSNavBarRow`, a white `PSNavTextButton` Cancel, `PSNavSaveButton` titled Done) with a white serif "Crop photo" title; Done cuts the square under the outline from the prepared, upright image in pixel space (`PSPhotoCrop.cropRect`: one whole-pixel side, always inside the image, so the result is exactly square), **downscales to at most 1200 px per edge**, and emits the JPEG (`compressionQuality: 0.85`), off the main thread. A 12 MP capture therefore persists as a few hundred KB instead of several MB. The maths is unit-tested (`PhotoCropTests`)
 
-The result: every saved photo is square. Combined with `PSPhotoThumb`'s `.scaledToFit()` rendering, square-cropped photos fill their slots edge-to-edge while any legacy non-square data renders as a centered rectangle with transparent letterboxing — never overflowing the slot.
+The result: every saved photo is square. Combined with `PSPhotoThumb`'s `.scaledToFit()` rendering, square-cropped photos fill their slots edge-to-edge while any legacy non-square data renders as a centred rectangle with transparent letterboxing — never overflowing the slot.
 
 All photo storage on the SwiftData side uses `@Attribute(.externalStorage)` (Bean, Equipment, Shot). Detail-view hero photos use a 1:1 aspect ratio container so the cropped square is shown without re-cropping or letterboxing.
 
-### Photo header overlay (universal entry point)
+### 11.2 Photo header overlay (universal entry point)
 
 Every add/edit form composes `PSPhotoSourceMenu` into a single shared component, **`PSEditablePhotoHeader`** (in `Views/Components/`). It renders the square photo (or `PSPlaceholder` stripe when none is set) at the top of the form and overlays two compact circular buttons in the bottom-right corner:
 
@@ -992,173 +954,33 @@ The logging sheets keep a small inline photo row instead, because an entry's pho
 
 Read-only thumbnails (Bean / Hardware overview rows, Source card pickers, the read-only mode of any detail view) go through `PSPhotoThumb` directly — same `Data?`-or-`PSPlaceholder` fallback as the editable header, minus the overlay buttons.
 
-**Info.plist keys** (added as `INFOPLIST_KEY_*` build settings on Debug + Release):
-- `NSCameraUsageDescription` — "Pull State uses the camera to take photos of beans, hardware, and shots."
-- `NSPhotoLibraryUsageDescription` — "Pull State adds selected photos to beans, hardware, and shots."
+iOS asks for camera and photo-library access with the usage strings in WIKI.md §7.
 
 ---
 
-## 15. Behavioral Utilities
+## 12. Privacy
 
-Small pieces of UIKit-adjacent behavior live in `Utilities/` (§15.1, §15.2, §15.5, §15.6, §15.7, §15.9, and `PSThumbnailCache`, which decodes photos into `UIImage`s for `PSPhotoThumb`, §5.3). Each is a deliberate, narrow exception to "SwiftUI only" — kept tiny and isolated so the rest of the codebase stays declarative.
+Pull State is local-only by design. No accounts, no backend, no network requests, no analytics, no third-party SDKs. The build settings that keep it so are in WIKI.md §7; `docs/privacy.html`, the published privacy policy, says the same in plain words.
 
-### 15.1 Swipe-back fix (`Utilities/SwipeBackFix.swift`)
-
-`UINavigationController` retroactively conforms to `UIGestureRecognizerDelegate`, sets the `interactivePopGestureRecognizer.delegate` to `self` in `viewDidLoad` (skipping `UIImagePickerController` so system pickers are untouched), and returns `true` from `gestureRecognizerShouldBegin` only when the stack has more than one controller **and no push/pop transition is in flight** (`transitionCoordinator == nil`).
-
-The same callback holds the swipe on a page with unsaved edits (§2): `SwipeBackGuard`, an invisible `UIViewControllerRepresentable` the page puts in its background through `psConfirmsDiscardOnSwipeBack`, is active while the edit has changes; when the top page holds an active guard, `gestureRecognizerShouldBegin` calls the guard's `onAttempt` (the page shows "Discard changes?") and returns `false`. iOS 26's full-width content swipe (`interactiveContentPopGestureRecognizer`) doesn't go through this delegate, so an active guard switches it off and restores it when the guard turns off or the page goes away. `NavigationStack` has no hook of its own for this.
-
-Without this, hiding the toolbar with `.toolbar(.hidden, for: .navigationBar)` causes UIKit to disable the swipe-from-edge pop gesture (because the back button — its default trigger — isn't visible). Detail views hide the toolbar but **never** call `.navigationBarBackButtonHidden(true)`, which would silently break the gesture for a different reason.
-
-### 15.2 Select-all-on-focus (`Utilities/SelectAllOnFocus.swift`)
-
-A global, idempotent `install()` (called once from `Pull_StateApp.init()`) adds one notification observer — `UITextField.textDidBeginEditingNotification` — that calls `selectAll(_:)` on the field (only when the existing content is non-empty). The result: tapping any single-line numeric or text field with prior content immediately selects all of it, so the user's first keystroke replaces the value. Multi-line `UITextView`s (the Notes editors) are deliberately excluded — selecting a whole note on focus would make the first keystroke erase it.
-
-### 15.3 Settings row (`Utilities/SettingsRow.swift`)
-
-Creates the `AppSettings` singleton on first launch only: when counting the rows fails, it inserts nothing rather than risk a second row. The app starts empty — no demo beans, hardware, or shots. Bag #1 is the user's first real bag.
-
-### 15.4 Store recovery (`Utilities/LogbookStore.swift`)
-
-`Pull_StateApp` opens the store through `LogbookStore.open`, with the app's one model list (`PullStateSchema`). When the `ModelContainer` can't be opened, SwiftData only reports an opaque load error, so `LogbookStore.failure(of:storeAt:schema:)` examines the file itself, read-only:
-
-- **Unreadable** — the file's bytes can be read but it isn't a store this version can use: Core Data rejects it (not in the correct format, `NSFileReadCorruptFileError`; SQLite `SQLITE_CORRUPT` / `SQLITE_NOTADB`; a store-type, schema or migration error), or it is a store of a model this version can't migrate from. The store files (`default.store`, `-shm`, `-wal`, and the external-storage folder) are moved into a timestamped `Unreadable-<seconds>` folder beside it and a fresh store is created. `RootView` shows a one-time **"Logbook reset"** alert: *"Pull State couldn't read its saved logbook, so it started a new, empty one. The old files were kept on this device, not deleted."*
-- **Unavailable** — anything else: the file is missing, can't be read right now (no permission, file protection while the device is locked, an I/O error), or the disk is full. Nothing is moved. The app runs on an in-memory store for the session, skipping onboarding, and shows **"Logbook unavailable"**: *"Pull State couldn't open your logbook right now. Nothing was deleted. Entries you add won't be saved until you close Pull State and open it again."*
-
-If a fresh store can't be created after moving the old one aside, the app also runs in memory and the alert says both. A crash loop on launch is never acceptable. `StoreOpenTests` covers each path on real files, and opens a store written by the App Store release (WIKI.md §5).
-
-### 15.5 Share sheet (`Utilities/ShareSheet.swift`)
-
-`ShareSheetPresenter` is an invisible `UIViewControllerRepresentable` anchor that presents `UIActivityViewController` for a file URL as soon as its `fileURL` becomes non-nil, and calls `onDone` when the sheet closes. It exists because About → Export Shots must ask *"Export N shots as a CSV table?"* first, and SwiftUI's `ShareLink` can only open the sheet from its own tap. It always shares a real file (written by `ShotCSV.writeFile`) so the name and `.csv` survive (§10.3). UIKit shows a share sheet only once its content has loaded, so `presentingViewController` stays nil for a moment after `present`; the coordinator keeps a weak reference to the sheet in flight to avoid opening a second one. It drops that reference when the sheet closes or the caller clears `fileURL`, and About clears `fileURL` before each export so every export counts as a change. On iPad the popover is anchored to the Export Shots row.
-
-### 15.6 Sheet dismiss guard and keeping the screen awake (`Utilities/SheetDismissGuard.swift`)
-
-Two small pieces for the sheets (§3.1.1, §3.1.2, §2):
-
-- **`SheetDismissGuard`** — SwiftUI's `.interactiveDismissDisabled` stops a swipe-down but gives no callback when the user tries one. This invisible `UIViewControllerRepresentable`, placed in the sheet's background, puts a coordinator in front of SwiftUI's own presentation-controller delegate: it reports `presentationControllerDidAttemptToDismiss` to the sheet (which then asks "Discard this brew?", or in the guided flow finishes the saved entry) and forwards every other delegate call unchanged, so SwiftUI keeps managing the sheet. The add forms and the Recipe sheet use it through `.psConfirmsDiscard(hasChanges:isAsking:message:onDiscard:)`, which also holds the swipe while there are changes and shows the one "Discard changes?" alert (`psDiscardChangesAlert`: Discard / Keep Editing).
-- **`.psKeepsScreenAwake()`** — sets `UIApplication.isIdleTimerDisabled` while the view is on screen and restores the previous value when it leaves, so the phone doesn't lock mid-brew with wet hands. SwiftUI has no equivalent.
-
-### 15.7 Keyboard dismissal (`Utilities/DismissKeyboard.swift`)
-
-`dismissKeyboard()` sends `resignFirstResponder` up the responder chain, closing the keyboard whichever field has it. A logging form has many text fields spread over child views (grind, typed times, slider readouts), and SwiftUI can only unfocus a field through a `FocusState` they would all have to share. Manual Log calls it on a tap anywhere on the form and on Save; the guided sheet calls it when moving to the next page, on Save, on Review's Edit / Done, and when closing.
-
-### 15.8 Saving (`Utilities/ContextSaving.swift`)
-
-Every save of the SwiftData context goes through one of two helpers, never a bare `try? context.save()`:
-
-- **`saveOrRollBack()`** — for something the user did: saving a form, an entry, a recipe or a recipe-prompt answer, deleting, bulk editing, the backfill offer, finishing onboarding. If the save fails, every unsaved change is discarded (so the screens show what is stored and a second try can't store anything twice) and it returns false. The screen then stays where it is, with the user's input still in its form, and shows `psSaveFailedAlert`: *"Couldn't save — Your changes are still on screen. Please try again."* The alert opens `EntrySaver.alertSpacing` after the failure, so it never collides with the alert or dialog whose button started the save.
-- **`saveQuietly()`** — housekeeping nobody waits on: the settings row on first launch, deleting an emptied "Unknown" bean, the LOG tab's method, the tip-jar mirror. A failure keeps the changes pending for the next save and shows nothing.
-
-### 15.9 Hold-and-slide recognizer (`Utilities/HoldSlideGesture.swift`)
-
-`HoldSlideGesture` is a `UIGestureRecognizerRepresentable` around one small `UIGestureRecognizer` subclass that decides a tile's touch by itself: lifted before `DragAdjustTuning.holdDuration` without moving → a tap; held that long within `holdSlop` → sliding starts and the finger is tracked anywhere on screen until it lifts; moved more than `holdSlop` first → the recognizer fails and the page's scroll view takes the touch. `psDragAdjust` (§5.3) turns its events into steps. It replaces a SwiftUI composition (a long press sequenced before a drag, exclusive with a tap) that swallowed every quick tap on iOS 26 and 27, so no tile opened its typed prompt. A second finger on the same tile is ignored; times are wall-clock seconds.
+- **Storage** — the SwiftData store lives in the app's own Application Support folder (no App Group, no shared container). Photos use `@Attribute(.externalStorage)`, so they live in a folder beside the store rather than inside the SQLite file. Nothing is written to `UserDefaults`: `AppSettings` is a SwiftData `@Model`. The Files app and Finder don't show the app's files. Nothing excludes them from backups, so iCloud Backup and computer backups include the logbook like any app's data, as the privacy policy says.
+- **File protection** — the files use `NSFileProtectionCompleteUnlessOpen`: a closed file can't be read until the phone is unlocked, but a file the app already has open (the SwiftData store) stays usable if the phone locks while the app is running, so a save just after the lock still lands. With plain `Complete` that save would fail.
+- **Export is user-initiated** — About → Export Shots, after a confirmation, hands a CSV file to the system share sheet (§3.5.2). Pull State itself sends nothing anywhere; where the file goes (Files, AirDrop, Mail, …) is the user's choice. Photos are never included.
+- **Tip jar** — only verified StoreKit transactions count, for purchases and restores. `AppSettings.hasTipped` is a cache of the entitlement, read again from `Transaction.currentEntitlements` each time About opens, never the source of truth (§3.5.1).
+- **No logging** — there are no `print` / `NSLog` / `os.Logger` / `debugPrint` calls in the codebase. If logging is ever introduced, gate it behind `#if DEBUG` and keep user content (bean names, notes, ratings, transaction data, photo bytes, sandbox paths) out of the log entirely.
 
 ---
 
-## 16. Privacy & Security
+## 13. Deferred V2 features
 
-Pull State is local-only by design. No accounts, no backend, no network requests, no analytics, no third-party SDKs. Everything in this section is enforced by build configuration and the project layout — keep it that way.
-
-- **Privacy manifest** — `Pull State/PrivacyInfo.xcprivacy` declares `NSPrivacyTracking: false`, no tracking domains, no collected data types, no required-reason API access. App Store submissions assume this manifest is present and accurate.
-- **Encryption flag** — `INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO` on both Debug and Release. The app only relies on OS-level file protection — no custom crypto. Without this key App Store Connect re-asks the encryption question on every upload.
-- **File protection** — `Pull State/Pull State.entitlements` sets `com.apple.developer.default-data-protection = NSFileProtectionCompleteUnlessOpen`. Wired via `CODE_SIGN_ENTITLEMENTS` in both build configs. `UnlessOpen` (rather than `Complete`) keeps the SwiftData store readable while the device is locked but the app is foregrounded — required so the timer survives a screen-sleep mid-shot.
-- **Storage** — SwiftData store lives in the app's default Application Support directory (no App Group, no shared container). Photos use `@Attribute(.externalStorage)` so blobs live in the protected subdirectory rather than inline in the SQLite file. No `UserDefaults` writes anywhere — `AppSettings` is a SwiftData `@Model`.
-- **No File Sharing surfaces** — `UIFileSharingEnabled` and `LSSupportsOpeningDocumentsInPlace` are absent. The app sandbox is not exposed via Files or iTunes File Sharing.
-- **No ATS exceptions** — `NSAppTransportSecurity` is not set. The app makes zero network requests, so any ATS exception would be a smell.
-- **Export is user-initiated** — About → Export Shots, after a confirmation, hands a CSV file to the system share sheet (§10.3). Pull State itself sends nothing anywhere; where the file goes (Files, AirDrop, Mail, …) is the user's choice. Photos are never included. `docs/privacy.html` says the same.
-- **StoreKit verification** — `Utilities/StoreManager.swift` switches on `VerificationResult` for both purchase and restore; unverified transactions are explicitly discarded. Restore uses `Transaction.currentEntitlements` (not a local flag). `AppSettings.hasTipped` is a UI cache that's re-derived from `currentEntitlements` on every About-sheet appear — never the source of truth.
-- **No logging** — there are zero `print` / `NSLog` / `os.Logger` / `debugPrint` calls in the codebase. If logging is ever introduced, gate it behind `#if DEBUG` and keep user content (bean names, notes, ratings, transaction data, photo bytes, sandbox paths) out of the log entirely.
-- **Repo hygiene** — `SECURITY.md` at the repo root documents the disclosure path. `.gitignore` keeps out signing material (`*.p8`, `*.p12`, `*.cer`, `*.mobileprovision`), `.env` files, build output (`build/`, `DerivedData/`, archives, `.ipa`, dSYMs, test results), Xcode user data and `.DS_Store`. `.claude/` and `CLAUDE.local.md` (machine-specific notes) stay gitignored; `CLAUDE.md` is committed as the project's agent instructions.
-
----
-
-## 17. Deferred V2 Features
-
-Per `CLAUDE.md`, **not** in v1 — do not implement until explicitly scoped:
+Out of scope until explicitly requested:
 
 - Barcode / QR scanning for bean bags
 - AI shot diagnosis ("why was this sour?")
-- iCloud sync (currently local only)
+- iCloud sync (the data stays on the device)
 - Home Screen widget
 - Share-shot-as-image card
 - Rating trend charts beyond the per-bean sparkline
 - Brew methods other than espresso and pour over (AeroPress, French press, cold brew); `Shot.method` leaves room for them
 - Talking to a brewer or scale over Bluetooth (the app makes no network or device connections)
 
-These are deliberate omissions, not unbuilt features. The data model and architecture leave room for each: `Bean.ratingTrend` is the seed for richer charts; the on-device-only model is what makes iCloud sync a v2 add rather than a refactor. (CSV export of shot history was on this list until it was requested for 26.1.5; it now lives on the About sheet, §10.3.)
-
----
-
-## Appendix — File map
-
-```
-Pull State/
-├── Pull_StateApp.swift            (@main, opens the store through LogbookStore, app-wide StoreManager, SelectAllOnFocus.install())
-├── Pull State.entitlements        (data-protection class — see §16)
-├── PrivacyInfo.xcprivacy          (no tracking, no collection — see §16)
-├── Models/
-│   ├── Bean.swift                 (incl. photoData: Data? + display-safe photo, recipe accessors)
-│   ├── Shot.swift                 (photoData: Data? + display-safe photo, pours, strength)
-│   ├── PourStep.swift             (one pour: cumulative weight + optional end time, §4.2)
-│   ├── Equipment.swift            (incl. photoData: Data? + display-safe photo)
-│   ├── PersistentModel+Detached.swift (isDetached: deleted and saved; see §4.1)
-│   ├── AppSettings.swift          (AppearanceMode + TemperatureUnit enums)
-│   ├── Recipe.swift               (all-optional Codable Recipe + PourOverRecipe with pour targets, BeanRatingPoint)
-│   └── Enums.swift                (Extraction, Roast, BeanProcess, EquipmentKind, BrewMethod, TastingTag, BrewStrength, HistorySort)
-├── Resources/
-│   ├── Theme.swift                (PSPalette, PSFont [Dynamic Type scaled], PSFmt [regional dates, durations], PSShadow, env keys)
-│   └── PullState.storekit         (local IAP config)
-├── Utilities/
-│   ├── BrewDefaults.swift         (starter recipes, grind placeholders, input ranges and steps, tap debounce, stopwatch windows — §3.1.4)
-│   ├── BrewPlan.swift             (PourOverPlan / EspressoPlan: recipe first, starter values for the gaps)
-│   ├── GuidedBrew.swift           (GuidedStep page order, BrewTimeline one-button timer)
-│   ├── GuidedFlow.swift           (GuidedFlow navigation, PourOverSchedule, GuidedCues)
-│   ├── GuidedText.swift           (the guided flow's titles, hints, stat strips and Review rows)
-│   ├── EntryDraft.swift           (the entry being logged; the only code that builds a Shot from one)
-│   ├── EntrySaving.swift          (the data side of saving an entry and answering a recipe prompt)
-│   ├── ContextSaving.swift        (saveOrRollBack / saveQuietly and the "Couldn't save" alert, §15.8)
-│   ├── TypedNumber.swift          (the one strict reader for typed numbers, §3.1.4)
-│   ├── LogbookStore.swift         (PullStateSchema, opening the store at launch and recovering from one that won't open, §15.4)
-│   ├── PourEditing.swift          (pour editor rules + PourFormat, the "~" display, PourWeights ordering rule)
-│   ├── RecipePromptEvaluator.swift (pure Save/Adjust-recipe rules + apply strategies, espresso and pour over)
-│   ├── SettingsRow.swift          (creates AppSettings singleton)
-│   ├── StoreManager.swift         (StoreKit 2, Transaction.updates listener, entitlement restore)
-│   ├── ShotReassignment.swift     (bulk/single re-filing of shots, "Unknown" clean-up, hardware backfill)
-│   ├── ShotCSV.swift              (CSV export format + writeFile for the share sheet)
-│   ├── ShareSheet.swift           (ShareSheetPresenter: UIActivityViewController for a file URL, §15.5)
-│   ├── SheetDismissGuard.swift    (swipe-down attempt callback, psConfirmsDiscard + keep the screen awake, §15.6)
-│   ├── DismissKeyboard.swift      (resignFirstResponder up the chain, §15.7)
-│   ├── DataWiper.swift            (WipeScope + About → Wipe Data)
-│   ├── PSThumbnailCache.swift     (off-main ImageIO downsampling + NSCache)
-│   ├── HardwareCatalog.swift      (machines, brewers + grinders for the combobox)
-│   ├── HoldSlideGesture.swift     (the guided tiles' tap / hold-and-slide recognizer, §15.9)
-│   ├── UITestSupport.swift        (Debug only: the in-memory demo store the UI tests launch with)
-│   ├── ShotEditDraft.swift        (Shot edit's draft: load as stored, write back only what changed)
-│   ├── BeanForm.swift             (RecipeCards: which recipe cards a bean shows; BeanFormDraft, the bean forms' draft)
-│   ├── HardwareForm.swift         (HardwareFormDraft, BackfillOffer, HardwarePicks, BulkHardwareChoices)
-│   ├── HitArea.swift              (psExpandedHitArea: a larger tap area without moving anything)
-│   ├── EditSession.swift          (a form's values as opened and as edited: "unsaved changes?")
-│   ├── HistoryFilters.swift       (History's filters, sort orders, stat cards; PickerOrder)
-│   ├── SwipeBackFix.swift         (UINavigationController gesture delegate; SwipeBackGuard, §15.1)
-│   └── SelectAllOnFocus.swift     (global UITextField observer)
-└── Views/
-    ├── RootView.swift             (onboarding ↔ main switch)
-    ├── MainTabView.swift          (NavigationStack, NavRoute, sheets, env injection, LOG tab menu layer)
-    ├── Components/                (palette-aware reusable views; PSSection, PSPhotoSourceMenu, PSEditablePhotoHeader, PSPhotoThumb, PSPhotoCropSheet, PSAttentionGlow, EntryRatingFields, PourEditor, PSOptionalStepperRow, PSStepButton, PSPressStyle, PSPhotoRow, PSNotesEditor, LogMethodMenu, PSSheetEnvironment)
-    ├── Log/                       (LogScreen, ManualLogSheet, EntrySaver, SourcePickerCard + SourceSelection, EntryValueRows [StepperValueRow, TimeEntryRow], PickerRow, GrindSettingField, SliderField, SettingsRows [EspressoSettingsRows, TemperatureSliderField])
-    ├── Guided/                    (GuidedBrewSheet, GuidedBrewModel)
-    │   ├── Inputs/                (PSStopwatch, PSWeightTile, PSKettleTile, PSGaugeTile, PSInputTileChrome, DragAdjust, ValueEntryPrompt)
-    │   └── Steps/                 (one view per page, GuidedPage pieces, GuidedIllustrations)
-    ├── History/                   (HistoryScreen, ShotCard + MethodTag, ShotDetailView, ShotNumbersCard, ShotBulkEditSheet, FilterSheet, SortSheet, HistorySheetHeader)
-    ├── Beans/                     (BeansScreen, BeanDetailView, BeanAddForm, BeanFormCards, RecipeRows, RecipeBlock, RecipeSheet, RatingChart)
-    ├── Hardware/                  (HardwareScreen, HardwareDetailView, HardwareAddForm)
-    ├── About/                     (AboutSheet, ExportShotsRow, WipeDataSection, TipJarSection)
-    └── Onboarding/                (OnboardingFlow + OnboardingSetup, the 4 step views)
-
-Pull StateUITests/                 (XCUITest smoke tests: every guided control by tap and slide, each method end to end; WIKI.md §5)
-Pull StateTests/                   (Swift Testing, one file per area — WIKI.md §5: logging plans, the guided flow and timeline, the guided model, input math, entry drafts and saving, Source pre-selection, pour editing, the LOG tab's tap timing, recipe-prompt rules (espresso and pour over), Recipe codable, temperature conversion, catalog, formatters, model helpers, CSV export + file writing, shot re-filing + "Unknown" clean-up + backfill + bean delete and every wipe scope against an in-memory SwiftData store; LiveDeleteTests runs wipes and deletes under the real RootView in a window over an on-disk store with photos)
-```
-
-Asset catalog: `Assets.xcassets/badc0ffe-logo.imageset/` (one single-scale 452 px PNG, drawn resizable) — used by the About sheet header. The asset catalog holds the only copies of the app's images.
-
-App icon: `Assets.xcassets/AppIcon.appiconset/` is a Single Size 1024×1024 universal-iOS set with two appearance slots — Any (light) → `AppIcon-light-1024.png`, Dark → `AppIcon-dark-1024.png`. No tinted variant. Xcode generates all derivative sizes from the 1024 source.
+These are deliberate omissions, not unbuilt features. The data model and architecture leave room for each: `Bean.ratingTrend` is the seed for richer charts; the on-device-only model is what makes iCloud sync an addition rather than a refactor.

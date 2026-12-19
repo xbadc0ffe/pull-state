@@ -1,16 +1,20 @@
 import SwiftUI
 
 /// A Settings-card row for a number that always has a value and is set in
-/// steps: the value, which opens a typing prompt when tapped (`typeable`),
-/// then − and + on the right. Used for the pour count and each pour's scale
-/// weight in Manual Log, the guided Dial In's pour count and Review's edit
-/// rows. A step snaps to the next multiple of `step`, so 123 g goes to
-/// 125 g, then 130 g. `approximate` shows "~" in front, as pour weights are
-/// targets the brewer hits within a gram or two. It is laid out like
-/// `PSOptionalStepperRow` and `PourEditor` (their spacing and value width),
-/// so values and buttons line up in one column where the rows meet, as in
-/// Manual Log's bloom water and pours. The row is one adjustable element for
-/// VoiceOver.
+/// steps: the label (and an optional sublabel) on the left, then − , the
+/// value, + on the right. The value opens a typing prompt when tapped
+/// (`typeable`). Used for the pour count and each pour's scale weight in
+/// Manual Log, the guided Dial In's pour count and Review's edit rows. A
+/// step snaps to the next multiple of `step` (`DragAdjuster.stepped`), so
+/// 123 g goes to 125 g, then 130 g. `approximate` shows "~" in front, as
+/// pour weights are targets the brewer hits within a gram or two. It is laid
+/// out like `PSOptionalStepperRow` and `PourEditor` (their spacing, value
+/// width and `PSStepButton`), so the − / value / + columns line up where the
+/// rows meet, as in Manual Log's bloom water and pours.
+///
+/// VoiceOver reads the value with the sublabel and can swipe it up or down;
+/// − and + are buttons of their own. UI tests find the pieces as
+/// "<label>.minus", "<label>.value" and "<label>.plus".
 struct StepperValueRow: View {
     let label: String
     var sublabel: String? = nil
@@ -32,6 +36,9 @@ struct StepperValueRow: View {
     private var valueText: String {
         (approximate ? "~" : "") + number + (unit.isEmpty ? "" : " \(unit)")
     }
+    private var spokenValue: String {
+        GuidedText.spokenValue("\(approximate ? "about " : "")\(number) \(spokenUnit)", hint: sublabel)
+    }
 
     var body: some View {
         HStack(spacing: PourEditor.spacing) {
@@ -45,11 +52,25 @@ struct StepperValueRow: View {
                         .foregroundStyle(palette.inkMuted)
                 }
             }
+            // The value element says both.
+            .accessibilityHidden(true)
             Spacer(minLength: 8)
+            PSStepButton("minus", label: "Decrease \(label)", enabled: value > range.lowerBound) { nudge(by: -1) }
+                .accessibilityIdentifier("\(label).minus")
             readout
-                .frame(minWidth: PourEditor.valueWidth, alignment: .trailing)
-            stepButton("minus", enabled: value > range.lowerBound) { nudge(down: true) }
-            stepButton("plus", enabled: value < range.upperBound) { nudge(down: false) }
+                .frame(minWidth: PourEditor.valueWidth)
+                .accessibilityLabel(label)
+                .accessibilityValue(spokenValue)
+                .accessibilityAdjustableAction { direction in
+                    switch direction {
+                    case .increment: nudge(by: 1)
+                    case .decrement: nudge(by: -1)
+                    @unknown default: break
+                    }
+                }
+                .accessibilityIdentifier("\(label).value")
+            PSStepButton("plus", label: "Increase \(label)", enabled: value < range.upperBound) { nudge(by: 1) }
+                .accessibilityIdentifier("\(label).plus")
         }
         .padding(.vertical, 6)
         .overlay(alignment: .bottom) {
@@ -57,21 +78,7 @@ struct StepperValueRow: View {
                 Rectangle().fill(palette.line).frame(height: 0.5)
             }
         }
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(label)
-        .accessibilityValue("\(approximate ? "about " : "")\(number) \(spokenUnit)")
-        .accessibilityAdjustableAction { direction in
-            switch direction {
-            case .increment: nudge(down: false)
-            case .decrement: nudge(down: true)
-            @unknown default: break
-            }
-        }
-        .accessibilityActions {
-            if typeable {
-                Button("Type a value") { typing = true }
-            }
-        }
+        .accessibilityElement(children: .contain)
         .psValueEntry(isPresented: $typing, title: label, unit: unit, value: $value, range: range, decimals: decimals)
     }
 
@@ -83,8 +90,8 @@ struct StepperValueRow: View {
             .monospacedDigit()
             .lineLimit(1)
             .minimumScaleFactor(0.7)
-        // Padded like the underlined value, so plain and typeable values end
-        // in the same column.
+        // Padded like the underlined value, so plain and typeable values
+        // take the same room between − and +.
         if typeable {
             Button { typing = true } label: {
                 text
@@ -97,32 +104,14 @@ struct StepperValueRow: View {
                     .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
+            .accessibilityHint("Double-tap to type a value.")
         } else {
             text.padding(.horizontal, 4)
         }
     }
 
-    private func nudge(down: Bool) {
-        let tolerance = 1e-9
-        let units = value / step
-        let next = down ? (units - tolerance).rounded(.up) - 1 : (units + tolerance).rounded(.down) + 1
-        value = min(max(next * step, range.lowerBound), range.upperBound)
-    }
-
-    private func stepButton(_ symbol: String, enabled: Bool, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            Image(systemName: symbol)
-                .font(.system(size: 12, weight: .bold))
-                .foregroundStyle(palette.ink)
-                .frame(width: 32, height: 32)
-                .background(palette.surface, in: Circle())
-                .overlay(Circle().strokeBorder(palette.line, lineWidth: 0.5))
-                .frame(width: 44, height: 44)
-                .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .disabled(!enabled)
-        .opacity(enabled ? 1 : 0.4)
+    private func nudge(by steps: Int) {
+        value = DragAdjuster.stepped(value, by: steps, step: step, range: range)
     }
 }
 

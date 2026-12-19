@@ -18,10 +18,33 @@ enum Touch {
 
     enum Direction { case up, down }
 
+    /// Checks `condition` every 0.1 s until it holds (true) or `timeout`
+    /// passes (false). XCTest's own waits check about once a second, which
+    /// made every step of a test cost a second.
+    @discardableResult
+    static func wait(_ timeout: TimeInterval = Touch.timeout, until condition: () -> Bool) -> Bool {
+        let deadline = Date.now.addingTimeInterval(timeout)
+        while true {
+            if condition() { return true }
+            if Date.now >= deadline { return false }
+            RunLoop.current.run(until: Date.now.addingTimeInterval(0.1))
+        }
+    }
+
+    /// True once `element` exists (false after `timeout`).
+    static func appears(_ element: XCUIElement, timeout: TimeInterval = Touch.timeout) -> Bool {
+        wait(timeout) { element.exists }
+    }
+
+    /// True once `element` is gone (false after `timeout`).
+    static func disappears(_ element: XCUIElement) -> Bool {
+        wait { !element.exists }
+    }
+
     /// The element with `id`, whatever its type, once it exists.
     static func element(_ id: String, in app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line) -> XCUIElement {
         let e = app.descendants(matching: .any)[id].firstMatch
-        XCTAssertTrue(e.waitForExistence(timeout: timeout), "No element \"\(id)\"", file: file, line: line)
+        XCTAssertTrue(appears(e), "No element \"\(id)\"", file: file, line: line)
         return e
     }
 
@@ -44,13 +67,13 @@ enum Touch {
     /// Waits until `element`'s value differs from `old`; returns the new one.
     @discardableResult
     static func waitForValueChange(of element: XCUIElement, from old: String, file: StaticString = #filePath, line: UInt = #line) -> String {
-        let changed = NSPredicate { object, _ in
-            ((object as? XCUIElement)?.value as? String ?? "") != old
+        var now = old
+        let changed = wait {
+            now = value(of: element)
+            return now != old
         }
-        let expectation = XCTNSPredicateExpectation(predicate: changed, object: element)
-        let result = XCTWaiter().wait(for: [expectation], timeout: timeout)
-        XCTAssertEqual(result, .completed, "Value stayed \"\(old)\"", file: file, line: line)
-        return value(of: element)
+        XCTAssertTrue(changed, "Value stayed \"\(old)\"", file: file, line: line)
+        return now
     }
 
     /// A quick tap opens the type-a-value prompt (an alert titled
@@ -60,10 +83,10 @@ enum Touch {
         let before = value(of: element)
         element.tap()
         let alert = app.alerts[alertTitle]
-        XCTAssertTrue(alert.waitForExistence(timeout: timeout), "Tap did not open the \"\(alertTitle)\" prompt", file: file, line: line)
+        XCTAssertTrue(appears(alert), "Tap did not open the \"\(alertTitle)\" prompt", file: file, line: line)
         XCTAssertTrue(alert.textFields.firstMatch.exists, "The prompt has no text field", file: file, line: line)
         alert.buttons["Cancel"].tap()
-        XCTAssertTrue(alert.waitForNonExistence(timeout: timeout), "The prompt did not close", file: file, line: line)
+        XCTAssertTrue(disappears(alert), "The prompt did not close", file: file, line: line)
         XCTAssertEqual(value(of: element), before, "Cancel changed the value", file: file, line: line)
     }
 
@@ -72,12 +95,12 @@ enum Touch {
     static func assertTypedValue(_ element: XCUIElement, alertTitle: String, text: String, expected: String, in app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line) {
         element.tap()
         let alert = app.alerts[alertTitle]
-        XCTAssertTrue(alert.waitForExistence(timeout: timeout), "Tap did not open the \"\(alertTitle)\" prompt", file: file, line: line)
+        XCTAssertTrue(appears(alert), "Tap did not open the \"\(alertTitle)\" prompt", file: file, line: line)
         let field = alert.textFields.firstMatch
         field.tap()
         field.clearAndType(text)
         alert.buttons["Set"].tap()
-        XCTAssertTrue(alert.waitForNonExistence(timeout: timeout), "The prompt did not close", file: file, line: line)
+        XCTAssertTrue(disappears(alert), "The prompt did not close", file: file, line: line)
         let shown = value(of: element)
         XCTAssertTrue(shown.contains(expected), "Typed \(text); value reads \"\(shown)\", expected \"\(expected)\"", file: file, line: line)
     }
@@ -138,9 +161,9 @@ enum Touch {
 
     /// A tap on a button moves the screen on: `result` appears.
     static func assertTapShows(_ button: XCUIElement, _ result: XCUIElement, file: StaticString = #filePath, line: UInt = #line) {
-        XCTAssertTrue(button.waitForExistence(timeout: timeout), "No button to tap", file: file, line: line)
+        XCTAssertTrue(appears(button), "No button to tap", file: file, line: line)
         button.tap()
-        XCTAssertTrue(result.waitForExistence(timeout: timeout), "Tapping did not show \(result)", file: file, line: line)
+        XCTAssertTrue(appears(result), "Tapping did not show \(result)", file: file, line: line)
     }
 }
 

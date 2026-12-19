@@ -33,8 +33,8 @@ struct PourEditor: View {
     /// its rows itself, 14 among `PSField` rows, whose dividers run edge to edge.
     var inset: CGFloat = 0
 
-    /// Shared with `PSOptionalStepperRow`, so the values and the − / +
-    /// buttons line up in one column with the bloom and time rows around it.
+    /// Shared with `PSOptionalStepperRow` and `StepperValueRow`, so the − /
+    /// value / + columns line up with the bloom and time rows around it.
     static let spacing: CGFloat = 4
     static let valueWidth: CGFloat = 56
 
@@ -88,19 +88,19 @@ struct PourEditor: View {
         HStack(spacing: Self.spacing) {
             rowLabel("Pours")
             Spacer(minLength: 8)
+            PSStepButton("minus", label: "Remove the last pour",
+                         enabled: pours.count > PourEditing.countRange.lowerBound) {
+                pours = PourEditing.removingLastPour(from: pours)
+            }
             Text("\(pours.count)")
                 .font(PSFont.mono(15, weight: .semibold))
                 .foregroundStyle(palette.ink)
                 .monospacedDigit()
                 .padding(.horizontal, 4)
-                .frame(minWidth: Self.valueWidth, alignment: .trailing)
+                .frame(minWidth: Self.valueWidth)
                 .accessibilityLabel("\(pours.count) pours")
-            stepButton("minus", label: "Remove the last pour",
-                       enabled: pours.count > PourEditing.countRange.lowerBound) {
-                pours = PourEditing.removingLastPour(from: pours)
-            }
-            stepButton("plus", label: "Add a pour",
-                       enabled: pours.count < PourEditing.countRange.upperBound) {
+            PSStepButton("plus", label: "Add a pour",
+                         enabled: pours.count < PourEditing.countRange.upperBound) {
                 pours = PourEditing.appendingPour(to: pours, continueTimes: times == .targets)
             }
         }
@@ -129,6 +129,9 @@ struct PourEditor: View {
             HStack(spacing: Self.spacing) {
                 rowLabel("Pour \(i + 1)")
                 Spacer(minLength: 8)
+                PSStepButton("minus", label: "Less water in pour \(i + 1)", enabled: step.weight > bounds.lowerBound) {
+                    apply(PourEditing.steppingWeight(at: i, up: false, in: pours, bloomWater: bloomWater?.wrappedValue))
+                }
                 Button { typingWeight = i } label: {
                     valueText(PourFormat.grams(step.weight))
                 }
@@ -136,10 +139,7 @@ struct PourEditor: View {
                 .accessibilityLabel("Pour \(i + 1) weight")
                 .accessibilityValue("about \(PSFmt.number(step.weight)) grams")
                 .accessibilityHint("Type an exact weight")
-                stepButton("minus", label: "Less water in pour \(i + 1)", enabled: step.weight > bounds.lowerBound) {
-                    apply(PourEditing.steppingWeight(at: i, up: false, in: pours, bloomWater: bloomWater?.wrappedValue))
-                }
-                stepButton("plus", label: "More water in pour \(i + 1)", enabled: step.weight < bounds.upperBound) {
+                PSStepButton("plus", label: "More water in pour \(i + 1)", enabled: step.weight < bounds.upperBound) {
                     apply(PourEditing.steppingWeight(at: i, up: true, in: pours, bloomWater: bloomWater?.wrappedValue))
                 }
             }
@@ -164,9 +164,12 @@ struct PourEditor: View {
             Spacer(minLength: 8)
             if let t = step.endTime {
                 if times == .recorded {
-                    stepButton("xmark", label: "Clear pour \(i + 1) time") {
+                    PSStepButton("xmark", label: "Clear pour \(i + 1) time") {
                         pours = PourEditing.settingTime(nil, at: i, in: pours)
                     }
+                }
+                PSStepButton("minus", label: "Earlier end for pour \(i + 1)", enabled: t > bounds.lowerBound) {
+                    pours = PourEditing.steppingTime(at: i, up: false, in: pours)
                 }
                 Button { typingTime = i } label: {
                     valueText(PSFmt.clock(t))
@@ -175,17 +178,14 @@ struct PourEditor: View {
                 .accessibilityLabel("Pour \(i + 1) end time")
                 .accessibilityValue(PSFmt.clock(t))
                 .accessibilityHint("Type an exact time")
-                stepButton("minus", label: "Earlier end for pour \(i + 1)", enabled: t > bounds.lowerBound) {
-                    pours = PourEditing.steppingTime(at: i, up: false, in: pours)
-                }
-                stepButton("plus", label: "Later end for pour \(i + 1)", enabled: t < bounds.upperBound) {
+                PSStepButton("plus", label: "Later end for pour \(i + 1)", enabled: t < bounds.upperBound) {
                     pours = PourEditing.steppingTime(at: i, up: true, in: pours)
                 }
             } else {
                 Text("Not recorded")
                     .font(PSFont.body(12))
                     .foregroundStyle(palette.inkMuted)
-                stepButton("plus", label: "Add pour \(i + 1) time") {
+                PSStepButton("plus", label: "Add pour \(i + 1) time") {
                     pours = PourEditing.settingTime(PourEditing.seedTime(at: i, in: pours), at: i, in: pours)
                 }
             }
@@ -220,7 +220,7 @@ struct PourEditor: View {
         Text(text)
             .font(PSFont.body(13, weight: .medium))
             .foregroundStyle(palette.inkSoft)
-            .lineLimit(1)
+            .lineLimit(2)
             .minimumScaleFactor(0.85)
     }
 
@@ -240,27 +240,8 @@ struct PourEditor: View {
                     .frame(height: 1)
                     .padding(.horizontal, 4)
             }
-            .frame(minWidth: Self.valueWidth, alignment: .trailing)
+            .frame(minWidth: Self.valueWidth)
             .contentShape(Rectangle())
-    }
-
-    /// The round − / + / ✕ button of `PSOptionalStepperRow`, dimmed when it
-    /// can't step further.
-    private func stepButton(_ symbol: String, label: String, enabled: Bool = true, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            Image(systemName: symbol)
-                .font(.system(size: 12, weight: .bold))
-                .foregroundStyle(palette.ink)
-                .frame(width: 32, height: 32)
-                .background(palette.surface, in: Circle())
-                .overlay(Circle().strokeBorder(palette.line, lineWidth: 0.5))
-                .frame(width: 44, height: 44)
-                .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .disabled(!enabled)
-        .opacity(enabled ? 1 : 0.35)
-        .accessibilityLabel(label)
     }
 }
 

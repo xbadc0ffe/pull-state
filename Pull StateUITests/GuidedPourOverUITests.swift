@@ -15,6 +15,12 @@ nonisolated final class GuidedPourOverUITests: XCTestCase {
         PullStateApp.next(to: "Rinse", in: app)
         PullStateApp.next(to: "Dial In", in: app)
 
+        Touch.assertStepperChanges(
+            minus: Touch.element("Pours.minus", in: app),
+            plus: Touch.element("Pours.plus", in: app),
+            value: Touch.element("Pours.value", in: app)
+        )
+
         let dose = Touch.element("guided.dial.dose", in: app)
         Touch.assertTapOpensEntry(dose, alertTitle: "Coffee", in: app)
         Touch.assertHoldDragChanges(dose, direction: .up)

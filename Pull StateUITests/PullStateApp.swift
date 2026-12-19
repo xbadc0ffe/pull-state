@@ -17,20 +17,20 @@ enum PullStateApp {
     /// Opens the guided flow from the Log tab's round Start button.
     static func startGuided(_ app: XCUIApplication, pourOver: Bool) {
         let start = app.buttons[pourOver ? "Start Brew" : "Start Pull"]
-        XCTAssertTrue(start.waitForExistence(timeout: Touch.timeout), "No Start button")
+        XCTAssertTrue(Touch.appears(start), "No Start button")
         start.tap()
-        XCTAssertTrue(app.staticTexts["Setup"].waitForExistence(timeout: Touch.timeout), "The guided flow did not open")
+        XCTAssertTrue(Touch.appears(app.staticTexts["Setup"]), "The guided flow did not open")
     }
 
     /// The guided page title in the header, e.g. "Dial In".
     static func waitForPage(_ title: String, in app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line) {
-        XCTAssertTrue(app.staticTexts[title].waitForExistence(timeout: Touch.timeout), "Page \"\(title)\" did not show", file: file, line: line)
+        XCTAssertTrue(Touch.appears(app.staticTexts[title]), "Page \"\(title)\" did not show", file: file, line: line)
     }
 
     /// Taps the round next arrow and waits for `title`.
     static func next(to title: String, in app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line) {
         let next = app.buttons["guided.next"]
-        XCTAssertTrue(next.waitForExistence(timeout: Touch.timeout), "No next arrow", file: file, line: line)
+        XCTAssertTrue(Touch.appears(next), "No next arrow", file: file, line: line)
         next.tap()
         waitForPage(title, in: app, file: file, line: line)
     }

@@ -311,12 +311,12 @@ Four steps, progress dots at the top:
 
 1. **Welcome** — logo, title, "Three quick steps" card listing the three onboarding stages, then a **Temperature Unit** card (Celsius / Fahrenheit) and an **Appearance** card, both `PSSegmentedSwitch`es. Choosing in either writes immediately to `AppSettings.temperatureUnit` / `AppSettings.appearance`.
 2. **Hardware** — a **What do you brew?** pill pair (Espresso / Pour Over; one or both, at least one stays on), then the sections for the picked methods (Espresso Machine and/or Pour Over Brewer) and Grinder, each with `OnbCombobox` driven by `HardwareCatalog` (substring case-insensitive match against name; selecting a suggestion auto-fills the corresponding Brand `OnbField` via the catalog's brand lookup). The user can pick a suggestion or type a custom name; brand stays editable after auto-fill.
-3. **Bean** — Bean name, Roaster, Roast level pills, plus a "BAG #001" reminder card.
-4. **Ready** — green-checked "You're dialed." summary card listing what was entered.
+3. **Bean** — Bean name, Roaster, Roast level pills, plus an accent card with the bag number the bean will get ("BAG #001") and a note that bag numbers count up.
+4. **Ready** — "You're dialed." over "Here's your setup." and a summary card per piece: what finishing will save, each with an accent check, or "—" and no check for anything that won't be saved (no name, or a brand alone).
 
 Footer: primary action button (BEGIN SETUP / CONTINUE / PULL YOUR FIRST SHOT, or LOG YOUR FIRST BREW when only pour over is picked) plus a `< Back` link and a "Skip setup" link.
 
-On finish: any non-empty machine (if espresso is picked), brewer (if pour over is picked), grinder and bean entered are inserted into SwiftData; `nextBagNumber` increments; `AppSettings.logMethod` is set to espresso unless only pour over was picked; `hasCompletedOnboarding` flips true. Skipping does the same — entries with empty names are skipped, the rest is saved.
+Finishing and skipping save the same way (§12).
 
 ### 3.7 Recipe sheet
 
@@ -911,12 +911,12 @@ Four steps with a top progress-dot indicator (read by VoiceOver as "Step 2 of 4"
 
 - **Welcome** — logo, three-step explainer card, **Temperature Unit** card, **Appearance picker** card (both write to settings live)
 - **Hardware** — "What do you brew?" (Espresso / Pour Over, one or both), then Machine combobox + Brand (espresso), Brewer combobox + Brand (pour over), and Grinder combobox + Brand. `OnbCombobox` is driven by `HardwareCatalog` (substring case-insensitive name match); selecting a suggestion auto-fills the Brand field via `HardwareCatalog.brand(forName:kind:)`. Brand stays user-editable and the user can also type a fully custom name.
-- **Bean** — Name, Roaster, Roast level pills. Sidebar info card "BAG #001 · auto-increment".
-- **Ready** — green-checked summary card with the user's machine, grinder, and bean entries.
+- **Bean** — Name, Roaster, Roast level pills, and an info card with the bag number the bean will get ("BAG #001").
+- **Ready** — a summary of exactly what finishing will save (accent check), with "—" for anything that won't be.
 
 Footer: primary action button changes per step (BEGIN SETUP / CONTINUE / PULL YOUR FIRST SHOT, or LOG YOUR FIRST BREW for pour over only). Below it: `< Back` (after step 0) and "Skip setup" (always).
 
-On finish or skip, any non-empty entries for the picked methods are persisted, `nextBagNumber` increments if a bean was added, `logMethod` is set (espresso unless only pour over was picked), and `hasCompletedOnboarding` flips. The user lands on the Log tab.
+On finish or skip, `OnboardingSetup` (in `OnboardingFlow.swift`, unit-tested by `OnboardingSetupTests`) saves the setup: names, brands and the roaster are trimmed; a machine is saved only if espresso is picked and a brewer only if pour over is, and any piece of hardware or the bean only with a name (a brand alone is dropped); a saved bean takes the next bag number, so `nextBagNumber` moves only then; `logMethod` is set (espresso unless only pour over was picked); and `hasCompletedOnboarding` flips. A second tap does nothing once onboarding is done. If the save fails, everything is rolled back (the bag number too), the failed-save alert shows and onboarding stays open. The user lands on the Log tab.
 
 ---
 

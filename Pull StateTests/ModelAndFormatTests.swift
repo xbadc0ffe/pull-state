@@ -70,6 +70,18 @@ struct HardwareCatalogTests {
             #expect(Set(ids).count == ids.count)
         }
     }
+
+    /// Picking a suggestion fills its own brand: no name appears twice
+    /// within a kind, and every list is non-empty.
+    @Test func everyNamePicksItsOwnBrand() {
+        for kind in EquipmentKind.allCases {
+            let entries = HardwareCatalog.entries(for: kind)
+            #expect(!entries.isEmpty)
+            for entry in entries {
+                #expect(HardwareCatalog.brand(forName: entry.name, kind: kind) == entry.brand, "\(entry.name)")
+            }
+        }
+    }
 }
 
 struct FormatterTests {
@@ -358,5 +370,69 @@ struct ThumbnailCacheTests {
         #expect(max(cg.width, cg.height) == 320)
         #expect(PSThumbnailCache.byteCost(of: thumb) >= cg.width * cg.height * 4)
         #expect(PSThumbnailCache.byteLimit > 0)
+    }
+}
+
+/// Bean and Equipment summaries: unrated entries (rating 0) never count as
+/// "zero stars", and the noun follows what the gear was used for.
+struct BeanAndEquipmentSummaryTests {
+    private let container: ModelContainer
+    private var context: ModelContext { container.mainContext }
+
+    init() throws {
+        container = try ModelContainer(for: PullStateSchema.schema, configurations: [ModelConfiguration(isStoredInMemoryOnly: true)])
+    }
+
+    private func bean() -> Bean {
+        let b = Bean(name: "Guji", bagNumber: 1, roaster: "", singleOrigin: true, process: .washed, roast: .light)
+        context.insert(b)
+        return b
+    }
+
+    private func at(_ minutes: Double) -> Date {
+        Date(timeIntervalSinceReferenceDate: 800_000_000 + minutes * 60)
+    }
+
+    @Test func unratedEntriesDontCount() throws {
+        let b = bean()
+        #expect(b.averageRating == nil)
+        #expect(b.ratingTrend.isEmpty)
+        context.insert(Shot(date: at(2), bean: b, method: .espresso, rating: 4))
+        context.insert(Shot(date: at(1), bean: b, method: .pourOver, rating: 2))
+        context.insert(Shot(date: at(3), bean: b, method: .espresso, rating: 0))
+        try context.save()
+
+        #expect(b.averageRating == 3)
+        #expect(b.ratingTrend == [BeanRatingPoint(date: at(1), rating: 2), BeanRatingPoint(date: at(2), rating: 4)])
+        #expect(b.ratingTrend(.espresso) == [BeanRatingPoint(date: at(2), rating: 4)])
+        #expect(b.ratingTrend(.pourOver) == [BeanRatingPoint(date: at(1), rating: 2)])
+    }
+
+    @Test func methodsUsedListsEspressoFirst() throws {
+        let b = bean()
+        #expect(b.methodsUsed.isEmpty)
+        context.insert(Shot(bean: b, method: .pourOver))
+        try context.save()
+        #expect(b.methodsUsed == [.pourOver])
+        context.insert(Shot(bean: b, method: .espresso))
+        try context.save()
+        #expect(b.methodsUsed == [.espresso, .pourOver])
+    }
+
+    @Test func countNounFollowsTheGear() throws {
+        let machine = Equipment(name: "M", brand: "", kind: .machine)
+        let brewer = Equipment(name: "B", brand: "", kind: .brewer)
+        let grinder = Equipment(name: "G", brand: "", kind: .grinder)
+        for item in [machine, brewer, grinder] { context.insert(item) }
+        #expect(machine.countNoun == "shot")
+        #expect(brewer.countNoun == "brew")
+        #expect(grinder.countNoun == "shot") // no entries yet
+
+        context.insert(Shot(grinder: grinder, method: .pourOver))
+        try context.save()
+        #expect(grinder.countNoun == "brew")
+        context.insert(Shot(grinder: grinder, method: .espresso))
+        try context.save()
+        #expect(grinder.countNoun == "shot")
     }
 }

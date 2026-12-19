@@ -65,13 +65,13 @@ struct ShotCard: View {
                         if shot.method == .pourOver {
                             Text(shot.brewTime.map(PSFmt.clock) ?? "—")
                             Text("-")
-                            Text(String(format: "1:%.1f", shot.ratio))
+                            Text(GuidedText.ratio(shot.ratio))
                             Text("-")
                             Text("\(PSFmt.number(shot.dose))g → ~\(PSFmt.number(shot.water))g")
                         } else {
                             Text(String(format: "%.1fs", shot.pull))
                             Text("-")
-                            Text(String(format: "1:%.2f", shot.ratio))
+                            Text(GuidedText.ratio(shot.ratio))
                             Text("-")
                             Text("\(PSFmt.number(shot.dose))g → \(PSFmt.number(shot.yield))g")
                         }

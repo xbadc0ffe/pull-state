@@ -221,14 +221,14 @@ Filters that point at a bean, machine, brewer or grinder that no longer exists (
 
 **Sort sheet** — four options: Newest first, Oldest first, Highest rated, Lowest rated. Selection is highlighted with accent ring and a checkmark. Both rating orders put unrated entries last (0 is "not rated", not zero stars) and break ties newest first (`HistorySort.sorted`). Filter, Sort and bulk edit share one header, title and Close (`HistorySheetHeader`).
 
-`ShotCard` shows a one-line preview of shot stats below the rating row (stars, then the extraction pill, "—" when none), ordered **`time - ratio - dose → yield`** with plain ASCII hyphens between groups (e.g. `27.0s - 1:2.10 - 18.0g → 36.0g`). The arrow between dose and yield is the Unicode rightwards arrow `→` (U+2192). A shot with no bean shows "UNKNOWN" and no bag number (never "#0").
+`ShotCard` shows a one-line preview of shot stats below the rating row (stars, then the extraction pill, "—" when none), ordered **`time - ratio - dose → yield`** with plain ASCII hyphens between groups (e.g. `27.0s - 1:2.0 - 18g → 36g`). Every ratio on screen (cards, Shot detail, Manual Log, the guided flow) has one decimal and reads "—" without a dose (`GuidedText.ratio`; the CSV export keeps two, §10). The arrow between dose and yield is the Unicode rightwards arrow `→` (U+2192). A shot with no bean shows "UNKNOWN" and no bag number (never "#0").
 
 **Shot detail (view mode):**
 - Photo (or placeholder) — square at top, `.scaledToFit()` inside the slot
 - Bean name + bag # (hidden when the shot has no bean)
 - The rating line: stars first, then the extraction pill (wraps under the stars when the line is too narrow)
 - "Tasting notes" — pills (or "No tags")
-- "Numbers" card: Dose, Yield (with `1:X.YY` ratio suffix), Grind, Water Temp, Pre-Infusion Pressure, Pre-Infusion Time, Pull Pressure, Pull Time, plus a `Paper Filter: Yes` row that appears **only when `usedPaperFilter == true`** (hidden otherwise to keep the card tight in the common case)
+- "Numbers" card: Dose, Yield (the ratio, `1:2.0`, with the grams as its suffix), Grind, Water Temp, Pre-Infusion Pressure, Pre-Infusion Time, Pull Pressure, Pull Time, plus a `Paper Filter: Yes` row that appears **only when `usedPaperFilter == true`** (hidden otherwise to keep the card tight in the common case)
 - "Hardware" card: Machine, Grinder
 - Notes (if non-empty)
 - Detail timestamp footer

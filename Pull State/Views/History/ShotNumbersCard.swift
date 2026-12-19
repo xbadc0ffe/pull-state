@@ -30,7 +30,7 @@ struct ShotNumbersCard: View {
     @ViewBuilder
     private var espressoRows: some View {
         row("Dose", String(format: "%.1fg", shot.dose))
-        PSField(label: "Yield", suffix: String(format: "%.1fg", shot.yield)) { PSValueText(text: String(format: "1:%.2f", shot.ratio), fontSize: 13.5) }
+        PSField(label: "Yield", suffix: String(format: "%.1fg", shot.yield)) { PSValueText(text: GuidedText.ratio(shot.ratio), fontSize: 13.5) }
         row("Grind", shot.grindSetting.isEmpty ? "—" : shot.grindSetting)
         row("Water Temp", formattedTemp(shot.waterTemp))
         row("Pre-Infusion Pressure", "\(PSFmt.number(shot.preInfPressure)) bar")
@@ -46,7 +46,7 @@ struct ShotNumbersCard: View {
     private var pourOverRows: some View {
         let pours = shot.pours
         row("Dose", String(format: "%.1fg", shot.dose))
-        PSField(label: "Water", suffix: PourFormat.grams(shot.water)) { PSValueText(text: String(format: "1:%.1f", shot.ratio), fontSize: 13.5) }
+        PSField(label: "Water", suffix: PourFormat.grams(shot.water)) { PSValueText(text: GuidedText.ratio(shot.ratio), fontSize: 13.5) }
         row("Grind", shot.grindSetting.isEmpty ? "—" : shot.grindSetting)
         row("Water Temp", formattedTemp(shot.waterTemp))
         if pours.isEmpty {

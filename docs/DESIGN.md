@@ -128,7 +128,7 @@ The pages in bold are the timed pages: they share the stopwatch (§6).
 - After the save (the Rate page): swipe-to-dismiss stays off, and ✕ or a swipe attempt does the same as Rate's SAVE: it writes whatever Rate holds onto the entry (nothing entered leaves it unrated), asks the recipe prompt if one is due, then closes (`GuidedBrewModel.finish`).
 - While a tile is being slid, ✕ and swipe-to-dismiss do nothing.
 
-The state lives in one `GuidedBrewModel` per sheet (`Views/Guided/`); the rules are plain, unit-tested values: `GuidedStep` and `BrewTimeline` (`Utilities/GuidedBrew.swift`), `GuidedFlow`, `GuidedCues` and `PourWeights` (`Utilities/GuidedFlow.swift`) and the wording in `GuidedText`.
+The state lives in one `GuidedBrewModel` per sheet (`Views/Guided/`); the rules are plain, unit-tested values: `GuidedStep` and `BrewTimeline` (`Utilities/GuidedBrew.swift`), `GuidedFlow` and `GuidedCues` (`Utilities/GuidedFlow.swift`), `PourWeights` (`Utilities/PourEditing.swift`) and the wording in `GuidedText`.
 
 #### 3.1.2 Manual Log
 
@@ -160,7 +160,7 @@ Both ways of logging start from a plan (`PourOverPlan` / `EspressoPlan` in `Util
 
 **Ranges.** A `...Range` is what an input accepts, typed entry included; a `...SliderRange` is only a slider's track (Manual Log, Shot edit), narrower so a drag can land on every step. A value outside the track still shows exactly, with the thumb pinned at the end, and typing accepts the input's full range. A value the user doesn't touch is saved back exactly as it was: nothing is clamped or rounded on load or save, and a slider readout opened and left as shown writes nothing.
 
-**Pour weights stay in order** under one rule, `PourWeights` (`Utilities/GuidedFlow.swift`), wherever a brew's weights are edited: the timed pages, Review, Manual Log, brew edit, and the recipe editor's pour targets. A changed reading pushes its neighbours: raised, it lifts the later readings below it; lowered, it brings the earlier ones down. The bloom water stays at or below pour 1: lowering pour 1 under it brings it down, and raising it lifts the pours below it. In the recipe editor the Bloom Water is a separate typed row and is not tied to the pour targets.
+**Pour weights stay in order** under one rule, `PourWeights` (`Utilities/PourEditing.swift`), wherever a brew's weights are edited: the timed pages, Review, Manual Log, brew edit, and the recipe editor's pour targets. A changed reading pushes its neighbours: raised, it lifts the later readings below it; lowered, it brings the earlier ones down. The bloom water stays at or below pour 1: lowering pour 1 under it brings it down, and raising it lifts the pours below it. In the recipe editor the Bloom Water is a separate typed row and is not tied to the pour targets.
 
 The starter recipes:
 - **Espresso** — 18 g in, 36 g out (1:2) at 93 °C; pre-infusion 8 s at 2 bar; pull 28 s at 9 bar. A recipe with a dose but no yield gets one at 1:2 (20 g suggests 40 g out).
@@ -1088,10 +1088,10 @@ Pull State/
 │   ├── BrewDefaults.swift         (starter recipes, grind placeholders, input ranges and steps, tap debounce, stopwatch windows — §3.1.4)
 │   ├── BrewPlan.swift             (PourOverPlan / EspressoPlan: recipe first, starter values for the gaps)
 │   ├── GuidedBrew.swift           (GuidedStep page order, BrewTimeline one-button timer)
-│   ├── GuidedFlow.swift           (GuidedFlow navigation, PourOverSchedule, GuidedCues, PourWeights)
+│   ├── GuidedFlow.swift           (GuidedFlow navigation, PourOverSchedule, GuidedCues)
 │   ├── GuidedText.swift           (the guided flow's titles, hints, stat strips and Review rows)
 │   ├── EntryDraft.swift           (the entry being logged; the only code that builds a Shot from one)
-│   ├── PourEditing.swift          (pour editor rules + PourFormat, the "~" display)
+│   ├── PourEditing.swift          (pour editor rules + PourFormat, the "~" display, PourWeights ordering rule)
 │   ├── RecipePromptEvaluator.swift (pure Save/Adjust-recipe rules + apply strategies, espresso and pour over)
 │   ├── SeedData.swift             (creates AppSettings singleton)
 │   ├── StoreManager.swift         (StoreKit 2, Transaction.updates listener, entitlement restore)

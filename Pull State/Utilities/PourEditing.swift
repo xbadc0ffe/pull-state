@@ -1,8 +1,9 @@
 // PourEditing.swift
 //
-// The rules behind `PourEditor` (brew edit and the pour over recipe editor)
-// and the text every screen uses to show pours, as pure functions so they
-// are unit-tested (`PourEditingTests`) and the views stay thin.
+// The rules behind `PourEditor` (brew edit and the pour over recipe editor),
+// the text every screen uses to show pours, and the one rule that keeps pour
+// weights in order (`PourWeights`), as pure functions so they are
+// unit-tested (`PourEditingTests`, `GuidedFlowTests`) and the views stay thin.
 //
 // Pour over water weights (bloom water, each pour, total water) are shown
 // with a leading "~": they are scale readings the brewer hits within a gram
@@ -294,5 +295,32 @@ enum PourFormat {
     static func drawdown(pouringEnd: Double?, brewTime: Double?) -> Double? {
         guard let pouringEnd, let brewTime, brewTime >= pouringEnd else { return nil }
         return brewTime - pouringEnd
+    }
+}
+
+// MARK: - Pour weights
+
+/// Keeps a brew's scale readings in order when one is corrected: they are
+/// cumulative (bloom water, then each pour on top), so each is at least the
+/// one before it. A raised reading lifts the later ones that would fall
+/// below it; a lowered one brings down the earlier ones above it. The one
+/// ordering rule for pour weights: the guided flow, Manual Log and the pour
+/// editor (`PourEditing.settingWeight`) all use it.
+nonisolated enum PourWeights {
+    static func setting(pour index: Int, to value: Double, bloomWater: Double?, pours: [PourStep]) -> (bloomWater: Double?, pours: [PourStep]) {
+        guard pours.indices.contains(index) else { return (bloomWater, pours) }
+        var pours = pours
+        pours[index].weight = value
+        for j in pours.indices where j > index && pours[j].weight < value {
+            pours[j].weight = value
+        }
+        for j in pours.indices where j < index && pours[j].weight > value {
+            pours[j].weight = value
+        }
+        return (bloomWater.map { min($0, value) }, pours)
+    }
+
+    static func setting(bloomWater value: Double, pours: [PourStep]) -> [PourStep] {
+        pours.map { PourStep(weight: max($0.weight, value), endTime: $0.endTime) }
     }
 }

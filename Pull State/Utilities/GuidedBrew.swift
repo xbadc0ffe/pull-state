@@ -42,6 +42,17 @@ nonisolated enum GuidedStep: Hashable, Sendable {
     }
 }
 
+extension GuidedStep {
+    /// The pages that show the stopwatch: bloom, the pours and the drawdown
+    /// (pour over), the pull (espresso).
+    nonisolated var isTimed: Bool {
+        switch self {
+        case .bloom, .pour, .drawdown, .pull: return true
+        default: return false
+        }
+    }
+}
+
 /// The guided flow's one-button timer: every tap ends the current phase and
 /// starts the next, and the elapsed time of each tap is kept.
 ///

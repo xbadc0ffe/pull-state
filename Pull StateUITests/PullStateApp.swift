@@ -51,9 +51,9 @@ enum PullStateApp {
     /// Rates on the Rate page by tapping a star: the rating is no longer 0.
     static func rate(_ app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line) {
         let stars = Touch.element("Rating", in: app, file: file, line: line)
-        XCTAssertEqual(Touch.value(of: stars), "0 of 5 stars", file: file, line: line)
+        XCTAssertEqual(Touch.value(of: stars), "Not rated", file: file, line: line)
         stars.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
-        let rated = Touch.waitForValueChange(of: stars, from: "0 of 5 stars", file: file, line: line)
+        let rated = Touch.waitForValueChange(of: stars, from: "Not rated", file: file, line: line)
         XCTAssertTrue(rated.hasSuffix("of 5 stars"), "Stars read \(rated)", file: file, line: line)
     }
 

@@ -1,5 +1,8 @@
 import SwiftUI
 
+/// A small capsule button with an icon and a label (History's Filter and
+/// Sort). A `badge` count above zero shows beside the label and tints the
+/// chip, so active filters stand out.
 struct IconChip: View {
     let systemName: String
     let label: String
@@ -14,6 +17,7 @@ struct IconChip: View {
             HStack(spacing: 6) {
                 Image(systemName: systemName)
                     .font(.system(size: 11, weight: .semibold))
+                    .accessibilityHidden(true)
                 Text(label)
                     .font(PSFont.body(12, weight: .semibold))
                 if let badge, badge > 0 {
@@ -37,6 +41,8 @@ struct IconChip: View {
     }
 }
 
+/// One figure in History's stats strip: a mono caption over a large serif
+/// value with an optional unit; `accent` tints the caption.
 struct StatCard: View {
     let label: String
     let value: String
@@ -66,10 +72,10 @@ struct StatCard: View {
         .padding(.vertical, 10)
         .background(accent ? palette.accentSoft : palette.card)
         .overlay(
-            RoundedRectangle(cornerRadius: 12, style: .continuous)
+            RoundedRectangle(cornerRadius: PSRadius.panel, style: .continuous)
                 .strokeBorder(accent ? palette.accent : palette.line, lineWidth: 0.5)
         )
-        .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .clipShape(RoundedRectangle(cornerRadius: PSRadius.panel, style: .continuous))
         .psShadow(strong: false)
     }
 }

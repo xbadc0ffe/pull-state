@@ -50,7 +50,7 @@ struct FilterSheet: View {
                     }
 
                     PSSectionLabel("Tasting notes").padding(.leading, 4).padding(.bottom, 8)
-                    FlowLayout(spacing: 6, lineSpacing: 8) {
+                    PSFlowLayout(spacing: 6, lineSpacing: 8) {
                         ForEach(TastingTag.allCases) { tag in
                             PSPill(
                                 label: tag.label,

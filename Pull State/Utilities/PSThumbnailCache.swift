@@ -12,7 +12,8 @@ import ImageIO
 import UIKit
 
 /// Off-main, size-bounded photo decoder with an in-memory cache.
-/// `PSPhotoThumb` is the only client; see that file for the display side.
+/// `PSPhotoThumb` is the cache's only client; see that file for the display
+/// side. `downsample` also prepares picked photos for cropping (`PSPhotoCrop`).
 final class PSThumbnailCache: Sendable {
     static let shared = PSThumbnailCache()
 
@@ -36,27 +37,30 @@ final class PSThumbnailCache: Sendable {
 
     private init() {}
 
-    private func key(for data: Data, maxPixels: CGFloat) -> NSString {
+    /// The cache key for `data` decoded at `maxPixels`: a hash of every byte
+    /// plus the size. Hashing a large photo takes a moment, so a caller makes
+    /// the key once per photo (`PSPhotoThumb` keeps it in its state), not on
+    /// every redraw.
+    nonisolated static func key(for data: Data, maxPixels: CGFloat) -> NSString {
         var hasher = Hasher()
         hasher.combine(data)
         return "\(hasher.finalize())-\(Int(maxPixels))" as NSString
     }
 
     /// Synchronous cache lookup for first paint; nil means "not decoded yet".
-    func cached(_ data: Data?, maxPixels: CGFloat) -> UIImage? {
-        guard let data else { return nil }
-        return cache.object(forKey: key(for: data, maxPixels: maxPixels))
+    func cached(_ key: NSString) -> UIImage? {
+        cache.object(forKey: key)
     }
 
-    /// Decodes (downsampled) off the main actor and caches the result.
-    func image(for data: Data?, maxPixels: CGFloat) async -> UIImage? {
-        guard let data else { return nil }
-        let k = key(for: data, maxPixels: maxPixels)
-        if let hit = cache.object(forKey: k) { return hit }
+    /// The image for `data`, from the cache (no suspension) or decoded,
+    /// downsampled, off the main actor and then cached under `key`, which
+    /// must be `key(for: data, maxPixels: maxPixels)`.
+    func image(for data: Data, key: NSString, maxPixels: CGFloat) async -> UIImage? {
+        if let hit = cache.object(forKey: key) { return hit }
         let decoded = await Task.detached(priority: .userInitiated) {
             Self.downsample(data, maxPixels: maxPixels)
         }.value
-        if let decoded { cache.setObject(decoded, forKey: k, cost: Self.byteCost(of: decoded)) }
+        if let decoded { cache.setObject(decoded, forKey: key, cost: Self.byteCost(of: decoded)) }
         return decoded
     }
 

@@ -12,6 +12,7 @@ nonisolated struct LogTabTapDetector: Equatable, Sendable {
     /// Holding LOG this long opens the menu.
     static let longPressDuration: TimeInterval = 0.4
 
+    /// What a tap on LOG does.
     enum Outcome: Equatable, Sendable {
         case select
         case openMenu
@@ -19,7 +20,9 @@ nonisolated struct LogTabTapDetector: Equatable, Sendable {
 
     private var lastTap: TimeInterval?
 
-    /// The outcome of a tap at `time` (seconds on any steady clock).
+    /// The outcome of a tap at `time`, in seconds on the wall clock. If the
+    /// clock was changed between two taps (the gap is negative, or far longer
+    /// than the window), the second tap simply selects and starts a new count.
     mutating func tap(at time: TimeInterval) -> Outcome {
         if let last = lastTap, time >= last, time - last <= Self.doubleTapWindow {
             lastTap = nil
@@ -65,11 +68,7 @@ struct LogMethodMenu: View {
         }
         .frame(minWidth: 196)
         .fixedSize()
-        .background(palette.card, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-        .overlay(
-            RoundedRectangle(cornerRadius: 14, style: .continuous)
-                .strokeBorder(palette.line, lineWidth: 0.5)
-        )
+        .psCardChrome()
         .psShadow(strong: true)
         .scaleEffect(shown || reduceMotion ? 1 : 0.88, anchor: .bottomLeading)
         .opacity(shown ? 1 : 0)
@@ -104,6 +103,7 @@ struct LogMethodMenu: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        .accessibilityLabel(method.label)
         .accessibilityAddTraits(selected ? .isSelected : [])
     }
 }
@@ -120,8 +120,6 @@ struct LogMethodMenuLayer: View {
     let onPick: (BrewMethod) -> Void
     let onDismiss: () -> Void
 
-    /// The LOG item's inset inside the tab bar (`PSTabBar`'s padding).
-    static let itemInset: CGFloat = 5
     /// Space between the menu and the tab bar.
     static let gap: CGFloat = 8
 
@@ -139,7 +137,7 @@ struct LogMethodMenuLayer: View {
                     // guide here) to y = 0; the offset then lifts it into place.
                     LogMethodMenu(current: current, onPick: onPick, onDismiss: onDismiss)
                         .alignmentGuide(.top) { $0[.bottom] }
-                        .offset(x: item.minX - Self.itemInset, y: item.minY - Self.itemInset - Self.gap)
+                        .offset(x: item.minX - PSTabBar.itemInset, y: item.minY - PSTabBar.itemInset - Self.gap)
                         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
                 }
                 .transition(.opacity)

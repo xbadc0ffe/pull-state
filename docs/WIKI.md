@@ -56,8 +56,8 @@ Notes about a particular machine (build server, ship script, local paths) go in 
 | `Views/History/` | History tab (with Select mode, over `HistoryFilters`), `ShotCard`, `ShotDetailView` (edit mode over `ShotEditDraft`) and its read-only `ShotNumbersCard`, `ShotBulkEditSheet`, filter + sort sheets |
 | `Views/Beans/` | Beans tab, `BeanDetailView`, `BeanAddForm`, `BeanFormCards` (the cards both bean forms share), `RecipeRows` (shared), `RecipeBlock`, `RecipeSheet`, `RatingChart` |
 | `Views/Hardware/` | Hardware tab, detail, add form |
-| `Views/Onboarding/` | four-step onboarding; also home of `OnbField` / `OnbCombobox` |
-| `Views/About/` | About sheet, `ModeSwitch`, `TempUnitSwitch` |
+| `Views/Onboarding/` | four-step onboarding and `OnboardingSetup` (what finishing saves) |
+| `Views/About/` | `AboutSheet` and its sections: `ExportShotsRow`, `WipeDataSection`, `TipJarSection` |
 
 ---
 
@@ -81,7 +81,7 @@ Read DESIGN.md §2–§6 before changing navigation, the logging flow, the data 
 - Never call `.navigationBarBackButtonHidden(true)`; it kills the swipe-back gesture.
 - Every photo entry point goes through `PSPhotoSourceMenu` → `PSPhotoCropSheet` (square JPEG).
 - Strings are English-only and hard-coded. Dates on screen go through `PSFmt`, which follows the phone's region and 12/24-hour setting; only the CSV export keeps fixed ISO dates (`yyyy-MM-dd HH:mm`).
-- Fonts go through `PSFont` (Dynamic Type scaled, capped 1.5×); every `PSIconBtn` needs an accessibility label; `PSToggle` takes one too.
+- Fonts go through `PSFont` (Dynamic Type scaled, capped 1.5×); every `PSIconBtn` needs an accessibility label, and so does every `PSToggle` (the parameter is required).
 - Sub-page top bars use the compact `PSNavBar` with `PSNavBackButton` / `PSNavTextButton` / `PSNavSaveButton` (`PSNavMetrics` sizes: 48 pt buttons, 22 pt title, 21 pt actions); don't hand-roll small header buttons.
 - Views **show** photos through the models' `photo`, never `photoData`: once a model is deleted and saved, loading its external-storage photo is a fatal SwiftData error, and SwiftUI may redraw a card for it one last time (DESIGN.md §4.1, §10.3).
 - New entries are built and saved only through `EntryDraft` + `EntrySaver` (both logging sheets use them), so a field can never be stored two ways.
@@ -93,6 +93,7 @@ Read DESIGN.md §2–§6 before changing navigation, the logging flow, the data 
 - Pour over water weights (bloom water, pour readings, total water) display with "~" (`PourFormat`, the `approximate:` option of tiles and rows); so do espresso targets (the target yield); the dose and recorded espresso numbers never do.
 - Pure logic (recipe prompt rules, logging plans, the timeline and page flow, pour editing, gesture math, conversions, formatters) gets a unit test in `Pull StateTests`.
 - Doc comments on every type explain *why* it exists; keep them current when behaviour changes.
+- Naming: shared design-system views in `Views/Components/` carry the `PS` prefix (`PSCard`, `PSLabeledField`, `PSFlowLayout`); shared pieces of one feature are named for it (`EntryRatingFields`, `PourEditor`, `LogMethodMenu`). Exceptions: `IconChip` and `StatCard`. A file is named after its main type; small companions (`PSNavMetrics`, `PSSection`) may share it. A view used by more than one screen folder lives in `Views/Components/`.
 - When a screen's behaviour changes, update the matching DESIGN.md section in the same commit.
 
 ---
@@ -136,6 +137,9 @@ The unit tests (Swift Testing, `Pull StateTests/`) cover the rules, one file per
 | `ShotEditTests` | "unsaved changes?" (`EditSession`); Shot edit's draft: an untouched load and save leaves every field exactly as stored (out-of-range values, an old brew's 12 pours, tag order, the photo), a change writes only itself, gear and bean picks |
 | `LogTabTapDetectorTests` | the LOG tab's tap, double tap and hold timing |
 | `RecipePromptEvaluatorTests`, `PourOverPromptEvaluatorTests` | Save / Adjust recipe rules and what they write |
+| `OnboardingSetupTests` | what finishing onboarding saves: trimmed names, hardware only for the picked methods, a bag number only for a saved bean, the Log method, nothing saved twice |
+| `PSFlowLayoutTests` | the tag-cloud layout: lines fill before wrapping, an oversized item gets its own line, the measured size is the drawn size |
+| `PhotoCropTests` | the crop step's photo maths: preparing a picked or captured photo (downsampled once, upright), the square to cut, the stored 1200 px JPEG |
 | `ModelAndFormatTests` | `Recipe` Codable, temperature conversion, hardware catalog, formatters (incl. entry counts), shot pour data, model helpers (ratio, bean ratings and methods, `countNoun`), typed numbers, bag numbers, the settings row, the photo cache's cost |
 | `ShotCSVTests` | CSV export format and file |
 | `ReassignmentAndWipeTests` | re-filing shots, "Unknown" clean-up, backfill, bean delete, every wipe scope (in-memory store) |
@@ -193,13 +197,13 @@ The shared scheme already selects `PullState.storekit` (Run → Options → Stor
 | Date formats | `PSFmt` in `Resources/Theme.swift` (tests in `ModelAndFormatTests`; DESIGN.md §5.2) |
 | Moving shots between beans / hardware | `Utilities/ShotReassignment.swift`, `ShotDetailView` edit mode, `ShotBulkEditSheet`, `HardwareAddForm` backfill (DESIGN.md §3.2, §3.4) |
 | CSV export columns / format | `Utilities/ShotCSV.swift` (tests in `ShotCSVTests`; DESIGN.md §10.3) |
-| How the export reaches the share sheet | `AboutSheet.exportRow` / `exportShots`, `Utilities/ShareSheet.swift` (DESIGN.md §10.3, §15.5) |
-| Wipe Data | `Utilities/DataWiper.swift`, `AboutSheet` Wipe Data button (DESIGN.md §10.3; UI-level tests in `LiveDeleteTests`) |
+| How the export reaches the share sheet | `Views/About/ExportShotsRow.swift`, `Utilities/ShareSheet.swift` (DESIGN.md §10.3, §15.5) |
+| Wipe Data | `Utilities/DataWiper.swift`, `Views/About/WipeDataSection.swift` (DESIGN.md §10.3; UI-level tests in `LiveDeleteTests`) |
 | A crash reading a photo after a delete | `Models/PersistentModel+Detached.swift`; show photos via `photo` (DESIGN.md §4.1) |
 | Top bar sizes and layout (tabs and sub-pages) | `Views/Components/PSNavBar.swift` (`PSNavMetrics`, DESIGN.md §5.3) |
 | Reading TestFlight crash reports | App Store Connect API: `GET /v1/apps/{id}/betaFeedbackCrashSubmissions`, then `/v1/betaFeedbackCrashSubmissions/{id}/crashLog` (already symbolicated). Pull State's app id is 6765922700 |
 | Hardware autocomplete list | `Utilities/HardwareCatalog.swift` |
-| IAP | `Utilities/StoreManager.swift`, `AboutSheet`, `PullState.storekit` |
+| IAP | `Utilities/StoreManager.swift`, `Views/About/TipJarSection.swift`, `PullState.storekit` |
 | Privacy / App Store compliance | `PrivacyInfo.xcprivacy`, entitlements, `INFOPLIST_KEY_*` in pbxproj, `docs/privacy.html` |
 | Pending work | `docs/TODO.md` |
 

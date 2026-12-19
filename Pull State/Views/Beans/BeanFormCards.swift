@@ -102,7 +102,7 @@ struct BeanFormCard: View {
         PSSection("Process", topPad: topPad) {
             PSCard {
                 VStack(alignment: .leading, spacing: 0) {
-                    FlowLayout(spacing: 6, lineSpacing: 8) {
+                    PSFlowLayout(spacing: 6, lineSpacing: 8) {
                         ForEach(BeanProcess.allCases) { p in
                             PSPill(
                                 label: p.rawValue,
@@ -135,7 +135,7 @@ struct BeanFormCard: View {
     private var tastingTags: some View {
         PSSection("Tasting Notes", topPad: topPad) {
             PSCard {
-                FlowLayout(spacing: 6, alignment: .leading) {
+                PSFlowLayout(spacing: 6, alignment: .leading) {
                     ForEach(TastingTag.allCases) { tag in
                         PSPill(
                             label: tag.label,

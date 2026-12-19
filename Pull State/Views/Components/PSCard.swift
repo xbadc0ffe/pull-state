@@ -10,9 +10,9 @@ struct PSCard<Content: View>: View {
     var body: some View {
         content()
             .background(palette.card)
-            .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+            .clipShape(RoundedRectangle(cornerRadius: PSRadius.card, style: .continuous))
             .overlay(
-                RoundedRectangle(cornerRadius: 14, style: .continuous)
+                RoundedRectangle(cornerRadius: PSRadius.card, style: .continuous)
                     .strokeBorder(palette.line, lineWidth: 0.5)
             )
             .psShadow(strong: !soft)

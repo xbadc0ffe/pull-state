@@ -54,7 +54,7 @@ struct GuidedTimedStep: View {
     var body: some View {
         GeometryReader { geo in
             let height = geo.size.height
-            let width = min(geo.size.width - 2 * Self.sideMargin, PSContentColumn.standardWidth)
+            let width = min(geo.size.width - 2 * Self.sideMargin, PSContentColumn.maxWidth)
             // Pour over keeps one top height on every timed page, so the
             // stopwatch doesn't move between bloom, pours and drawdown.
             let top = model.method == .pourOver

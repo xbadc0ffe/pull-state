@@ -174,7 +174,7 @@ struct BeanDetailView: View {
                 .padding(.top, 8)
         }
 
-        FlowLayout(spacing: 6, lineSpacing: 6, alignment: .leading) {
+        PSFlowLayout(spacing: 6, lineSpacing: 6, alignment: .leading) {
             if let roast = bean.roastIfSet {
                 PSRoastBadge(level: roast)
             }

@@ -1,14 +1,15 @@
 import SwiftUI
 
+/// A small capsule with the roast level's coloured pip and its name.
 struct PSRoastBadge: View {
     let level: Roast
     @Environment(\.psPalette) private var palette
 
     private var pip: Color {
         switch level {
-        case .light:  return Color(hex: 0xCEA16D)
-        case .medium: return Color(hex: 0x7D4A26)
-        case .dark:   return Color(hex: 0x3A1F12)
+        case .light:  return palette.roastLight
+        case .medium: return palette.roastMedium
+        case .dark:   return palette.roastDark
         }
     }
 
@@ -18,7 +19,7 @@ struct PSRoastBadge: View {
                 .fill(pip)
                 .frame(width: 7, height: 7)
                 .overlay(Circle().strokeBorder(Color.black.opacity(0.25), lineWidth: 0.5))
-            Text(level.rawValue.uppercased())
+            Text(level.label.uppercased())
                 .font(PSFont.mono(9.5))
                 .tracking(0.8)
                 .foregroundStyle(palette.inkSoft)

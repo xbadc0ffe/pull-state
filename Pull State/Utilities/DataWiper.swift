@@ -53,18 +53,23 @@ nonisolated enum WipeScope: CaseIterable, Identifiable, Sendable {
     }
 }
 
+/// Deletes and resets for About → Wipe Data, all or nothing.
 enum DataWiper {
     /// Deletes what `scope` covers and saves. `.library` also restarts the
     /// bag counter at #1; `.everything` additionally resets every setting
     /// and flips `hasCompletedOnboarding` off, which sends `RootView` back
     /// to onboarding. (The tip-jar state is re-derived from StoreKit the
     /// next time About opens, so resetting `hasTipped` loses nothing.)
+    /// With `deferOnboarding`, `.everything` leaves that flag for
+    /// `returnToOnboarding`, so About can wipe while it is still open and
+    /// report a failure, and only switch screens once it has closed.
     /// Throws when it can't finish, after discarding every unsaved change,
     /// so the screens keep showing what is stored and no later save can
     /// commit half a wipe.
-    static func wipe(_ scope: WipeScope, in context: ModelContext, settings: AppSettings?) throws {
+    static func wipe(_ scope: WipeScope, in context: ModelContext, settings: AppSettings?,
+                     deferOnboarding: Bool = false) throws {
         do {
-            try deleteAndReset(scope, in: context, settings: settings)
+            try deleteAndReset(scope, in: context, settings: settings, deferOnboarding: deferOnboarding)
             try context.save()
         } catch {
             context.rollback()
@@ -72,7 +77,17 @@ enum DataWiper {
         }
     }
 
-    private static func deleteAndReset(_ scope: WipeScope, in context: ModelContext, settings: AppSettings?) throws {
+    /// The last step of a full reset run with `deferOnboarding`: sends
+    /// `RootView` back to onboarding. The wipe itself is already saved; if
+    /// this save fails the change stays pending (the screen still switches)
+    /// and is stored when onboarding finishes.
+    static func returnToOnboarding(settings: AppSettings, in context: ModelContext) {
+        settings.hasCompletedOnboarding = false
+        context.saveQuietly()
+    }
+
+    private static func deleteAndReset(_ scope: WipeScope, in context: ModelContext, settings: AppSettings?,
+                                       deferOnboarding: Bool) throws {
         try deleteAll(Shot.self, in: context)
         if scope != .shots {
             try deleteAll(Bean.self, in: context)
@@ -84,7 +99,7 @@ enum DataWiper {
             settings.temperatureUnit = .celsius
             settings.autoRecipePromptEnabled = true
             settings.hasTipped = false
-            settings.hasCompletedOnboarding = false
+            if !deferOnboarding { settings.hasCompletedOnboarding = false }
         }
     }
 

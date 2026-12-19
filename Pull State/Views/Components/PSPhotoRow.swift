@@ -25,20 +25,10 @@ struct PSPhotoRow: View {
             Spacer()
             HStack(spacing: 6) {
                 if data != nil {
-                    Button {
+                    PSRoundButton(symbol: "xmark", label: "Remove photo", size: 28, symbolSize: 12, style: .remove) {
                         data = nil
-                    } label: {
-                        Image(systemName: "xmark")
-                            .font(.system(size: 12, weight: .bold))
-                            .foregroundStyle(palette.inkSoft)
-                            .frame(width: 28, height: 28)
-                            .background(palette.surface, in: Circle())
-                            .overlay(Circle().strokeBorder(palette.line, lineWidth: 0.5))
-                            .frame(width: 44, height: 44)
-                            .contentShape(Rectangle())
                     }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel("Remove photo")
+                    .frame(width: 44, height: 44)
                 }
                 PSPhotoSourceMenu(data: $data) {
                     HStack(spacing: 6) {

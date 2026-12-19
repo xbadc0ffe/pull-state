@@ -5,8 +5,8 @@ import SwiftUI
 /// style is for sub-pages (detail pages, add forms): leading and trailing
 /// controls at the edges and the title centred between them.
 ///
-/// Compact bars are sized by `PSNavMetrics`, 1.5× the original chrome, so
-/// the back arrow is easy to hit and the title easy to read. Build their
+/// Compact bars are sized by `PSNavMetrics`, large enough that the back
+/// arrow is easy to hit and the title easy to read. Build their
 /// controls from `PSNavBackButton`, `PSNavTextButton` and `PSNavSaveButton`
 /// so every sub-page matches.
 struct PSNavBar<Leading: View, Trailing: View>: View {
@@ -43,6 +43,7 @@ struct PSNavBar<Leading: View, Trailing: View>: View {
 
                 VStack(alignment: .leading, spacing: 4) {
                     PSDisplay(title, size: 32, weight: .semibold)
+                        .accessibilityAddTraits(.isHeader)
                     if let subtitle {
                         Text(subtitle)
                             .font(PSFont.body(12))
@@ -72,8 +73,7 @@ struct PSNavBar<Leading: View, Trailing: View>: View {
     }
 }
 
-/// Sizes for compact (sub-page) nav bars and sheet headers: 1.5× the
-/// original 32 pt buttons, 15 pt title and 14 pt text actions. The tab
+/// Sizes for compact (sub-page) nav bars and sheet headers. The tab
 /// screens' icon buttons and History's Select use the same button and text
 /// sizes. Text sizes still scale with Dynamic Type through `PSFont`.
 enum PSNavMetrics {
@@ -91,8 +91,9 @@ enum PSNavMetrics {
 /// controls at the right edge, and the title centred on the whole bar. When
 /// the controls on one side are too wide for that, the title is centred in
 /// the space left between them instead (the rule `UINavigationBar` uses),
-/// so it never runs under a button.
-private struct PSNavBarRow: Layout {
+/// so it never runs under a button. Takes exactly three views: leading,
+/// title, trailing. Also lays out the crop screen's bar.
+struct PSNavBarRow: Layout {
     var spacing: CGFloat = 8
 
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
@@ -132,32 +133,24 @@ struct PSNavBackButton: View {
     }
 }
 
-/// Round ✕ that closes a sheet (About, Recipe).
+/// Round ✕ that closes a sheet (About, Recipe, the guided flow).
 struct PSNavCloseButton: View {
     let action: () -> Void
-    @Environment(\.psPalette) private var palette
 
     var body: some View {
-        Button(action: action) {
-            Image(systemName: "xmark")
-                .font(.system(size: PSNavMetrics.button * 0.4, weight: .bold))
-                .foregroundStyle(palette.inkSoft)
-                .frame(width: PSNavMetrics.button, height: PSNavMetrics.button)
-                .background(palette.surfaceAlt, in: Circle())
-                .overlay(Circle().strokeBorder(palette.line, lineWidth: 0.5))
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel("Close")
+        PSRoundButton(symbol: "xmark", label: "Close", style: .close, action: action)
     }
 }
 
 /// Text action in a sub-page bar or sheet header: "Edit", "Cancel", "Save",
 /// "Close". Accent by default; `muted` for the quieter grey (Cancel while
-/// editing, Close). The whole 44 pt-tall area is tappable.
+/// editing, Close); `tint` overrides both for a bar over a photo (the crop
+/// screen's white Cancel). The whole 44 pt-tall area is tappable.
 struct PSNavTextButton: View {
     let title: String
     var weight: Font.Weight = .regular
     var muted: Bool = false
+    var tint: Color? = nil
     let action: () -> Void
     @Environment(\.psPalette) private var palette
 
@@ -165,7 +158,7 @@ struct PSNavTextButton: View {
         Button(action: action) {
             Text(title)
                 .font(PSFont.body(PSNavMetrics.text, weight: weight))
-                .foregroundStyle(muted ? palette.inkSoft : palette.accent)
+                .foregroundStyle(tint ?? (muted ? palette.inkSoft : palette.accent))
                 .lineLimit(1)
                 .frame(minHeight: 44)
                 .contentShape(Rectangle())
@@ -174,15 +167,17 @@ struct PSNavTextButton: View {
     }
 }
 
-/// Filled "Save" capsule shown while a detail page or recipe is being edited.
+/// Filled capsule for the action that commits an edit: "Save" while a
+/// detail page or recipe is being edited, "Done" on the crop screen.
 struct PSNavSaveButton: View {
+    var title: String = "Save"
     var enabled: Bool = true
     let action: () -> Void
     @Environment(\.psPalette) private var palette
 
     var body: some View {
         Button(action: action) {
-            Text("Save")
+            Text(title)
                 .font(PSFont.body(PSNavMetrics.saveLabel, weight: .bold))
                 .foregroundStyle(.white)
                 .lineLimit(1)

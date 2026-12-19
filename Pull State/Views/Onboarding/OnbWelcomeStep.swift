@@ -1,5 +1,7 @@
 import SwiftUI
 
+/// Onboarding's first page: what the app is, the three steps ahead, and the
+/// temperature unit and appearance, each saved as soon as it changes.
 struct OnbWelcomeStep: View {
     @Binding var appearance: AppearanceMode
     @Binding var temperatureUnit: TemperatureUnit
@@ -17,6 +19,7 @@ struct OnbWelcomeStep: View {
                     .font(.system(size: 38))
                     .foregroundStyle(.white)
             }
+            .accessibilityHidden(true)
             .padding(.top, 20)
 
             PSDisplay("Pull State", size: 34)
@@ -58,11 +61,7 @@ struct OnbWelcomeStep: View {
             }
             .padding(18)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(palette.surface, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-            .overlay(
-                RoundedRectangle(cornerRadius: 14, style: .continuous)
-                    .strokeBorder(palette.line, lineWidth: 0.5)
-            )
+            .psCardChrome(fill: palette.surface)
             .padding(.top, 30)
 
             VStack(alignment: .leading, spacing: 10) {
@@ -70,15 +69,11 @@ struct OnbWelcomeStep: View {
                     .font(PSFont.mono(12, weight: .bold))
                     .tracking(1.4)
                     .foregroundStyle(palette.inkSoft)
-                TempUnitSwitch(unit: $temperatureUnit)
+                PSSegmentedSwitch(options: TemperatureUnit.allCases, selection: $temperatureUnit, title: \.pickerLabel)
             }
             .padding(18)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(palette.surface, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-            .overlay(
-                RoundedRectangle(cornerRadius: 14, style: .continuous)
-                    .strokeBorder(palette.line, lineWidth: 0.5)
-            )
+            .psCardChrome(fill: palette.surface)
             .padding(.top, 14)
 
             VStack(alignment: .leading, spacing: 10) {
@@ -86,18 +81,14 @@ struct OnbWelcomeStep: View {
                     .font(PSFont.mono(12, weight: .bold))
                     .tracking(1.4)
                     .foregroundStyle(palette.inkSoft)
-                ModeSwitch(appearance: $appearance)
+                PSSegmentedSwitch(options: AppearanceMode.allCases, selection: $appearance, title: \.label)
                 Text("Change anytime from the About menu.")
                     .font(PSFont.body(12))
                     .foregroundStyle(palette.inkMuted)
             }
             .padding(18)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(palette.surface, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-            .overlay(
-                RoundedRectangle(cornerRadius: 14, style: .continuous)
-                    .strokeBorder(palette.line, lineWidth: 0.5)
-            )
+            .psCardChrome(fill: palette.surface)
             .padding(.top, 14)
         }
         .frame(maxWidth: .infinity)

@@ -43,6 +43,18 @@ struct LogTabTapDetectorTests {
         #expect(d.tap(at: 49.9) == .select)
     }
 
+    /// The tab bar feeds wall-clock times, so the clock can be set back or
+    /// forward between two taps: neither counts as a double tap, and the
+    /// count restarts from the new time.
+    @Test(arguments: [-3_600.0, -0.01, 86_400.0, 1e12])
+    func aClockChangeBetweenTapsJustSelects(jump: Double) {
+        var d = LogTabTapDetector()
+        let start = 800_000_000.0
+        #expect(d.tap(at: start) == .select)
+        #expect(d.tap(at: start + jump) == .select)
+        #expect(d.tap(at: start + jump + 0.2) == .openMenu)
+    }
+
     @Test func timingConstants() {
         #expect(LogTabTapDetector.doubleTapWindow == 0.35)
         #expect(LogTabTapDetector.longPressDuration == 0.4)

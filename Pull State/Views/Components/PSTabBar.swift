@@ -1,12 +1,9 @@
 import SwiftUI
-import UIKit
 
 /// The four launch-time tabs, in display order. `beans` returns "" for
 /// `systemImage` because the Beans tab uses the Canvas-drawn `BeanIcon`
-/// instead of an SF Symbol (no coffee-bean glyph exists). The Hardware tab
-/// resolves its symbol once at first access, preferring the iOS 18+
-/// `espresso.machine` symbol and falling back to `cup.and.saucer.fill` when
-/// it isn't available.
+/// instead of an SF Symbol (no coffee-bean glyph exists). SF Symbols has no
+/// espresso machine either, so Hardware shows a cup.
 enum PSTab: String, CaseIterable, Identifiable {
     case log, history, beans, hardware
 
@@ -19,16 +16,9 @@ enum PSTab: String, CaseIterable, Identifiable {
         case .log:      return "doc.text"
         case .history:  return "clock.arrow.circlepath"
         case .beans:    return ""
-        case .hardware: return Self.hardwareSymbol
+        case .hardware: return "cup.and.saucer.fill"
         }
     }
-
-    private static let hardwareSymbol: String = {
-        if UIImage(systemName: "espresso.machine") != nil {
-            return "espresso.machine"
-        }
-        return "cup.and.saucer.fill"
-    }()
 }
 
 /// Canvas-drawn three-bean cluster used as the Beans tab icon. Each bean is
@@ -95,6 +85,10 @@ struct PSTabBar: View {
     /// The VoiceOver "Switch to …" action on LOG.
     var onPickLogMethod: (BrewMethod) -> Void = { _ in }
 
+    /// Space between the bar's edge and its items; the LOG menu lines up
+    /// its own items with it.
+    static let itemInset: CGFloat = 5
+
     @Environment(\.psPalette) private var palette
     @State private var logTaps = LogTabTapDetector()
 
@@ -113,12 +107,8 @@ struct PSTabBar: View {
                 }
             }
         }
-        .padding(5)
-        .background(palette.chrome, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
-        .overlay(
-            RoundedRectangle(cornerRadius: 18, style: .continuous)
-                .strokeBorder(palette.line, lineWidth: 0.5)
-        )
+        .padding(Self.itemInset)
+        .psCardChrome(fill: palette.chrome, radius: 18)
         .psShadow(strong: true)
         .padding(.horizontal, 10)
         .padding(.top, 8)
@@ -135,8 +125,10 @@ struct PSTabBar: View {
         return itemLabel(.log)
             .contentShape(Rectangle())
             .onTapGesture {
-                let now = ProcessInfo.processInfo.systemUptime
-                switch logTaps.tap(at: now) {
+                // The ordinary clock: the system uptime would need a
+                // privacy-manifest reason, and a clock change between two
+                // taps only costs one double tap (`LogTabTapDetector`).
+                switch logTaps.tap(at: Date.now.timeIntervalSinceReferenceDate) {
                 case .select: select(.log)
                 case .openMenu: onOpenLogMenu()
                 }
@@ -180,13 +172,6 @@ struct PSTabBar: View {
         .frame(maxWidth: .infinity)
         .padding(.vertical, 8)
         .padding(.horizontal, 4)
-        .background(
-            RoundedRectangle(cornerRadius: 13, style: .continuous)
-                .fill(isActive ? palette.card : Color.clear)
-        )
-        .overlay(
-            RoundedRectangle(cornerRadius: 13, style: .continuous)
-                .strokeBorder(isActive ? palette.line : Color.clear, lineWidth: 0.5)
-        )
+        .psCardChrome(fill: isActive ? palette.card : .clear, stroke: isActive ? palette.line : .clear, radius: 13)
     }
 }

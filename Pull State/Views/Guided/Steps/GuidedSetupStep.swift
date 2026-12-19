@@ -4,7 +4,7 @@ import SwiftUI
 /// the last entry, then the plan at a glance and a line saying where the
 /// suggestions come from. Picking another bean reloads the suggestions from
 /// its recipe (`GuidedBrewModel.beanChanged`).
-struct GuidedSourceStep: View {
+struct GuidedSetupStep: View {
     @Bindable var model: GuidedBrewModel
     let nextTitle: String
     let onNext: () -> Void

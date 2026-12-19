@@ -40,7 +40,7 @@ struct GuidedFlowTests {
 
     @Test func pourOverWalksEveryPageInOrder() {
         var f = GuidedFlow(method: .pourOver)
-        #expect(f.step == .source)
+        #expect(f.step == .setup)
         #expect(!f.canGoBack)
         f.next()
         #expect(f.step == .rinse)
@@ -88,7 +88,7 @@ struct GuidedFlowTests {
 
     @Test func espressoWalksEveryPageInOrder() {
         var f = GuidedFlow(method: .espresso)
-        #expect(f.steps == [.source, .dial, .prep, .pull, .result, .review, .rate])
+        #expect(f.steps == [.setup, .dial, .prep, .pull, .result, .review, .rate])
         f.next()
         f.next()
         #expect(f.step == .prep)
@@ -355,7 +355,7 @@ struct GuidedFlowTests {
     // MARK: - Text
 
     @Test func titlesAndNumbers() {
-        #expect(GuidedText.title(.source, pourCount: 3) == "Setup")
+        #expect(GuidedText.title(.setup, pourCount: 3) == "Setup")
         #expect(GuidedText.title(.dial, pourCount: 3) == "Dial In")
         #expect(GuidedText.title(.pour(1), pourCount: 3) == "Pour 2 of 3")
         #expect(GuidedText.grams(40.4, approximate: true) == "~40 g")

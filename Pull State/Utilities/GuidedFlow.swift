@@ -48,7 +48,7 @@ nonisolated struct GuidedFlow: Equatable, Sendable {
 
     let method: BrewMethod
     private(set) var timeline: BrewTimeline
-    private(set) var step: GuidedStep = .source
+    private(set) var step: GuidedStep = .setup
     /// True once the entry was saved from the Review page.
     private(set) var isSaved = false
 

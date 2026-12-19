@@ -100,8 +100,8 @@ struct GuidedBrewSheet: View {
     @ViewBuilder
     private func content(for step: GuidedStep) -> some View {
         switch step {
-        case .source:
-            GuidedSourceStep(model: model, nextTitle: nextTitle, onNext: next)
+        case .setup:
+            GuidedSetupStep(model: model, nextTitle: nextTitle, onNext: next)
         case .rinse:
             GuidedRinseStep(model: model, nextTitle: nextTitle, onNext: next)
         case .dial:

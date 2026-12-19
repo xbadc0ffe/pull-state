@@ -39,7 +39,7 @@ enum GuidedText {
     /// The header title of a page: "Setup", "Rinse", "Pour 2 of 3", …
     static func title(_ step: GuidedStep, pourCount: Int) -> String {
         switch step {
-        case .source: return "Setup"
+        case .setup: return "Setup"
         case .rinse: return "Rinse"
         case .dial: return "Dial In"
         case .bloom: return "Bloom"

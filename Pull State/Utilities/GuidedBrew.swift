@@ -8,12 +8,12 @@ import Foundation
 
 /// One page of the guided flow, in the order `steps(for:pourCount:)` gives.
 ///
-/// Pour over: source (gear and bean), rinse (rinse the paper filter), dial
+/// Pour over: setup (gear and bean), rinse (rinse the paper filter), dial
 /// (grind, dose, water temperature), bloom, one page per pour, drawdown, then
-/// review (all values, Save) and rate. Espresso: source, dial, prep (puck
+/// review (all values, Save) and rate. Espresso: setup, dial, prep (puck
 /// prep), pull (the timed shot), result (yield out), review, rate.
 nonisolated enum GuidedStep: Hashable, Sendable {
-    case source
+    case setup
     case rinse
     case dial
     case bloom
@@ -33,11 +33,11 @@ nonisolated enum GuidedStep: Hashable, Sendable {
         case .pourOver:
             let range = BrewDefaults.PourOver.pourCountRange
             let n = min(max(pourCount, range.lowerBound), range.upperBound)
-            return [.source, .rinse, .dial, .bloom]
+            return [.setup, .rinse, .dial, .bloom]
                 + (0..<n).map { GuidedStep.pour($0) }
                 + [.drawdown, .review, .rate]
         case .espresso:
-            return [.source, .dial, .prep, .pull, .result, .review, .rate]
+            return [.setup, .dial, .prep, .pull, .result, .review, .rate]
         }
     }
 }

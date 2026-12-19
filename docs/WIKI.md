@@ -31,13 +31,11 @@ pull-state/
 ├── Pull State/               app sources (see §3)
 ├── Pull StateTests/          Swift Testing unit tests (one file per area, §5)
 ├── Pull StateUITests/        XCUITest smoke tests of the touch controls and the logging flows (§5)
-├── docs/
-│   ├── DESIGN.md             full design + behaviour spec (screens, logging flow, data model, guided timer, IAP)
-│   ├── WIKI.md               this file
-│   ├── TODO.md               pending work, the project's one TODO list
-│   └── privacy.html          privacy policy published via GitHub Pages
-├── branding/                 app icon sources (light/dark) and the badc0ffe logo
-└── design/                   the original Claude Design prototype (one handoff zip: HTML + JSX)
+└── docs/
+    ├── DESIGN.md             full design + behaviour spec (screens, logging flow, data model, guided timer, IAP)
+    ├── WIKI.md               this file
+    ├── TODO.md               pending work, the project's one TODO list
+    └── privacy.html          privacy policy published via GitHub Pages
 ```
 
 Notes about a particular machine (build server, ship script, local paths) go in a git-ignored `CLAUDE.local.md` next to `CLAUDE.md`, not in the committed docs.

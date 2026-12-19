@@ -158,7 +158,7 @@ struct ShotReassignmentTests {
         #expect(shot.grinder === grinder && brew.grinder === grinder)
     }
 
-    // MARK: Deleting a bean
+    // MARK: - Deleting a bean
 
     @Test func deletingABeanFilesItsShotsUnderANewUnknown() throws {
         let settings = AppSettings(nextBagNumber: 4)

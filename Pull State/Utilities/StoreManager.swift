@@ -1,21 +1,24 @@
+// StoreManager.swift
+//
+// StoreKit 2 wrapper for the single non-consumable "Buy Me a Coffee" tip.
+// One instance lives for the whole app (created in `Pull_StateApp`, injected
+// via `.environment`). It:
+//   • listens to `Transaction.updates` from launch, so purchases that resolve
+//     outside the purchase call (Ask to Buy, interrupted purchases, refunds)
+//     are observed and finished;
+//   • re-derives `tipEntitled` from `Transaction.currentEntitlements` at
+//     launch and on restore — `AppSettings.hasTipped` is only a UI cache of it;
+//   • asks the App Store for the product (its price) only when the About
+//     sheet opens or a purchase starts, and treats a load failure (offline,
+//     product not yet live) as "price unavailable", not as an error.
+// No app feature is gated behind this product.
+//
+// Local testing: select `Resources/PullState.storekit` under the scheme's
+// Run → Options → StoreKit Configuration (already saved in the shared scheme).
 import Foundation
 import StoreKit
 
-/// StoreKit 2 wrapper for the single non-consumable "Buy Me a Coffee" tip.
-/// One instance lives for the whole app (created in `Pull_StateApp`, injected
-/// via `.environment`). It:
-///   • listens to `Transaction.updates` from launch, so purchases that resolve
-///     outside the purchase call (Ask to Buy, interrupted purchases, refunds)
-///     are observed and finished;
-///   • re-derives `tipEntitled` from `Transaction.currentEntitlements` at
-///     launch and on restore — `AppSettings.hasTipped` is only a UI cache of it;
-///   • asks the App Store for the product (its price) only when the About
-///     sheet opens or a purchase starts, and treats a load failure (offline,
-///     product not yet live) as "price unavailable", not as an error.
-/// No app feature is gated behind this product.
-///
-/// Local testing: select `Resources/PullState.storekit` under the scheme's
-/// Run → Options → StoreKit Configuration (already saved in the shared scheme).
+/// The tip jar's StoreKit state and actions (see the file header).
 @Observable
 final class StoreManager {
     static let tipProductID = "com.badc0ffe.pullstate.tip"

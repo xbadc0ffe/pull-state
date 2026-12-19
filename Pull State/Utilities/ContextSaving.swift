@@ -35,7 +35,7 @@ extension ModelContext {
 }
 
 /// The wording of the failed-save alert, in one place.
-enum PSSaveFailure {
+nonisolated enum PSSaveFailure {
     static let title = "Couldn't save"
     static let message = "Your changes are still on screen. Please try again."
 }

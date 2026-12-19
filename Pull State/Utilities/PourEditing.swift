@@ -17,7 +17,7 @@ import Foundation
 /// non-decreasing too, clamped between their recorded neighbours. Every
 /// function returns a new list and leaves the input alone; an index outside
 /// the list changes nothing.
-enum PourEditing {
+nonisolated enum PourEditing {
     // The numbers live in `BrewDefaults`; these are short names for them.
     /// − / + on a pour's weight, grams; values snap to this grid.
     static let weightStep = BrewDefaults.PourOver.weightStepperStep

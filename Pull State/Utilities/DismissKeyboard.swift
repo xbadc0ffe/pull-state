@@ -8,7 +8,6 @@
 import UIKit
 
 /// Closes the keyboard, whichever field has it.
-@MainActor
 func dismissKeyboard() {
     UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
 }

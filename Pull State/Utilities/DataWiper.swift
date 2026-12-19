@@ -14,7 +14,7 @@ import Foundation
 import SwiftData
 
 /// How much About → Wipe Data deletes.
-enum WipeScope: CaseIterable, Identifiable {
+nonisolated enum WipeScope: CaseIterable, Identifiable, Sendable {
     /// Every shot and shot photo. Beans, recipes, hardware and settings stay.
     case shots
     /// Shots, beans and hardware. Settings stay; bag numbers restart at #1.

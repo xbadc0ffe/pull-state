@@ -24,7 +24,6 @@ enum SelectAllOnFocus {
     private static var installed = false
     private static var fieldToken: NSObjectProtocol?
 
-    @MainActor
     static func install() {
         guard !installed else { return }
         installed = true

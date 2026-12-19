@@ -57,7 +57,7 @@ struct LogbookOpenResult {
 
 /// The alert `RootView` shows after a launch that didn't open the logbook
 /// normally (`LogbookOpenResult.notice`).
-struct LogbookNotice: Equatable {
+nonisolated struct LogbookNotice: Equatable, Sendable {
     let title: String
     let message: String
 }

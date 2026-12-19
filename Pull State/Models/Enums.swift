@@ -2,7 +2,7 @@ import Foundation
 
 /// User-tagged flavor extraction, single-select. Drives the colored pill on
 /// shot cards and the History filter.
-enum Extraction: String, CaseIterable, Codable, Identifiable {
+nonisolated enum Extraction: String, CaseIterable, Codable, Identifiable, Sendable {
     case sour = "Sour"
     case perfect = "Perfect"
     case bitter = "Bitter"
@@ -11,7 +11,7 @@ enum Extraction: String, CaseIterable, Codable, Identifiable {
 }
 
 /// Bean roast level. Surfaced as a colored pip on `PSRoastBadge`.
-enum Roast: String, CaseIterable, Codable, Identifiable {
+nonisolated enum Roast: String, CaseIterable, Codable, Identifiable, Sendable {
     case light = "Light"
     case medium = "Medium"
     case dark = "Dark"
@@ -21,7 +21,7 @@ enum Roast: String, CaseIterable, Codable, Identifiable {
 
 /// Bean processing method. `.other` reveals an inline "Specify" text field
 /// that writes to `Bean.processOther`.
-enum BeanProcess: String, CaseIterable, Codable, Identifiable {
+nonisolated enum BeanProcess: String, CaseIterable, Codable, Identifiable, Sendable {
     case washed = "Washed"
     case natural = "Natural"
     case honey = "Honey"
@@ -83,7 +83,7 @@ nonisolated enum BrewMethod: String, Codable, CaseIterable, Identifiable, Sendab
 /// Discriminator for `Equipment` (one model serves espresso machines,
 /// grinders and pour over brewers). Carries kind-specific copy used by the
 /// add/edit forms and the Hardware tab. Grinders serve both brew methods.
-enum EquipmentKind: String, Codable, CaseIterable, Identifiable {
+nonisolated enum EquipmentKind: String, Codable, CaseIterable, Identifiable, Sendable {
     case machine
     case grinder
     case brewer
@@ -129,7 +129,7 @@ enum EquipmentKind: String, Codable, CaseIterable, Identifiable {
 /// Closed set of tasting-note tags, multi-select. Persisted as lowercase raw
 /// values; `Shot.tags` decodes via `compactMap`, so unknown raw values from
 /// older tag-set versions are silently dropped instead of crashing.
-enum TastingTag: String, CaseIterable, Codable, Identifiable {
+nonisolated enum TastingTag: String, CaseIterable, Codable, Identifiable, Sendable {
     case chocolate
     case caramel
     case fruity
@@ -162,7 +162,7 @@ nonisolated enum BrewStrength: String, CaseIterable, Codable, Identifiable, Send
 
 /// Sort options for the History tab. Not `SortOrder`, which would hide
 /// Foundation's (`@Query(order:)` uses it).
-enum HistorySort: String, CaseIterable, Identifiable {
+nonisolated enum HistorySort: String, CaseIterable, Identifiable, Sendable {
     case newest, oldest, highest, lowest
 
     var id: String { rawValue }

@@ -2,7 +2,7 @@ import Foundation
 import SwiftData
 
 /// User-selected color-scheme override. `system` defers to the OS.
-enum AppearanceMode: String, Codable, CaseIterable, Identifiable {
+nonisolated enum AppearanceMode: String, Codable, CaseIterable, Identifiable, Sendable {
     case system, light, dark
 
     var id: String { rawValue }
@@ -19,7 +19,7 @@ enum AppearanceMode: String, Codable, CaseIterable, Identifiable {
 /// User-selected temperature unit for display and input. Storage stays in
 /// Celsius; conversion happens at the UI boundary via `display(celsius:)` and
 /// `toCelsius(_:)`.
-enum TemperatureUnit: String, Codable, CaseIterable, Identifiable {
+nonisolated enum TemperatureUnit: String, Codable, CaseIterable, Identifiable, Sendable {
     case celsius, fahrenheit
 
     var id: String { rawValue }

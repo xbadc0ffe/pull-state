@@ -12,7 +12,7 @@
 import Foundation
 
 /// One row in `HardwareCatalog` — a model name and its brand.
-struct HardwareEntry: Hashable, Identifiable {
+nonisolated struct HardwareEntry: Hashable, Identifiable, Sendable {
     let name: String
     let brand: String
     var id: String { "\(brand)::\(name)" }
@@ -20,7 +20,7 @@ struct HardwareEntry: Hashable, Identifiable {
 
 /// Static, in-memory autocomplete source for espresso machines, grinders
 /// and pour over brewers.
-enum HardwareCatalog {
+nonisolated enum HardwareCatalog {
     static let machines: [HardwareEntry] = [
         HardwareEntry(name: "Flair Pro 3 Updated", brand: "Flair Espresso"),
         HardwareEntry(name: "Flair Pro 3", brand: "Flair Espresso"),

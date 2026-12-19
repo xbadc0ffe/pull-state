@@ -17,7 +17,6 @@ import StoreKit
 /// Local testing: select `Resources/PullState.storekit` under the scheme's
 /// Run → Options → StoreKit Configuration (already saved in the shared scheme).
 @Observable
-@MainActor
 final class StoreManager {
     static let tipProductID = "com.badc0ffe.pullstate.tip"
 

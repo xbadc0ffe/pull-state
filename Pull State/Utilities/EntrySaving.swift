@@ -1,7 +1,7 @@
 import SwiftData
 
 /// What the user answered in the "Save recipe?" / "Adjust recipe?" alert.
-enum RecipePromptAnswer {
+nonisolated enum RecipePromptAnswer: Sendable {
     /// "Save Recipe" / "Update Recipe".
     case apply
     /// "Don't ask again": turns `AppSettings.autoRecipePromptEnabled` off.

@@ -59,7 +59,7 @@ struct GuidedSetupStep: View {
             }
             .contentShape(Rectangle())
         }
-        .buttonStyle(GuidedPressStyle())
+        .buttonStyle(PSPressStyle())
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("Plan")
         .accessibilityValue(GuidedText.spoken(stats.map { "\($0.label) \($0.value)" }.joined(separator: " · ")) + ". " + model.recipeLine)

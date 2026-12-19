@@ -30,6 +30,8 @@ struct GuidedTimedStep: View {
     @Environment(\.psPalette) private var palette
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
+    /// The page's side margins, as on the scrolling pages.
+    private static let sideMargin: CGFloat = 16
     /// Height of the arrow and Undo row, and the space under it.
     private static let controlsHeight: CGFloat = 52
     private static let controlsBottom: CGFloat = 12
@@ -52,7 +54,7 @@ struct GuidedTimedStep: View {
     var body: some View {
         GeometryReader { geo in
             let height = geo.size.height
-            let width = min(geo.size.width - 32, 560)
+            let width = min(geo.size.width - 2 * Self.sideMargin, PSContentColumn.standardWidth)
             // Pour over keeps one top height on every timed page, so the
             // stopwatch doesn't move between bloom, pours and drawdown.
             let top = model.method == .pourOver
@@ -124,17 +126,9 @@ struct GuidedTimedStep: View {
             }
         }
         .id(step)
-        .transition(topTransition)
+        .transition(.guidedSlide(forward: slideForward, reduceMotion: reduceMotion))
         .frame(width: width, height: tile)
         .animation(reduceMotion ? .easeInOut(duration: 0.2) : .snappy(duration: 0.3), value: step)
-    }
-
-    private var topTransition: AnyTransition {
-        if reduceMotion { return .opacity }
-        return .asymmetric(
-            insertion: .move(edge: slideForward ? .trailing : .leading).combined(with: .opacity),
-            removal: .move(edge: slideForward ? .leading : .trailing).combined(with: .opacity)
-        )
     }
 
     // MARK: - Stopwatch
@@ -201,7 +195,7 @@ struct GuidedTimedStep: View {
                 .psShadow(strong: false)
                 .contentShape(Circle())
         }
-        .buttonStyle(GuidedPressStyle())
+        .buttonStyle(PSPressStyle())
         .disabled(!enabled)
         .opacity(enabled ? 1 : 0.35)
         .sensoryFeedback(.impact(weight: .heavy), trigger: arrowTaps)

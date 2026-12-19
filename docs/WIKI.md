@@ -50,7 +50,7 @@ Notes about a particular machine (build server, ship script, local paths) go in 
 | `Utilities/` | Logging rules as plain values: `BrewDefaults` (every tunable logging number), `BrewPlan` (suggested values), `GuidedBrew` (page order, one-button timeline), `GuidedFlow` (navigation, stopwatch cues, pour schedule), `GuidedText` (the guided flow's wording), `EntryDraft` (entry → `Shot`), `PourEditing` (pour editor rules, `PourFormat`), `RecipePromptEvaluator` (prompt rules). Also `StoreManager` (StoreKit 2), `ShotReassignment` (re-filing shots, "Unknown" clean-up, hardware backfill), `ShotCSV` (CSV export + file), `DataWiper` (Wipe Data scopes), `PSThumbnailCache`, `SeedData`, `HardwareCatalog`, `UITestSupport` (the UI tests' demo store, Debug builds only), and the UIKit utilities (§3) |
 | `Views/RootView.swift` | onboarding ↔ main switch, applies colour scheme |
 | `Views/MainTabView.swift` | the single `NavigationStack`, `NavRoute`, tab switch, About/Add sheets, the LOG tab's method menu |
-| `Views/Components/` | `PS*` design-system views (card, field, pill, stars, nav bar, tab bar, photo picker/crop/thumb, toggle, attention glow, layout); `EntryRatingFields` (rating block), `PourEditor`, the shared form rows `PSOptionalStepperRow`, `PSPhotoRow` and `PSNotesEditor` (and `PSStepButton`, the round − / + / ✕ of every stepper row), `LogMethodMenu` (LOG tab menu + tap timing) |
+| `Views/Components/` | `PS*` design-system views (card, field, pill, stars, nav bar, tab bar, photo picker/crop/thumb, toggle, attention glow, layout); `EntryRatingFields` (rating block), `PourEditor`, the shared form rows `PSOptionalStepperRow`, `PSPhotoRow` and `PSNotesEditor` (and `PSStepButton`, the round − / + / ✕ of every stepper row), `PSPressStyle` (large buttons' press feel, the raised accent disc), `LogMethodMenu` (LOG tab menu + tap timing) |
 | `Views/Log/` | Log tab: `LogScreen` (Start and Manual Log buttons), `ManualLogSheet`, `EntrySaver` (two-stage save + alerts), `SourcePickerCard` (+ `SourceSelection`), `EntryValueRows` (`StepperValueRow`, `TimeEntryRow`), `PickerRow`, `GrindSettingField`, `SliderField` |
 | `Views/Guided/` | the guided flow: `GuidedBrewSheet`, `GuidedBrewModel`; `Inputs/` (stopwatch, weight / kettle / gauge tiles, hold-and-slide gesture, typed-value prompt); `Steps/` (one view per page, Setup's plan editor, shared page pieces, line drawings) |
 | `Views/History/` | History tab (with Select mode), `ShotCard`, `ShotDetailView`, `ShotBulkEditSheet`, filter + sort sheets |
@@ -108,8 +108,11 @@ xcodebuild build -scheme "Pull State" -destination 'generic/platform=iOS' CODE_S
 # -collect-test-diagnostics never stops a crashing test from hanging the run)
 xcodebuild test -scheme "Pull State" -destination 'platform=iOS Simulator,name=iPhone 17' -collect-test-diagnostics never -only-testing:"Pull StateTests"
 
-# UI smoke tests (a few minutes; see "UI tests" below for when to run them)
+# UI smoke tests (about 2.5 minutes; see "UI tests" below for when to run them)
 xcodebuild test -scheme "Pull State" -destination 'platform=iOS Simulator,name=iPhone 17' -collect-test-diagnostics never -only-testing:"Pull StateUITests"
+
+# one UI test file, e.g. after changing only the espresso pages
+xcodebuild test -scheme "Pull State" -destination 'platform=iOS Simulator,name=iPhone 17' -collect-test-diagnostics never -only-testing:"Pull StateUITests/GuidedEspressoUITests"
 ```
 
 The unit tests (Swift Testing, `Pull StateTests/`) cover the rules, one file per area:
@@ -133,7 +136,7 @@ The unit tests (Swift Testing, `Pull StateTests/`) cover the rules, one file per
 | `ReassignmentAndWipeTests` | re-filing shots, "Unknown" clean-up, backfill, bean delete, every wipe scope (in-memory store) |
 | `LiveDeleteTests` | wipes and deletes under the real `RootView` in a window over an on-disk store with photos |
 
-**UI tests** (`Pull StateUITests/`, XCUITest) drive the real app on the simulator: every touch control of the guided flow answers both a tap and its slide or stepper, and each method runs end to end to a saved entry in History. They take a few minutes, so they are not part of the every-commit gate: run them before an upload and whenever a change touches gestures, controls or navigation. The app starts from an in-memory demo store when launched with `-uiTestStore` (`Utilities/UITestSupport.swift`, compiled into Debug builds only), so the tests never see or change a real logbook.
+**UI tests** (`Pull StateUITests/`, XCUITest) drive the real app on the simulator: every touch control of the guided flow answers both a tap and its slide or stepper, and each method runs end to end to a saved entry in History. They take about two and a half minutes on the iPhone 17 simulator (five tests, each 13–42 s), so they are not part of the every-commit gate: run them before an upload and whenever a change touches gestures, controls or navigation; one file is enough when the change stays in one method's pages. The app starts from an in-memory demo store when launched with `-uiTestStore` (`Utilities/UITestSupport.swift`, compiled into Debug builds only), so the tests never see or change a real logbook.
 
 | File | Covers |
 |---|---|

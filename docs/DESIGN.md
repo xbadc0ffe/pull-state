@@ -642,6 +642,7 @@ Defined in `Views/Components/` and used everywhere:
 - `PourEditor` — the pours editor shared by brew edit and pour over recipe edit (§3.8); its rules are plain functions in `Utilities/PourEditing.swift`
 - `PSOptionalStepperRow` — the optional number row ("Not recorded" with a +, then ✕ − value +; m:ss for times): Manual Log's Bloom Water, brew edit's Bloom Water, Bloom Time and Total Brew Time. Its − / + snap to the step grid and dim at the ends of the range; VoiceOver reads "~" as "about". It shares the pour editor's spacing, value width and `PSStepButton`, as `StepperValueRow` does, so the rows line up
 - `PSStepButton` — the round − / + / ✕ button of all three stepper rows: a 32 pt disc in a 44 pt touch area, drawn at 35 % opacity when it can't step further
+- `PSPressStyle` — the press feel of the large buttons (the Log screen's Start and Manual Log, the guided flow's arrows, buttons and plan): a slight shrink (none under Reduce Motion) and dim while pressed. `.psAccentDisc(halo:)` in the same file draws the raised accent disc and its soft halo behind the Start button and the guided next arrow
 - `PSPhotoRow` — the photo row of Manual Log and the guided Rate page: thumbnail, "Photo" over "Optional" or "Attached", and an Add / Change button (kept at its ideal width) through `PSPhotoSourceMenu`, with ✕ to remove
 - `PSNotesEditor` — the multi-line notes editor with a placeholder, shared by Manual Log, the guided Rate page and Shot edit
 - `FlowLayout` — custom `Layout` for tag clouds. `alignment: HorizontalAlignment` parameter (`.leading` default; supports `.center` and `.trailing`) is set per-callsite — the rating block's Tasting notes use `.center`, Process pills in the Bean form use the default `.leading`. Two-pass placement: first pass groups subviews into lines by width, second pass places each line with the requested horizontal alignment.
@@ -1110,7 +1111,7 @@ Pull State/
 └── Views/
     ├── RootView.swift             (onboarding ↔ main switch)
     ├── MainTabView.swift          (NavigationStack, NavRoute, sheets, env injection, LOG tab menu layer)
-    ├── Components/                (palette-aware reusable views; PSSection, PSPhotoSourceMenu, PSEditablePhotoHeader, PSPhotoThumb, PSPhotoCropSheet, PSAttentionGlow, EntryRatingFields, PourEditor, PSOptionalStepperRow, PSStepButton, PSPhotoRow, PSNotesEditor, LogMethodMenu)
+    ├── Components/                (palette-aware reusable views; PSSection, PSPhotoSourceMenu, PSEditablePhotoHeader, PSPhotoThumb, PSPhotoCropSheet, PSAttentionGlow, EntryRatingFields, PourEditor, PSOptionalStepperRow, PSStepButton, PSPressStyle, PSPhotoRow, PSNotesEditor, LogMethodMenu)
     ├── Log/                       (LogScreen, ManualLogSheet, EntrySaver, SourcePickerCard + SourceSelection, EntryValueRows [StepperValueRow, TimeEntryRow], PickerRow, GrindSettingField, SliderField)
     ├── Guided/                    (GuidedBrewSheet, GuidedBrewModel)
     │   ├── Inputs/                (PSStopwatch, PSWeightTile, PSKettleTile, PSGaugeTile, PSInputTileChrome, DragAdjust, ValueEntryPrompt)

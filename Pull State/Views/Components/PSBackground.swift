@@ -1,7 +1,11 @@
 import SwiftUI
 
+/// Centres content in a column no wider than `maxWidth`, so pages stay
+/// readable on iPad and in landscape.
 struct PSContentColumn: ViewModifier {
-    var maxWidth: CGFloat = 560
+    /// The column width every page uses unless it asks for another.
+    static let standardWidth: CGFloat = 560
+    var maxWidth: CGFloat = standardWidth
     func body(content: Content) -> some View {
         content
             .frame(maxWidth: maxWidth)
@@ -10,7 +14,7 @@ struct PSContentColumn: ViewModifier {
 }
 
 extension View {
-    func psContentColumn(maxWidth: CGFloat = 560) -> some View {
+    func psContentColumn(maxWidth: CGFloat = PSContentColumn.standardWidth) -> some View {
         modifier(PSContentColumn(maxWidth: maxWidth))
     }
 }

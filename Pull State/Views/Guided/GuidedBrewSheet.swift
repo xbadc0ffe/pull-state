@@ -25,6 +25,9 @@ struct GuidedBrewSheet: View {
     /// Which way pages slide; set before a move so the leaving page already
     /// knows its direction.
     @State private var slideForward = true
+    /// A page change waiting for the pages to redraw with a flipped
+    /// direction (`go(forward:_:)`).
+    @State private var pendingChange: (() -> Void)?
 
     @Environment(\.modelContext) private var context
     @Environment(\.psPalette) private var palette
@@ -68,6 +71,8 @@ struct GuidedBrewSheet: View {
                 }
         }
         .onAppear { model.prepare(context: context) }
+        // Runs after the pages were redrawn with the new direction.
+        .onChange(of: slideForward) { runPendingChange() }
     }
 
     // MARK: - Header
@@ -91,7 +96,7 @@ struct GuidedBrewSheet: View {
         return ZStack {
             content(for: step)
                 .id(pageKey(step))
-                .transition(pageTransition)
+                .transition(.guidedSlide(forward: slideForward, reduceMotion: reduceMotion))
         }
         .animation(reduceMotion ? .easeInOut(duration: 0.2) : .snappy(duration: 0.34), value: pageKey(step))
         .clipped()
@@ -125,14 +130,6 @@ struct GuidedBrewSheet: View {
         step.isTimed ? "timed" : String(describing: step)
     }
 
-    private var pageTransition: AnyTransition {
-        if reduceMotion { return .opacity }
-        return .asymmetric(
-            insertion: .move(edge: slideForward ? .trailing : .leading).combined(with: .opacity),
-            removal: .move(edge: slideForward ? .leading : .trailing).combined(with: .opacity)
-        )
-    }
-
     private var nextTitle: String {
         let steps = flow.steps
         let i = flow.stepIndex
@@ -142,15 +139,25 @@ struct GuidedBrewSheet: View {
     // MARK: - Actions
 
     /// Runs `change` with pages sliding in `forward`'s direction. When the
-    /// direction flips, the pages first redraw with the new one, so the
-    /// leaving page goes the right way too.
+    /// direction flips, the pages first redraw with the new one and the
+    /// change runs from `onChange(of: slideForward)`, so the leaving page
+    /// goes the right way too (the timed pages' top part reads the same
+    /// direction).
     private func go(forward: Bool, _ change: @escaping () -> Void) {
+        runPendingChange()
         guard forward != slideForward else {
             change()
             return
         }
+        pendingChange = change
         slideForward = forward
-        Task { @MainActor in change() }
+    }
+
+    /// Runs a change still waiting for its redraw, at most once.
+    private func runPendingChange() {
+        let change = pendingChange
+        pendingChange = nil
+        change?()
     }
 
     private func next() {

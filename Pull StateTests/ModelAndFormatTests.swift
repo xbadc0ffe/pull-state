@@ -98,6 +98,10 @@ struct FormatterTests {
         #expect(PSFmt.seconds(60) == "1:00.0")
         #expect(PSFmt.seconds(95.5) == "1:35.5")
         #expect(PSFmt.seconds(.nan) == "0.0s")
+        // Rounding never carries into a "60" (a typed time can have two decimals).
+        #expect(PSFmt.seconds(59.96) == "1:00.0")
+        #expect(PSFmt.seconds(119.96) == "2:00.0")
+        #expect(PSFmt.seconds(59.94) == "59.9s")
     }
 
     /// The Bean page, History and About count entries this way: a method

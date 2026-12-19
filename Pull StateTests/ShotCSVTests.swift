@@ -2,7 +2,7 @@ import Foundation
 import Testing
 @testable import Pull_State
 
-/// Covers the CSV export format (DESIGN.md §3.5 / §10.3).
+/// Covers the CSV export format (DESIGN.md §3.5 / §3.5.2).
 struct ShotCSVTests {
     private func date(_ year: Int, _ month: Int, _ day: Int) throws -> Date {
         var calendar = Calendar(identifier: .gregorian)

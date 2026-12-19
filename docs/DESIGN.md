@@ -1010,7 +1010,7 @@ Creates the `AppSettings` singleton on first launch only. The app starts empty �
 - **Unreadable** — the file's bytes can be read but it isn't a store this version can use: Core Data rejects it (not in the correct format, `NSFileReadCorruptFileError`; SQLite `SQLITE_CORRUPT` / `SQLITE_NOTADB`; a store-type, schema or migration error), or it is a store of a model this version can't migrate from. The store files (`default.store`, `-shm`, `-wal`, and the external-storage folder) are moved into a timestamped `Unreadable-<seconds>` folder beside it and a fresh store is created. `RootView` shows a one-time **"Logbook reset"** alert: *"Pull State couldn't read its saved logbook, so it started a new, empty one. The old files were kept on this device, not deleted."*
 - **Unavailable** — anything else: the file is missing, can't be read right now (no permission, file protection while the device is locked, an I/O error), or the disk is full. Nothing is moved. The app runs on an in-memory store for the session, skipping onboarding, and shows **"Logbook unavailable"**: *"Pull State couldn't open your logbook right now. Nothing was deleted. Entries you add won't be saved until you close Pull State and open it again."*
 
-If a fresh store can't be created after moving the old one aside, the app also runs in memory and the alert says both. A crash loop on launch is never acceptable. `StoreOpenTests` covers each path on real files.
+If a fresh store can't be created after moving the old one aside, the app also runs in memory and the alert says both. A crash loop on launch is never acceptable. `StoreOpenTests` covers each path on real files, and opens a store written by the App Store release (WIKI.md §5).
 
 ### 15.5 Share sheet (`Utilities/ShareSheet.swift`)
 

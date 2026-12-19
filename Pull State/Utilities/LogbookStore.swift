@@ -7,7 +7,7 @@
 // readable but can't be understood or migrated is moved aside. Anything else
 // (a locked device, a full disk, missing permission) leaves the files alone,
 // and the app runs on an in-memory store for that session. Unit-tested in
-// `StoreOpenTests`.
+// `StoreOpenTests`, which also opens a store written by the App Store release.
 import CoreData
 import Foundation
 import SwiftData

@@ -128,7 +128,14 @@ The unit tests (Swift Testing, `Pull StateTests/`) cover the rules, one file per
 | `ShotCSVTests` | CSV export format and file |
 | `ReassignmentAndWipeTests` | re-filing shots, "Unknown" clean-up, backfill, bean delete, every wipe scope (in-memory store) |
 | `LiveDeleteTests` | wipes and deletes under the real `RootView` in a window over an on-disk store with photos |
-| `StoreOpenTests` | opening the store at launch: a healthy store untouched, an unreadable or unmigratable one moved aside, one that can't be read right now left alone (in memory) |
+| `StoreOpenTests` | opening the store at launch: a healthy store untouched, an unreadable or unmigratable one moved aside, one that can't be read right now left alone (in memory); the App Store release's store (`Fixtures/`) migrating with every row |
+
+**Migration fixtures.** `Pull StateTests/Fixtures/Store-<version>.sqlite` is a small store written by a released version's own schema (now 26.1.5, the App Store release), and `ReleaseStoreMigrationTests` opens it with today's schema and checks every row. Add a new fixture, and a test like it, whenever a release changes a `@Model`, so every shipped schema keeps opening. To make one:
+
+1. `git worktree add --detach <scratch folder> <release commit>`.
+2. In that checkout add a temporary test that builds a `ModelContainer` over `ModelConfiguration(schema:url:)` at a path on the Mac (the simulator can write there) and saves a few rows of every model: settings, a machine and a grinder (a brewer once it exists), a bean with a recipe and a placeholder bean, entries of each method with gear and without. Use tiny photo bytes so photos stay inside the file instead of the external-storage folder.
+3. Run only that test, then fold the store into one file: `sqlite3 <store> "PRAGMA journal_mode=DELETE; VACUUM;"`.
+4. Copy the store to `Pull StateTests/Fixtures/Store-<version>.sqlite`, and remove the scratch worktree.
 
 - Releases are archived, signed with an App Store Connect API key and uploaded to TestFlight by the maintainer's release script, which is not part of this repo.
 - Build number (`CURRENT_PROJECT_VERSION`) is a `YYYYMMDDHHMM` timestamp set by the release script.

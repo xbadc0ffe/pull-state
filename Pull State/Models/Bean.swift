@@ -6,7 +6,7 @@ import SwiftData
 /// deletes through `ShotReassignment.deleteBean`, which files them under the
 /// "Unknown" placeholder first, and the relationship is `.nullify` so no other
 /// path can take shots with it. `bagNumber`
-/// is monotonic via `AppSettings.nextBagNumber` and is never decremented when a
+/// is handed out by `AppSettings.takeNextBagNumber()` and never reused when a
 /// bean is deleted, so historical references in shot history stay stable.
 ///
 /// A bean created by the bean-name prompt on save (`quickAdd`) only knows
@@ -117,12 +117,16 @@ final class Bean {
             return decoded
         }
         set {
-            recipeData = try? JSONEncoder().encode(newValue)
+            // A recipe JSON can't hold (a non-finite number) keeps the stored
+            // one rather than erasing it.
+            guard let data = try? JSONEncoder().encode(newValue) else { return }
+            recipeData = data
         }
     }
 
     /// The pour over recipe; an empty one when none is stored or it fails to
-    /// decode, like `recipe`.
+    /// decode, like `recipe`. Like `recipe`, a value that can't be encoded
+    /// keeps the stored one.
     var pourOverRecipe: PourOverRecipe {
         get {
             guard let pourOverRecipeData,
@@ -131,7 +135,8 @@ final class Bean {
             return decoded
         }
         set {
-            pourOverRecipeData = try? JSONEncoder().encode(newValue)
+            guard let data = try? JSONEncoder().encode(newValue) else { return }
+            pourOverRecipeData = data
         }
     }
 

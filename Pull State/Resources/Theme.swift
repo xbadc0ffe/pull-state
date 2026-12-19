@@ -145,9 +145,12 @@ struct PSFont {
 enum PSFmt {
     static func seconds(_ s: Double) -> String {
         guard s.isFinite else { return "0.0s" }
-        if s < 60 { return String(format: "%.1fs", s) }
-        let m = Int(s / 60)
-        let rem = s - Double(m) * 60
+        // Rounded to the shown tenth first, so 59.96 reads "1:00.0", not
+        // "60.0s", and 119.96 "2:00.0", not "1:60.0".
+        let t = (s * 10).rounded() / 10
+        if t < 60 { return String(format: "%.1fs", t) }
+        let m = Int(t / 60)
+        let rem = t - Double(m) * 60
         return String(format: "%d:%04.1f", m, rem)
     }
 

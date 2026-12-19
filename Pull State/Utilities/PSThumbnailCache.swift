@@ -5,6 +5,8 @@
 // This cache decodes photos off the main actor with ImageIO's downsampling
 // path (which never materialises the full-size bitmap) and keeps the result
 // in an `NSCache` keyed by the photo bytes' hash plus the requested size.
+// UIKit exception: the cache holds `UIImage`s (an `NSCache` value must be a
+// class), which `PSPhotoThumb` shows with `Image(uiImage:)`.
 import Foundation
 import ImageIO
 import UIKit
@@ -19,9 +21,16 @@ final class PSThumbnailCache: Sendable {
     /// Longest edge for the square hero photo on detail screens (560 pt @3x).
     static let heroPixels: CGFloat = 1700
 
+    /// Most decoded images kept, and their total size in bytes (a 320 px
+    /// thumbnail is about 0.4 MB, a 1200 px hero about 5.8 MB), so a long
+    /// scroll through photos can't grow memory without bound.
+    static let countLimit = 400
+    static let byteLimit = 64 * 1024 * 1024
+
     private let cache: NSCache<NSString, UIImage> = {
         let c = NSCache<NSString, UIImage>()
-        c.countLimit = 400
+        c.countLimit = PSThumbnailCache.countLimit
+        c.totalCostLimit = PSThumbnailCache.byteLimit
         return c
     }()
 
@@ -47,8 +56,14 @@ final class PSThumbnailCache: Sendable {
         let decoded = await Task.detached(priority: .userInitiated) {
             Self.downsample(data, maxPixels: maxPixels)
         }.value
-        if let decoded { cache.setObject(decoded, forKey: k) }
+        if let decoded { cache.setObject(decoded, forKey: k, cost: Self.byteCost(of: decoded)) }
         return decoded
+    }
+
+    /// The decoded bitmap's size in bytes, the cache's cost.
+    nonisolated static func byteCost(of image: UIImage) -> Int {
+        guard let cg = image.cgImage else { return 0 }
+        return cg.bytesPerRow * cg.height
     }
 
     /// ImageIO downsample: honours EXIF orientation and never decodes the

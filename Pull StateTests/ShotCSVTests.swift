@@ -35,8 +35,31 @@ struct ShotCSVTests {
         #expect(ShotCSV.text("-1 step finer") == "'-1 step finer")
         #expect(ShotCSV.text("+2") == "'+2")
         #expect(ShotCSV.text("@home") == "'@home")
+        #expect(ShotCSV.text("\tx") == "'\tx")
+        #expect(ShotCSV.text("\r=1") == "'\r=1")
+        #expect(ShotCSV.text("\r\n=1") == "'\r\n=1")
         #expect(ShotCSV.text("Fine") == "Fine")
         #expect(ShotCSV.text("") == "")
+    }
+
+    /// Every free-text column goes through the guard, not just `text()`.
+    @Test func everyTextColumnIsNeutralised() throws {
+        let formula = "=1+1"
+        var row = sample(on: try date(2026, 10, 30))
+        row.bean = formula
+        row.roaster = formula
+        row.machine = formula
+        row.grinder = formula
+        row.grind = formula
+        row.tastingNotes = [formula]
+        row.notes = formula
+        row.brewer = formula
+        let header = ShotCSV.header(unit: .celsius)
+        let fields = ShotCSV.fields(for: row, unit: .celsius)
+        for column in ["Bean", "Roaster", "Machine", "Grinder", "Grind", "Tasting Notes", "Notes", "Brewer"] {
+            let i = try #require(header.firstIndex(of: column))
+            #expect(fields[i] == "'" + formula, "column \(column)")
+        }
     }
 
     @Test func headerMatchesFieldsAndUnit() throws {

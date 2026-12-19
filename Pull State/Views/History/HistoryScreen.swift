@@ -25,7 +25,7 @@ struct HistoryScreen: View {
     @Query(sort: \Bean.createdAt) private var beans: [Bean]
     @Query(sort: \Equipment.createdAt) private var equipment: [Equipment]
 
-    @State private var sortBy: SortOrder = .newest
+    @State private var sortBy: HistorySort = .newest
     @State private var filterMethod: BrewMethod? = nil
     @State private var filterEx: Extraction? = nil
     @State private var filterStrength: BrewStrength? = nil

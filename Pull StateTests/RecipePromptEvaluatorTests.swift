@@ -9,7 +9,7 @@ struct RecipePromptEvaluatorTests {
         pull: Double = 28, pullUsed: Bool = true
     ) -> RecipePromptValues {
         RecipePromptValues(
-            dose: dose, yield: yield, temp: temp, pressure: pressure, preInfPressure: 1,
+            dose: dose, yield: yield, temp: temp, pressure: pressure,
             grind: grind, preInfusion: pre, preInfusionUsed: preUsed,
             pullTime: pull, pullTimeUsed: pullUsed
         )

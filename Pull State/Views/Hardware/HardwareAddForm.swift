@@ -29,6 +29,7 @@ struct HardwareAddForm: View {
     @State private var savedItem: Equipment? = nil
     @State private var backfillCount = 0
     @State private var showBackfill = false
+    @State private var saveFailed = false
 
     /// "shot" / "brew" for the backfill alert.
     private var noun: String { kind == .brewer ? BrewMethod.pourOver.entryNoun : BrewMethod.espresso.entryNoun }
@@ -89,14 +90,23 @@ struct HardwareAddForm: View {
         }
         .alert("Use \(savedItem?.name ?? kind.singular) for past \(noun)s?", isPresented: $showBackfill) {
             Button("Assign to \(backfillCount) \(noun)\(backfillCount == 1 ? "" : "s")") {
-                if let savedItem {
-                    ShotReassignment.backfill(savedItem, in: context)
+                if let savedItem, !ShotReassignment.backfill(savedItem, in: context) {
+                    saveFailed = true
+                    return
                 }
                 finish()
             }
             Button("Not now", role: .cancel) { finish() }
         } message: {
             Text("\(backfillCount) logged \(noun)\(backfillCount == 1 ? " has" : "s have") no \(kind.singular.lowercased()) yet. You can still change any \(noun) later.")
+        }
+        .psSaveFailedAlert(isPresented: $saveFailed) {
+            // A failed backfill (the item itself is saved) asks again.
+            guard savedItem != nil else { return }
+            Task {
+                try? await Task.sleep(for: EntrySaver.alertSpacing)
+                showBackfill = true
+            }
         }
     }
 
@@ -112,7 +122,10 @@ struct HardwareAddForm: View {
             photoData: photoData
         )
         context.insert(item)
-        try? context.save()
+        guard context.saveOrRollBack() else {
+            saveFailed = true
+            return
+        }
         savedItem = item
 
         if offerBackfill {

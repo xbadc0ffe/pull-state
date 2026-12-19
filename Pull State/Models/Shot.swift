@@ -39,7 +39,8 @@ final class Shot {
     var bloomWater: Double? = nil
     /// Pour over, optional: seconds from start to "Bloom done".
     var bloomTime: Double? = nil
-    /// Pour over, optional: how many pours after the bloom (rough count).
+    /// Pour over, optional: how many pours after the bloom. Equals `pours.count`
+    /// when per-pour data was logged.
     var pourCount: Int? = nil
     /// Pour over, optional: seconds from start to the end of drawdown.
     var brewTime: Double? = nil
@@ -58,6 +59,9 @@ final class Shot {
     /// Pour over only: the dripper. Espresso uses `machine`.
     var brewer: Equipment?
 
+    /// Every number defaults to 0 ("not recorded"): starter values live in
+    /// `BrewDefaults`, and the app builds entries only through `EntryDraft`,
+    /// which passes every value.
     init(
         date: Date = .now,
         bean: Bean? = nil,
@@ -66,10 +70,10 @@ final class Shot {
         brewer: Equipment? = nil,
         method: BrewMethod = .espresso,
         grindSetting: String = "",
-        dose: Double = 18,
-        yield: Double = 38,
-        waterTemp: Double = 93,
-        pressure: Double = 9,
+        dose: Double = 0,
+        yield: Double = 0,
+        waterTemp: Double = 0,
+        pressure: Double = 0,
         preInfPressure: Double = 0,
         preInfusion: Double = 0,
         pull: Double = 0,
@@ -120,7 +124,8 @@ final class Shot {
     /// Pour over: the logged pours, oldest first; empty when none were logged.
     /// Setting a non-empty list also sets `pourCount` and `water` (the last
     /// pour's weight), so the three never disagree; setting an empty list
-    /// only removes the per-pour data.
+    /// only removes the per-pour data. A list JSON can't hold (a non-finite
+    /// number) changes nothing.
     var pours: [PourStep] {
         get {
             guard let poursData,
@@ -133,7 +138,8 @@ final class Shot {
                 poursData = nil
                 return
             }
-            poursData = try? JSONEncoder().encode(newValue)
+            guard let data = try? JSONEncoder().encode(newValue) else { return }
+            poursData = data
             pourCount = newValue.count
             water = last.weight
         }
@@ -164,10 +170,6 @@ final class Shot {
         set { methodRaw = newValue.rawValue }
     }
 
-    /// Output over dose for espresso (1:2), water over dose for pour over
-    /// (1:16); 0 when there is no dose.
-    var ratio: Double {
-        guard dose > 0 else { return 0 }
-        return (method == .pourOver ? water : yield) / dose
-    }
+    /// Output over dose (`BrewMethod.ratio`); 0 when there is no dose.
+    var ratio: Double { method.ratio(dose: dose, yield: yield, water: water) }
 }

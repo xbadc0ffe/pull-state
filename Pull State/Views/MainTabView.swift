@@ -126,7 +126,7 @@ struct MainTabView: View {
     private func pickLogMethod(_ method: BrewMethod) {
         if settings.logMethod != method {
             settings.logMethod = method
-            try? context.save()
+            context.saveQuietly()
         }
         withAnimation(.easeOut(duration: 0.18)) { selected = .log }
         closeLogMenu()

@@ -10,8 +10,8 @@ import SwiftData
 /// (`ShotCSV.writeFile` + `ShareSheetPresenter`); Wipe Data picks a
 /// `WipeScope`, then asks twice. The app-wide `StoreManager` (from the
 /// environment) owns the StoreKit state; this sheet mirrors its
-/// `tipEntitled` into `AppSettings.hasTipped`, so a re-installed user keeps
-/// the "tipped" state without re-purchasing.
+/// `tipEntitled` into `AppSettings.hasTipped` both ways, so a re-installed
+/// user keeps the "tipped" state without re-purchasing and a refund clears it.
 struct AboutSheet: View {
     @Bindable var settings: AppSettings
     @Environment(\.psPalette) private var palette
@@ -112,7 +112,7 @@ struct AboutSheet: View {
                 Button {
                     Task {
                         if await store.purchase() {
-                            markTipped()
+                            setTipped(true)
                         }
                     }
                 } label: {
@@ -175,7 +175,7 @@ struct AboutSheet: View {
                         restoreMessage = nil
                         switch await store.restore() {
                         case .restored:
-                            markTipped()
+                            setTipped(true)
                             restoreFailed = false
                             restoreMessage = "Purchase restored. Thanks for the coffee!"
                         case .nothingToRestore:
@@ -246,13 +246,13 @@ struct AboutSheet: View {
             Text("This can't be undone.")
         }
         .task {
+            // The product load can stall offline, so the tipped state is
+            // brought up to date first.
+            setTipped(await store.hasPriorEntitlement())
             await store.loadProductIfNeeded()
-            if !settings.hasTipped, await store.hasPriorEntitlement() {
-                markTipped()
-            }
         }
         .onChange(of: store.tipEntitled) { _, entitled in
-            if entitled { markTipped() }
+            setTipped(entitled)
         }
     }
 
@@ -262,10 +262,11 @@ struct AboutSheet: View {
         return "Support development with a one-time tip."
     }
 
-    private func markTipped() {
-        guard !settings.hasTipped else { return }
-        settings.hasTipped = true
-        try? context.save()
+    /// Copies the tip's entitlement into the `hasTipped` cache, either way.
+    private func setTipped(_ tipped: Bool) {
+        guard settings.hasTipped != tipped else { return }
+        settings.hasTipped = tipped
+        context.saveQuietly()
     }
 
     // MARK: - Links
@@ -441,7 +442,7 @@ struct AboutSheet: View {
             let settings = settings
             dismiss()
             Task {
-                try? await Task.sleep(for: .milliseconds(450))
+                try? await Task.sleep(for: EntrySaver.alertSpacing)
                 try? DataWiper.wipe(.everything, in: context, settings: settings)
             }
             return
@@ -460,7 +461,7 @@ struct AboutSheet: View {
     /// finished animating away; presenting immediately can be dropped.
     private func present(_ show: @escaping () -> Void) {
         Task {
-            try? await Task.sleep(for: .milliseconds(450))
+            try? await Task.sleep(for: EntrySaver.alertSpacing)
             show()
         }
     }

@@ -178,7 +178,7 @@ private struct RecipeDecimalField: View {
                 let trimmed = raw.trimmingCharacters(in: .whitespaces)
                 if trimmed.isEmpty {
                     value = nil
-                } else if let n = Double(trimmed.replacingOccurrences(of: ",", with: ".")) {
+                } else if let n = TypedNumber.parse(trimmed) {
                     value = fromDisplay(n)
                 }
             }

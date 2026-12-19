@@ -343,7 +343,7 @@ struct EntryDraftTests {
     @Test func espressoPromptPayloadMarksUnusedTimers() {
         var d = EntryDraft.from(plan: EspressoPlan.suggested(recipe: Recipe()))
         #expect(d.promptPayload == .espresso(RecipePromptValues(
-            dose: 18, yield: 36, temp: 93, pressure: 9, preInfPressure: 2, grind: "",
+            dose: 18, yield: 36, temp: 93, pressure: 9, grind: "",
             preInfusion: 0, preInfusionUsed: false, pullTime: 0, pullTimeUsed: false
         )))
         d.preInfusion = 8.04

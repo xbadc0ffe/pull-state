@@ -109,7 +109,7 @@ enum ShotCSV {
     static func fields(for row: ShotCSVRow, unit: TemperatureUnit) -> [String] {
         let po = row.method == .pourOver
         let es: (String) -> String = { po ? "" : $0 }
-        let out = po ? row.water : row.yield
+        let ratio = row.method.ratio(dose: row.dose, yield: row.yield, water: row.water)
         return [
             dateFormatter.string(from: row.date),
             text(row.bean),
@@ -120,7 +120,7 @@ enum ShotCSV {
             text(row.grind),
             decimal(row.dose, places: 1),
             es(decimal(row.yield, places: 1)),
-            row.dose > 0 ? decimal(out / row.dose, places: 2) : "",
+            row.dose > 0 ? decimal(ratio, places: 2) : "",
             decimal(unit.display(celsius: row.waterTempC), places: 1),
             es(decimal(row.preInfPressure, places: 1)),
             es(decimal(row.preInfusion, places: 1)),
@@ -174,12 +174,13 @@ enum ShotCSV {
         return "\"" + field.replacingOccurrences(of: "\"", with: "\"\"") + "\""
     }
 
-    /// Free text that starts like a spreadsheet formula (=, +, -, @, tab)
-    /// gets a leading apostrophe, so a note such as "-1 step finer" shows as
-    /// text instead of becoming #NAME? (and nothing in a note can run as a
-    /// formula). Excel hides the apostrophe.
+    /// Free text that starts like a spreadsheet formula (=, +, -, @, tab,
+    /// carriage return; OWASP's list) gets a leading apostrophe, so a note
+    /// such as "-1 step finer" shows as text instead of becoming #NAME? (and
+    /// nothing in a note can run as a formula). Excel hides the apostrophe.
+    /// Checked per scalar: "\r\n" is a single Swift `Character`.
     static func text(_ value: String) -> String {
-        guard let first = value.first, "=+-@\t".contains(first) else { return value }
+        guard let first = value.unicodeScalars.first, "=+-@\t\r".unicodeScalars.contains(first) else { return value }
         return "'" + value
     }
 

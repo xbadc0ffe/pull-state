@@ -130,6 +130,34 @@ struct ShotReassignmentTests {
         #expect(ShotReassignment.shotsMissing(.machine, in: context).isEmpty)
     }
 
+    /// A machine fills only espresso shots and a brewer only brews; a
+    /// grinder fills both.
+    @Test func backfillFollowsEachKindsMethod() throws {
+        let bean = fullBean("Black Gold", bag: 1)
+        context.insert(bean)
+        let shot = Shot(bean: bean, method: .espresso)
+        let brew = Shot(bean: bean, method: .pourOver)
+        context.insert(shot)
+        context.insert(brew)
+        try context.save()
+
+        let machine = Equipment(name: "Flair 58", brand: "Flair", kind: .machine)
+        let brewer = Equipment(name: "V60 02", brand: "Hario", kind: .brewer)
+        let grinder = Equipment(name: "K-Ultra", brand: "1Zpresso", kind: .grinder)
+        for item in [machine, brewer, grinder] { context.insert(item) }
+        try context.save()
+
+        #expect(ShotReassignment.shotsMissing(.machine, in: context).map(\.method) == [.espresso])
+        #expect(ShotReassignment.shotsMissing(.brewer, in: context).map(\.method) == [.pourOver])
+        #expect(ShotReassignment.backfill(machine, in: context))
+        #expect(ShotReassignment.backfill(brewer, in: context))
+        #expect(ShotReassignment.backfill(grinder, in: context))
+
+        #expect(shot.machine === machine && shot.brewer == nil)
+        #expect(brew.brewer === brewer && brew.machine == nil)
+        #expect(shot.grinder === grinder && brew.grinder === grinder)
+    }
+
     // MARK: Deleting a bean
 
     @Test func deletingABeanFilesItsShotsUnderANewUnknown() throws {

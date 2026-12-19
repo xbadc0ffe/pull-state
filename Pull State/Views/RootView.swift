@@ -3,14 +3,15 @@ import SwiftData
 
 /// Top-level scene content. Decides between onboarding and the main tab UI
 /// based on `AppSettings.hasCompletedOnboarding`, and applies the user's
-/// chosen `preferredColorScheme`. Triggers `SeedData.installIfNeeded` on
-/// appear so the singleton settings row exists.
+/// chosen `preferredColorScheme`. Triggers `SettingsRow.installIfNeeded` on
+/// appear so the singleton settings row exists, and shows `storeNotice`
+/// (`LogbookStore`) once when the store didn't open normally.
 struct RootView: View {
-    var recoveredFromCorruptStore: Bool = false
+    var storeNotice: LogbookNotice? = nil
 
     @Environment(\.modelContext) private var context
     @Query private var settingsQuery: [AppSettings]
-    @State private var showRecoveryNotice = false
+    @State private var shownNotice: LogbookNotice?
 
     private var settings: AppSettings? { settingsQuery.first }
 
@@ -28,13 +29,17 @@ struct RootView: View {
         }
         .preferredColorScheme(colorScheme)
         .task {
-            SeedData.installIfNeeded(context: context)
-            showRecoveryNotice = recoveredFromCorruptStore
+            SettingsRow.installIfNeeded(context: context)
+            shownNotice = storeNotice
         }
-        .alert("Logbook reset", isPresented: $showRecoveryNotice) {
+        .alert(
+            shownNotice?.title ?? "",
+            isPresented: Binding(get: { shownNotice != nil }, set: { if !$0 { shownNotice = nil } }),
+            presenting: shownNotice
+        ) { _ in
             Button("OK", role: .cancel) {}
-        } message: {
-            Text("Pull State couldn't open its saved data, so it started fresh. The unreadable files were kept in the app's Application Support folder.")
+        } message: { notice in
+            Text(notice.message)
         }
     }
 

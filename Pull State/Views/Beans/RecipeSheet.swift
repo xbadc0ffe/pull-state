@@ -21,6 +21,7 @@ struct RecipeSheet: View {
     @State private var draft: Recipe = Recipe()
     @State private var pourOverDraft = PourOverRecipe()
     @State private var showDiscardAlert = false
+    @State private var saveFailed = false
 
     private var dirty: Bool {
         method == .espresso ? draft != bean.recipe : pourOverDraft != bean.pourOverRecipe
@@ -31,7 +32,10 @@ struct RecipeSheet: View {
         case .espresso: bean.recipe = draft
         case .pourOver: bean.pourOverRecipe = pourOverDraft
         }
-        try? context.save()
+        guard context.saveOrRollBack() else {
+            saveFailed = true
+            return
+        }
         editing = false
     }
 
@@ -104,5 +108,6 @@ struct RecipeSheet: View {
         } message: {
             Text("Your edits to this recipe will be lost.")
         }
+        .psSaveFailedAlert(isPresented: $saveFailed)
     }
 }

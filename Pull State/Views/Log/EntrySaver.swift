@@ -1,83 +1,6 @@
 import SwiftUI
 import SwiftData
 
-/// What the user answered in the "Save recipe?" / "Adjust recipe?" alert.
-enum RecipePromptAnswer {
-    /// "Save Recipe" / "Update Recipe".
-    case apply
-    /// "Don't ask again": turns `AppSettings.autoRecipePromptEnabled` off.
-    case dontAskAgain
-    case skip
-}
-
-/// The data side of saving an entry, without any alert, so it can be unit
-/// tested (`EntrySaverTests`). `EntrySaver` drives these steps and shows the
-/// alerts in between. The rules are DESIGN.md §3.1.5 and §3.8.
-enum EntrySaving {
-    /// Creates the bean the "Name this bean" alert asks for: the trimmed
-    /// name or "Unknown", the next bag number (which goes up by one).
-    static func quickAddBean(named name: String, context: ModelContext, settings: AppSettings?) -> Bean {
-        let bagNumber = settings?.nextBagNumber ?? 1
-        let bean = Bean.quickAdd(name: name, bagNumber: bagNumber)
-        context.insert(bean)
-        settings?.nextBagNumber = bagNumber + 1
-        return bean
-    }
-
-    /// Inserts and saves the entry `draft` describes, against `bean` and the
-    /// resolved gear (`EntryDraft.makeShot` drops the gear the method doesn't
-    /// use).
-    @discardableResult
-    static func insert(_ draft: EntryDraft, bean: Bean, source: ResolvedSource, context: ModelContext) -> Shot {
-        let shot = draft.makeShot(bean: bean, machine: source.machine, grinder: source.grinder, brewer: source.brewer)
-        context.insert(shot)
-        try? context.save()
-        return shot
-    }
-
-    /// The recipe prompt due after `shot` was saved with `payload`, or nil.
-    /// The best rating counts only the bean's entries of the same method
-    /// (a 5-star espresso says nothing about the pour over) and includes
-    /// `shot` itself, which is what the evaluators expect.
-    static func recipePrompt(for shot: Shot, payload: RecipePromptPayload, promptsEnabled: Bool) -> RecipePrompt? {
-        guard promptsEnabled, let bean = shot.bean else { return nil }
-        let bestRating = bean.shots.filter { $0.method == payload.method }.map(\.rating).max() ?? 0
-        let kind: RecipePromptKind?
-        switch payload {
-        case .espresso(let values):
-            kind = RecipePromptEvaluator.evaluate(recipe: bean.recipe, values: values, shotRating: shot.rating, bestRating: bestRating)
-        case .pourOver(let values):
-            kind = PourOverPromptEvaluator.evaluate(recipe: bean.pourOverRecipe, values: values, shotRating: shot.rating, bestRating: bestRating)
-        }
-        return kind.map { RecipePrompt(kind: $0, bean: bean, values: payload) }
-    }
-
-    /// Applies the answer: Save fills only the recipe's unset fields, Update
-    /// overwrites them (`fillingNil` / `overwriting`), "Don't ask again"
-    /// switches the prompts off.
-    static func answer(_ answer: RecipePromptAnswer, to prompt: RecipePrompt, context: ModelContext, settings: AppSettings?) {
-        switch answer {
-        case .apply:
-            let bean = prompt.bean
-            switch (prompt.kind, prompt.values) {
-            case (.save, .espresso(let v)):
-                bean.recipe = RecipePromptEvaluator.fillingNil(bean.recipe, with: v)
-            case (.adjust, .espresso(let v)):
-                bean.recipe = RecipePromptEvaluator.overwriting(bean.recipe, with: v)
-            case (.save, .pourOver(let v)):
-                bean.pourOverRecipe = PourOverPromptEvaluator.fillingNil(bean.pourOverRecipe, with: v)
-            case (.adjust, .pourOver(let v)):
-                bean.pourOverRecipe = PourOverPromptEvaluator.overwriting(bean.pourOverRecipe, with: v)
-            }
-        case .dontAskAgain:
-            settings?.autoRecipePromptEnabled = false
-        case .skip:
-            return
-        }
-        try? context.save()
-    }
-}
-
 extension RecipePrompt {
     var title: String {
         switch kind {
@@ -113,19 +36,22 @@ extension RecipePrompt {
 /// Saving has two stages so the guided flow can save on its Review page and
 /// still take a rating afterwards:
 /// 1. `insert` saves the entry. With no bean at all it first asks "Name this
-///    bean" and creates it (`EntrySaving.quickAddBean`); Cancel completes
-///    with nil and saves nothing.
-/// 2. Optionally the host writes the rating onto the saved entry with
-///    `draft.applyRating(to:)` and saves the context.
-/// 3. `finish` runs once, when logging ends, because "Adjust recipe?" depends
+///    bean" and creates it (`EntrySaving.quickAddBean`). It completes with
+///    nil when nothing was saved: on Cancel, and when the save failed (the
+///    saver then shows "Couldn't save" itself), so the host stays where it
+///    is and Save can be tried again.
+/// 2. `finish` runs once, when logging ends, because "Adjust recipe?" depends
 ///    on the rating: it asks the recipe prompt if one is due, applies the
-///    answer, then completes.
+///    answer, then completes. Before it, the guided flow writes the rating
+///    onto the saved entry (`draft.applyRating(to:)`) and saves the context.
 ///
 /// Consecutive alerts (and the completion that closes the sheet) wait until
-/// `alertSpacing` after the previous alert was answered, so one alert never
+/// `spacing` after the previous alert was answered, so one alert never
 /// collides with the last one animating away.
 @Observable
 final class EntrySaver {
+    /// The app's gap between one alert closing and the next opening (also
+    /// About's Export and Wipe Data dialogs).
     static let alertSpacing: Duration = .milliseconds(450)
 
     /// The "Name this bean" alert is up.
@@ -134,12 +60,22 @@ final class EntrySaver {
     var quickBeanName = ""
     /// The recipe prompt on screen, if any.
     private(set) var recipePrompt: RecipePrompt?
+    /// The "Couldn't save" alert is up: saving the entry or the recipe
+    /// prompt's answer failed.
+    private(set) var showsSaveFailed = false
     /// The method of the entry being saved ("Save Shot" / "Save Brew").
     private(set) var method: BrewMethod = .espresso
 
-    /// True from an `insert` or `finish` call until its completion runs; a
-    /// host disables its Save button meanwhile.
-    var isBusy: Bool { pendingInsert != nil || pendingFinish != nil || waiting }
+    /// True from an `insert` or `finish` call until its completion runs, and
+    /// while "Couldn't save" is up; a host disables its Save button meanwhile.
+    var isBusy: Bool { pendingInsert != nil || pendingFinish != nil || waiting || showsSaveFailed }
+
+    /// The wait between alerts; `alertSpacing` unless a test sets another.
+    @ObservationIgnored private let spacing: Duration
+
+    init(spacing: Duration = EntrySaver.alertSpacing) {
+        self.spacing = spacing
+    }
 
     private struct PendingInsert {
         let draft: EntryDraft
@@ -158,13 +94,15 @@ final class EntrySaver {
 
     private var pendingInsert: PendingInsert?
     private var pendingFinish: PendingFinish?
-    /// A completion is waiting out `alertSpacing`.
+    /// A completion is waiting out `spacing`.
     private var waiting = false
+    /// What runs once "Couldn't save" is closed.
+    @ObservationIgnored private var afterSaveFailure: (@MainActor () -> Void)?
     @ObservationIgnored private var lastAlertClosed: ContinuousClock.Instant?
 
     /// Stage 1: saves the entry and completes with it, at once when a bean
-    /// exists (`source.bean`), otherwise after the bean-name alert (nil on
-    /// Cancel).
+    /// exists (`source.bean`), otherwise after the bean-name alert. Nil on
+    /// Cancel and when the save failed.
     func insert(
         draft: EntryDraft,
         source: ResolvedSource,
@@ -174,7 +112,7 @@ final class EntrySaver {
     ) {
         method = draft.method
         if let bean = source.bean {
-            completion(EntrySaving.insert(draft, bean: bean, source: source, context: context))
+            completeInsert(EntrySaving.insert(draft, bean: bean, source: source, context: context), completion)
             return
         }
         pendingInsert = PendingInsert(draft: draft, source: source, context: context, settings: settings, completion: completion)
@@ -188,7 +126,7 @@ final class EntrySaver {
         pendingInsert = nil
         lastAlertClosed = .now
         let bean = EntrySaving.quickAddBean(named: quickBeanName, context: pending.context, settings: pending.settings)
-        pending.completion(EntrySaving.insert(pending.draft, bean: bean, source: pending.source, context: pending.context))
+        completeInsert(EntrySaving.insert(pending.draft, bean: bean, source: pending.source, context: pending.context), pending.completion)
     }
 
     /// "Cancel" in the bean-name alert: nothing is saved.
@@ -199,7 +137,7 @@ final class EntrySaver {
         pending.completion(nil)
     }
 
-    /// Stage 3: asks the recipe prompt for the saved `shot` if one is due
+    /// Stage 2: asks the recipe prompt for the saved `shot` if one is due
     /// (`draft.promptPayload` against the bean's recipe, `shot.rating` as the
     /// rating), applies the answer, then completes.
     func finish(
@@ -218,20 +156,47 @@ final class EntrySaver {
         afterAlertsSettle { self.recipePrompt = prompt }
     }
 
-    /// A button of the recipe prompt.
+    /// A button of the recipe prompt. If saving the answer fails, "Couldn't
+    /// save" comes up and the completion waits for it to close.
     func answerRecipePrompt(_ answer: RecipePromptAnswer) {
         guard let pending = pendingFinish else { return }
         pendingFinish = nil
         recipePrompt = nil
         lastAlertClosed = .now
-        EntrySaving.answer(answer, to: pending.prompt, context: pending.context, settings: pending.settings)
-        afterAlertsSettle(pending.completion)
+        if EntrySaving.answer(answer, to: pending.prompt, context: pending.context, settings: pending.settings) {
+            afterAlertsSettle(pending.completion)
+        } else {
+            showSaveFailed(then: pending.completion)
+        }
     }
 
-    /// Runs `work` now, or once `alertSpacing` has passed since the last
-    /// alert was answered.
+    /// "OK" in the "Couldn't save" alert.
+    func dismissSaveFailed() {
+        guard showsSaveFailed else { return }
+        showsSaveFailed = false
+        lastAlertClosed = .now
+        if let next = afterSaveFailure {
+            afterSaveFailure = nil
+            afterAlertsSettle(next)
+        }
+    }
+
+    /// Hands the saved entry on, or nil after "Couldn't save" is shown.
+    private func completeInsert(_ shot: Shot?, _ completion: @MainActor (Shot?) -> Void) {
+        if shot == nil { showSaveFailed(then: nil) }
+        completion(shot)
+    }
+
+    /// `psSaveFailedAlert` waits out the spacing itself.
+    private func showSaveFailed(then next: (@MainActor () -> Void)?) {
+        afterSaveFailure = next
+        showsSaveFailed = true
+    }
+
+    /// Runs `work` now, or once `spacing` has passed since the last alert
+    /// was answered.
     private func afterAlertsSettle(_ work: @escaping @MainActor () -> Void) {
-        let remaining = lastAlertClosed.map { Self.alertSpacing - (ContinuousClock.now - $0) } ?? .zero
+        let remaining = lastAlertClosed.map { spacing - (ContinuousClock.now - $0) } ?? .zero
         guard remaining > .zero else {
             work()
             return
@@ -246,14 +211,14 @@ final class EntrySaver {
 }
 
 extension View {
-    /// Shows `saver`'s "Name this bean" and recipe-prompt alerts on this
-    /// view. Attach it inside the sheet that saves.
+    /// Shows `saver`'s "Name this bean", recipe-prompt and "Couldn't save"
+    /// alerts on this view. Attach it inside the sheet that saves.
     func entrySaverAlerts(_ saver: EntrySaver) -> some View {
         modifier(EntrySaverAlerts(saver: saver))
     }
 }
 
-/// The two alerts, on separate views so neither hides the other.
+/// The three alerts, on separate views so none hides another.
 private struct EntrySaverAlerts: ViewModifier {
     @Bindable var saver: EntrySaver
 
@@ -281,5 +246,9 @@ private struct EntrySaverAlerts: ViewModifier {
                         Text(prompt.message)
                     }
             }
+            .psSaveFailedAlert(
+                isPresented: Binding(get: { saver.showsSaveFailed }, set: { _ in }),
+                onDismiss: saver.dismissSaveFailed
+            )
     }
 }

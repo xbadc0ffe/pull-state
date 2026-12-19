@@ -2,7 +2,7 @@ import Foundation
 import SwiftData
 
 /// User-selected color-scheme override. `system` defers to the OS.
-enum AppearanceMode: String, Codable, CaseIterable, Identifiable {
+nonisolated enum AppearanceMode: String, Codable, CaseIterable, Identifiable, Sendable {
     case system, light, dark
 
     var id: String { rawValue }
@@ -19,7 +19,7 @@ enum AppearanceMode: String, Codable, CaseIterable, Identifiable {
 /// User-selected temperature unit for display and input. Storage stays in
 /// Celsius; conversion happens at the UI boundary via `display(celsius:)` and
 /// `toCelsius(_:)`.
-enum TemperatureUnit: String, Codable, CaseIterable, Identifiable {
+nonisolated enum TemperatureUnit: String, Codable, CaseIterable, Identifiable, Sendable {
     case celsius, fahrenheit
 
     var id: String { rawValue }
@@ -60,7 +60,7 @@ enum TemperatureUnit: String, Codable, CaseIterable, Identifiable {
 /// Singleton row holding app-wide preferences: appearance, temperature unit,
 /// onboarding completion, monotonic bag counter, recipe-prompt toggle, the
 /// Log tab's brew method and tip-jar state. Created
-/// on first launch by `SeedData.installIfNeeded(context:)`.
+/// on first launch by `SettingsRow.installIfNeeded(context:)`.
 @Model
 final class AppSettings {
     var appearanceRaw: String
@@ -102,5 +102,23 @@ final class AppSettings {
     var logMethod: BrewMethod {
         get { BrewMethod(rawValue: logMethodRaw) ?? .espresso }
         set { logMethodRaw = newValue.rawValue }
+    }
+
+    /// Hands out the next bag number and advances the counter, so no number
+    /// is ever handed out twice (DESIGN.md §8). Every new bean takes its
+    /// number here.
+    func takeNextBagNumber() -> Int {
+        let number = nextBagNumber
+        nextBagNumber = number + 1
+        return number
+    }
+
+    /// `takeNextBagNumber()` on `settings`; without a settings row, one above
+    /// the highest bag number in `context`, so a number is never reused.
+    static func takeNextBagNumber(from settings: AppSettings?, in context: ModelContext) -> Int {
+        if let settings { return settings.takeNextBagNumber() }
+        var highest = FetchDescriptor<Bean>(sortBy: [SortDescriptor(\.bagNumber, order: .reverse)])
+        highest.fetchLimit = 1
+        return ((try? context.fetch(highest))?.first?.bagNumber ?? 0) + 1
     }
 }

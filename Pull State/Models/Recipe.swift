@@ -105,7 +105,7 @@ nonisolated struct PourOverRecipe: Codable, Equatable, Sendable {
 
     /// Weights closer than this count as the same total (`water` vs the last
     /// pour weight); only guards against floating-point noise.
-    private static let weightMatchTolerance = 0.5
+    static let weightMatchTolerance = 0.5
 
     init(
         grind: String? = nil,

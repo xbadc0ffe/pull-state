@@ -43,10 +43,10 @@ Notes about a particular machine (build server, ship script, local paths) go in 
 
 | Folder | Contents |
 |---|---|
-| `Pull_StateApp.swift` | `@main`; builds the `ModelContainer`, installs `SelectAllOnFocus` |
+| `Pull_StateApp.swift` | `@main`; opens the store (`LogbookStore`), installs `SelectAllOnFocus` |
 | `Models/` | SwiftData `@Model`s: `Shot` (espresso shot or pour over brew, by `method`), `Bean`, `Equipment`, `AppSettings`; value types `Recipe`, `PourOverRecipe`, `PourStep`, `BeanRatingPoint`; enums (incl. `BrewMethod`, `BrewStrength`); `PersistentModel.isDetached` (behind the display-safe `photo`) |
 | `Resources/` | `Theme.swift` (palette, fonts, formatters, env keys), `PullState.storekit` |
-| `Utilities/` | Logging rules as plain values: `BrewDefaults` (every tunable logging number), `BrewPlan` (suggested values), `GuidedBrew` (page order, one-button timeline), `GuidedFlow` (navigation, stopwatch cues, pour schedule), `GuidedText` (the guided flow's wording), `EntryDraft` (entry → `Shot`), `PourEditing` (pour editor rules, `PourFormat`), `RecipePromptEvaluator` (prompt rules). Also `StoreManager` (StoreKit 2), `ShotReassignment` (re-filing shots, "Unknown" clean-up, hardware backfill), `ShotCSV` (CSV export + file), `DataWiper` (Wipe Data scopes), `PSThumbnailCache`, `SeedData`, `HardwareCatalog`, and the UIKit utilities (§3) |
+| `Utilities/` | Logging rules as plain values: `BrewDefaults` (every tunable logging number), `BrewPlan` (suggested values), `GuidedBrew` (page order, one-button timeline), `GuidedFlow` (navigation, stopwatch cues, pour schedule), `GuidedText` (the guided flow's wording), `EntryDraft` (entry → `Shot`), `EntrySaving` (the data side of saving an entry), `ContextSaving` (`saveOrRollBack` / `saveQuietly`, the "Couldn't save" alert), `TypedNumber` (reading typed numbers), `PourEditing` (pour editor rules, `PourFormat`), `RecipePromptEvaluator` (prompt rules). Also `LogbookStore` (opening the store, `PullStateSchema`, recovery; DESIGN.md §15.4), `StoreManager` (StoreKit 2), `ShotReassignment` (re-filing shots, "Unknown" clean-up, hardware backfill), `ShotCSV` (CSV export + file), `DataWiper` (Wipe Data scopes), `PSThumbnailCache`, `SettingsRow`, `HardwareCatalog`, and the UIKit utilities (§3) |
 | `Views/RootView.swift` | onboarding ↔ main switch, applies colour scheme |
 | `Views/MainTabView.swift` | the single `NavigationStack`, `NavRoute`, tab switch, About/Add sheets, the LOG tab's method menu |
 | `Views/Components/` | `PS*` design-system views (card, field, pill, stars, nav bar, tab bar, photo picker/crop/thumb, toggle, attention glow, layout); `EntryRatingFields` (rating block), `PourEditor`, the shared form rows `PSOptionalStepperRow`, `PSPhotoRow` and `PSNotesEditor`, `LogMethodMenu` (LOG tab menu + tap timing) |
@@ -64,9 +64,9 @@ Notes about a particular machine (build server, ship script, local paths) go in 
 
 1. **One `NavigationStack`** in `MainTabView`; all four tab screens stay mounted (opacity-switched) so each keeps its state across tab changes; detail screens push via `NavRoute(PersistentIdentifier)` and render their own `PSNavBar`. Logging runs in sheets from the Log tab: the guided flow (`GuidedBrewSheet`) or Manual Log.
 2. **Design system via environment.** `\.psPalette` (resolved from `colorScheme`) and `\.psTempUnit` are injected once in `MainTabView`. Sheets do not inherit environment: every `.sheet { }` re-applies both.
-3. **SwiftData, local only.** Four models; bean→shots and equipment→shots are both nullify, and deleting a bean files its shots under "Unknown" (`ShotReassignment.deleteBean`). Photos use `@Attribute(.externalStorage)`. `AppSettings` is a singleton row created by `SeedData`.
+3. **SwiftData, local only.** Four models; bean→shots and equipment→shots are both nullify, and deleting a bean files its shots under "Unknown" (`ShotReassignment.deleteBean`). Photos use `@Attribute(.externalStorage)`. `AppSettings` is a singleton row created by `SettingsRow`.
 4. **`Recipe` and `PourOverRecipe` are Codable values** stored as JSON on `Bean` (one each per bag); every field optional, nil means "not specified". Temperatures are stored in Celsius everywhere and converted only at the UI edge.
-5. **Six deliberate UIKit exceptions**: five in `Utilities/` (swipe-back, select-all-on-focus, share sheet, the logging sheets' dismiss guard and the keep-awake, keyboard dismissal; DESIGN.md §15) and `SliderField` (pan recognizer). Everything else is SwiftUI.
+5. **Seven deliberate UIKit exceptions**: six in `Utilities/` (swipe-back, select-all-on-focus, share sheet, the logging sheets' dismiss guard and the keep-awake, keyboard dismissal, DESIGN.md §15; the photo cache `PSThumbnailCache`, whose images are `UIImage`s, §5.3) and `SliderField` (pan recognizer). Everything else is SwiftUI.
 
 Read DESIGN.md §2–§6 before changing navigation, the logging flow, the data model, the recipe-prompt rules or the guided timer.
 
@@ -84,6 +84,7 @@ Read DESIGN.md §2–§6 before changing navigation, the logging flow, the data 
 - Sub-page top bars use the compact `PSNavBar` with `PSNavBackButton` / `PSNavTextButton` / `PSNavSaveButton` (`PSNavMetrics` sizes: 48 pt buttons, 22 pt title, 21 pt actions); don't hand-roll small header buttons.
 - Views **show** photos through the models' `photo`, never `photoData`: once a model is deleted and saved, loading its external-storage photo is a fatal SwiftData error, and SwiftUI may redraw a card for it one last time (DESIGN.md §4.1, §10.3).
 - New entries are built and saved only through `EntryDraft` + `EntrySaver` (both logging sheets use them), so a field can never be stored two ways.
+- Save the context with `saveOrRollBack()` for anything the user did (on false, stay put and show `.psSaveFailedAlert`) or `saveQuietly()` for housekeeping; never `try? context.save()` (DESIGN.md §15.8).
 - Entries are rated through `EntryRatingFields` (Manual Log, guided Rate, Shot edit), so the three never drift. The forms share their rows too: `PSOptionalStepperRow`, `StepperValueRow`, `GrindSettingField`, `PSPhotoRow`, `PSNotesEditor`.
 - Pour weights and bloom water are kept in order by one rule, `PourWeights` (through `EntryDraft.setPourWeight` / `setBloomWater` and `PourEditing`); don't add a second one.
 - A value the user didn't touch is saved back exactly as stored: don't clamp or round on load or save.
@@ -118,16 +119,24 @@ The unit tests (Swift Testing, `Pull StateTests/`) cover the rules, one file per
 | `GuidedBrewModelTests` | the guided sheet's model: suggestions per bean, the wall clock, closing rules, full espresso and pour over runs to a saved entry |
 | `GuidedInputTests` | hold-and-slide math (`DragAdjuster`), typed-value parsing, the stopwatch's time format and arcs |
 | `EntryDraftTests` | draft → `Shot` for both methods, timeline times to 0.1 s, `applyRating`, recipe-prompt payloads |
-| `EntrySaverTests` | the two-stage save, the bean-name prompt, when recipe prompts ask; Manual Log's starting values |
+| `EntrySaverTests` | the two-stage save, the bean-name prompt, when recipe prompts ask; failed saves (a read-only store): rolled back, nothing reported as saved, "Couldn't save" shown; Manual Log's starting values |
 | `ManualLogTests` | Manual Log's save-once and ask-before-discarding rules (`ManualLogSession`), out-of-range values kept exactly |
 | `SourceSelectionTests` | Source card pre-selection and resolving |
 | `PourEditingTests` | `PourFormat`, pour editor rules (incl. bloom water in brew edit), legacy brews, Suggest pours, the History strength filter |
 | `LogTabTapDetectorTests` | the LOG tab's tap, double tap and hold timing |
 | `RecipePromptEvaluatorTests`, `PourOverPromptEvaluatorTests` | Save / Adjust recipe rules and what they write |
-| `ModelAndFormatTests` | `Recipe` Codable, temperature conversion, hardware catalog, formatters (incl. entry counts), shot pour data, model helpers |
+| `ModelAndFormatTests` | `Recipe` Codable, temperature conversion, hardware catalog, formatters (incl. entry counts), shot pour data, model helpers (ratio, bean ratings and methods, `countNoun`), typed numbers, bag numbers, the settings row, the photo cache's cost |
 | `ShotCSVTests` | CSV export format and file |
 | `ReassignmentAndWipeTests` | re-filing shots, "Unknown" clean-up, backfill, bean delete, every wipe scope (in-memory store) |
 | `LiveDeleteTests` | wipes and deletes under the real `RootView` in a window over an on-disk store with photos |
+| `StoreOpenTests` | opening the store at launch: a healthy store untouched, an unreadable or unmigratable one moved aside, one that can't be read right now left alone (in memory); the App Store release's store (`Fixtures/`) migrating with every row |
+
+**Migration fixtures.** `Pull StateTests/Fixtures/Store-<version>.sqlite` is a small store written by a released version's own schema (now 26.1.5, the App Store release), and `ReleaseStoreMigrationTests` opens it with today's schema and checks every row. Add a new fixture, and a test like it, whenever a release changes a `@Model`, so every shipped schema keeps opening. To make one:
+
+1. `git worktree add --detach <scratch folder> <release commit>`.
+2. In that checkout add a temporary test that builds a `ModelContainer` over `ModelConfiguration(schema:url:)` at a path on the Mac (the simulator can write there) and saves a few rows of every model: settings, a machine and a grinder (a brewer once it exists), a bean with a recipe and a placeholder bean, entries of each method with gear and without. Use tiny photo bytes so photos stay inside the file instead of the external-storage folder.
+3. Run only that test, then fold the store into one file: `sqlite3 <store> "PRAGMA journal_mode=DELETE; VACUUM;"`.
+4. Copy the store to `Pull StateTests/Fixtures/Store-<version>.sqlite`, and remove the scratch worktree.
 
 - Releases are archived, signed with an App Store Connect API key and uploaded to TestFlight by the maintainer's release script, which is not part of this repo.
 - Build number (`CURRENT_PROJECT_VERSION`) is a `YYYYMMDDHHMM` timestamp set by the release script.
@@ -143,7 +152,7 @@ The shared scheme already selects `PullState.storekit` (Run → Options → Stor
 
 | Task | Start at |
 |---|---|
-| Change what happens after Save Shot / Save Brew | `Views/Log/EntrySaver.swift` (the two-stage save and its alerts), `Utilities/RecipePromptEvaluator.swift` (prompt rules; DESIGN.md §3.1.5, tests in `RecipePromptEvaluatorTests`, `PourOverPromptEvaluatorTests`, `EntrySaverTests`) |
+| Change what happens after Save Shot / Save Brew | `Views/Log/EntrySaver.swift` (the two-stage save and its alerts), `Utilities/EntrySaving.swift` (its data side), `Utilities/RecipePromptEvaluator.swift` (prompt rules; DESIGN.md §3.1.5, tests in `RecipePromptEvaluatorTests`, `PourOverPromptEvaluatorTests`, `EntrySaverTests`) |
 | The guided flow (pages, order, back / next, closing) | `Views/Guided/GuidedBrewSheet.swift`, `GuidedBrewModel.swift`, `Steps/`; rules in `Utilities/GuidedBrew.swift` (`GuidedStep`, `BrewTimeline`) and `GuidedFlow.swift` (`GuidedFlow`); wording in `GuidedText.swift` (DESIGN.md §3.1.1) |
 | Timer / stopwatch guidance (taps, windows, cue texts, arcs) | `BrewTimeline` in `Utilities/GuidedBrew.swift`, `GuidedCues` + `PourOverSchedule` in `Utilities/GuidedFlow.swift`, the face in `Views/Guided/Inputs/PSStopwatch.swift`, windows in `BrewDefaults` (DESIGN.md §6) |
 | Hold-and-slide tiles, typed values | `Views/Guided/Inputs/DragAdjust.swift` (`DragAdjustTuning` for the feel), `PSInputTileChrome` + the weight / kettle / gauge tiles, `ValueEntryPrompt.swift` (tests in `GuidedInputTests`; DESIGN.md §5.3) |

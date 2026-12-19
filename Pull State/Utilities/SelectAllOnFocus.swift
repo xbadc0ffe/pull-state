@@ -24,7 +24,6 @@ enum SelectAllOnFocus {
     private static var installed = false
     private static var fieldToken: NSObjectProtocol?
 
-    @MainActor
     static func install() {
         guard !installed else { return }
         installed = true
@@ -34,7 +33,10 @@ enum SelectAllOnFocus {
             queue: .main
         ) { note in
             // The observer runs on `.main`, but the closure is typed as
-            // Sendable so the compiler can't see that; hop explicitly.
+            // Sendable, so the compiler can't see that: `assumeIsolated`
+            // states it. The selection waits one main-queue turn: UIKit
+            // can still set the caret after this notification, replacing a
+            // selection made during it.
             guard let tf = note.object as? UITextField else { return }
             MainActor.assumeIsolated {
                 guard tf.text?.isEmpty == false else { return }

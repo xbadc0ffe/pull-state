@@ -194,15 +194,13 @@ struct SliderField: View {
     }
 
     /// What typing `text` into the readout sets: nil (keep the value as it
-    /// is) when the text is still as shown, empty or not a number; otherwise
-    /// the number ("," or "." as the separator) clamped to `range`.
+    /// is) when the text is still as shown, empty or not a number
+    /// (`TypedNumber`); otherwise the number clamped to `range`.
     /// Unchanged text never writes: the shown value is rounded and may lie
     /// outside the track, so writing it back would alter a value nobody edited.
     static func typedValue(_ text: String, shown: String, range: ClosedRange<Double>) -> Double? {
         let trimmed = text.trimmingCharacters(in: .whitespaces)
-        guard trimmed != shown, !trimmed.isEmpty,
-              let n = Double(trimmed.replacingOccurrences(of: ",", with: "."))
-        else { return nil }
+        guard trimmed != shown, let n = TypedNumber.parse(trimmed) else { return nil }
         return min(max(n, range.lowerBound), range.upperBound)
     }
 }

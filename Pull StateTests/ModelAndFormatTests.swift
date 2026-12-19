@@ -1,6 +1,7 @@
 import Foundation
 import SwiftData
 import Testing
+import UIKit
 @testable import Pull_State
 
 struct RecipeCodableTests {
@@ -60,12 +61,25 @@ struct HardwareCatalogTests {
         #expect(HardwareCatalog.brand(forName: "J-Ultra", kind: .machine) == nil)
         #expect(HardwareCatalog.brand(forName: "Not A Grinder", kind: .grinder) == nil)
         #expect(HardwareCatalog.brand(forName: "Stagg [XF] Dripper", kind: .brewer) == "Fellow")
+        #expect(HardwareCatalog.brand(forName: "Comandante C40 MK4", kind: .grinder) == "Comandante")
     }
 
     @Test func catalogHasNoDuplicateIDs() {
         for kind in EquipmentKind.allCases {
             let ids = HardwareCatalog.entries(for: kind).map(\.id)
             #expect(Set(ids).count == ids.count)
+        }
+    }
+
+    /// Picking a suggestion fills its own brand: no name appears twice
+    /// within a kind, and every list is non-empty.
+    @Test func everyNamePicksItsOwnBrand() {
+        for kind in EquipmentKind.allCases {
+            let entries = HardwareCatalog.entries(for: kind)
+            #expect(!entries.isEmpty)
+            for entry in entries {
+                #expect(HardwareCatalog.brand(forName: entry.name, kind: kind) == entry.brand, "\(entry.name)")
+            }
         }
     }
 }
@@ -96,6 +110,10 @@ struct FormatterTests {
         #expect(PSFmt.seconds(60) == "1:00.0")
         #expect(PSFmt.seconds(95.5) == "1:35.5")
         #expect(PSFmt.seconds(.nan) == "0.0s")
+        // Rounding never carries into a "60" (a typed time can have two decimals).
+        #expect(PSFmt.seconds(59.96) == "1:00.0")
+        #expect(PSFmt.seconds(119.96) == "2:00.0")
+        #expect(PSFmt.seconds(59.94) == "59.9s")
     }
 
     /// The Bean page, History and About count entries this way: a method
@@ -226,6 +244,17 @@ struct ShotAndBeanTests {
         #expect(Shot(dose: 18, yield: 36).ratio == 2)
     }
 
+    /// One formula: espresso divides the yield, pour over the water.
+    @Test func ratioUsesEachMethodsOutput() {
+        #expect(BrewMethod.espresso.ratio(dose: 18, yield: 36, water: 300) == 2)
+        #expect(BrewMethod.pourOver.ratio(dose: 20, yield: 36, water: 300) == 15)
+        #expect(BrewMethod.pourOver.ratio(dose: 0, yield: 0, water: 300) == 0)
+        var draft = EntryDraft(method: .pourOver)
+        draft.dose = 20
+        draft.pours = [PourStep(weight: 320)]
+        #expect(draft.ratio == 16)
+    }
+
     @Test func unknownTagsAreDropped() {
         let s = Shot()
         s.tagsRaw = ["chocolate", "acidic", "fruity"]
@@ -239,5 +268,171 @@ struct ShotAndBeanTests {
         #expect(b.processDisplay == "Other")
         b.process = .washed
         #expect(b.processDisplay == "Washed")
+    }
+}
+
+/// Typed numbers (`TypedNumber`): only plain decimals are read, so nothing
+/// typed or pasted can put an infinite or NaN value into a recipe or an
+/// entry; the stores keep their data when a value can't be encoded.
+struct TypedNumberTests {
+    @Test(arguments: [
+        ("2", 2.0), (" 2 ", 2.0), ("1,5", 1.5), ("1.5", 1.5), ("-0.5", -0.5), (".5", 0.5), ("93", 93.0),
+    ])
+    func plainDecimalsAreRead(text: String, value: Double) {
+        #expect(TypedNumber.parse(text) == value)
+    }
+
+    @Test(arguments: ["", " ", "nan", "NaN", "inf", "-inf", "infinity", "1e999", "1e3", "0x10", "1.2.3", "1,5,0", ".", "-", "12 g", "1 000", "++1"])
+    func anythingElseIsNotANumber(text: String) {
+        #expect(TypedNumber.parse(text) == nil)
+    }
+
+    @Test func aDigitStringTooLongForADoubleIsNotANumber() {
+        #expect(TypedNumber.parse(String(repeating: "9", count: 400)) == nil)
+    }
+
+    @Test func sliderReadoutsUseTheStrictReader() {
+        #expect(SliderField.typedValue("nan", shown: "18.0", range: 0...30) == nil)
+        #expect(SliderField.typedValue("1e999", shown: "18.0", range: 0...30) == nil)
+        #expect(SliderField.typedValue(" 2,5 ", shown: "18.0", range: 0...30) == 2.5)
+    }
+
+    @Test func aRecipeThatCantBeEncodedKeepsTheStoredOne() {
+        let bean = Bean(name: "X", bagNumber: 1, roaster: "", singleOrigin: false, process: .washed, roast: .light,
+                        recipe: Recipe(dose: 18, yield: 36), pourOverRecipe: PourOverRecipe(dose: 20, water: 300))
+        bean.recipe = Recipe(dose: .nan, yield: 36)
+        #expect(bean.recipe == Recipe(dose: 18, yield: 36))
+        bean.pourOverRecipe = PourOverRecipe(dose: 20, water: .infinity)
+        #expect(bean.pourOverRecipe == PourOverRecipe(dose: 20, water: 300))
+    }
+
+    @Test func poursThatCantBeEncodedChangeNothing() {
+        let pours = [PourStep(weight: 125), PourStep(weight: 300)]
+        let s = Shot(method: .pourOver, dose: 20, pours: pours)
+        s.pours = [PourStep(weight: 125), PourStep(weight: .nan), PourStep(weight: 310)]
+        #expect(s.pours == pours)
+        #expect(s.pourCount == 2)
+        #expect(s.water == 300)
+    }
+}
+
+/// Bag numbers come from one place (`AppSettings.takeNextBagNumber`) and
+/// are never handed out twice, even without a settings row.
+struct BagNumberTests {
+    @Test func takingANumberAdvancesTheCounter() {
+        let settings = AppSettings(nextBagNumber: 4)
+        #expect(settings.takeNextBagNumber() == 4)
+        #expect(settings.takeNextBagNumber() == 5)
+        #expect(settings.nextBagNumber == 6)
+    }
+
+    @Test func withoutSettingsTheNumberFollowsTheHighestBag() throws {
+        let container = try ModelContainer(for: PullStateSchema.schema, configurations: [ModelConfiguration(isStoredInMemoryOnly: true)])
+        let context = container.mainContext
+        #expect(AppSettings.takeNextBagNumber(from: nil, in: context) == 1)
+        context.insert(Bean(name: "A", bagNumber: 7, roaster: "", singleOrigin: false, process: .washed, roast: .light))
+        context.insert(Bean(name: "B", bagNumber: 3, roaster: "", singleOrigin: false, process: .washed, roast: .light))
+        #expect(AppSettings.takeNextBagNumber(from: nil, in: context) == 8)
+        let settings = AppSettings(nextBagNumber: 12)
+        #expect(AppSettings.takeNextBagNumber(from: settings, in: context) == 12)
+        #expect(settings.nextBagNumber == 13)
+    }
+}
+
+/// The settings singleton: created once, never twice.
+struct SettingsRowTests {
+    @Test func theRowIsCreatedOnceAndKept() throws {
+        let container = try ModelContainer(for: PullStateSchema.schema, configurations: [ModelConfiguration(isStoredInMemoryOnly: true)])
+        let context = container.mainContext
+        SettingsRow.installIfNeeded(context: context)
+        let first = try #require(try context.fetch(FetchDescriptor<AppSettings>()).first)
+        first.nextBagNumber = 7
+        SettingsRow.installIfNeeded(context: context)
+        SettingsRow.installIfNeeded(context: context)
+        let rows = try context.fetch(FetchDescriptor<AppSettings>())
+        #expect(rows.count == 1)
+        #expect(rows.first?.nextBagNumber == 7)
+    }
+}
+
+/// The photo cache charges each image its decoded size, so its byte limit
+/// bounds memory rather than only the number of images.
+struct ThumbnailCacheTests {
+    @Test func anImageCostsItsDecodedBytes() async throws {
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        let jpeg = UIGraphicsImageRenderer(size: CGSize(width: 640, height: 480), format: format).jpegData(withCompressionQuality: 0.8) { ctx in
+            UIColor.brown.setFill()
+            ctx.fill(CGRect(x: 0, y: 0, width: 640, height: 480))
+        }
+        let thumb = try #require(PSThumbnailCache.downsample(jpeg, maxPixels: PSThumbnailCache.thumbPixels))
+        let cg = try #require(thumb.cgImage)
+        #expect(max(cg.width, cg.height) == 320)
+        #expect(PSThumbnailCache.byteCost(of: thumb) >= cg.width * cg.height * 4)
+        #expect(PSThumbnailCache.byteLimit > 0)
+    }
+}
+
+/// Bean and Equipment summaries: unrated entries (rating 0) never count as
+/// "zero stars", and the noun follows what the gear was used for.
+struct BeanAndEquipmentSummaryTests {
+    private let container: ModelContainer
+    private var context: ModelContext { container.mainContext }
+
+    init() throws {
+        container = try ModelContainer(for: PullStateSchema.schema, configurations: [ModelConfiguration(isStoredInMemoryOnly: true)])
+    }
+
+    private func bean() -> Bean {
+        let b = Bean(name: "Guji", bagNumber: 1, roaster: "", singleOrigin: true, process: .washed, roast: .light)
+        context.insert(b)
+        return b
+    }
+
+    private func at(_ minutes: Double) -> Date {
+        Date(timeIntervalSinceReferenceDate: 800_000_000 + minutes * 60)
+    }
+
+    @Test func unratedEntriesDontCount() throws {
+        let b = bean()
+        #expect(b.averageRating == nil)
+        #expect(b.ratingTrend.isEmpty)
+        context.insert(Shot(date: at(2), bean: b, method: .espresso, rating: 4))
+        context.insert(Shot(date: at(1), bean: b, method: .pourOver, rating: 2))
+        context.insert(Shot(date: at(3), bean: b, method: .espresso, rating: 0))
+        try context.save()
+
+        #expect(b.averageRating == 3)
+        #expect(b.ratingTrend == [BeanRatingPoint(date: at(1), rating: 2), BeanRatingPoint(date: at(2), rating: 4)])
+        #expect(b.ratingTrend(.espresso) == [BeanRatingPoint(date: at(2), rating: 4)])
+        #expect(b.ratingTrend(.pourOver) == [BeanRatingPoint(date: at(1), rating: 2)])
+    }
+
+    @Test func methodsUsedListsEspressoFirst() throws {
+        let b = bean()
+        #expect(b.methodsUsed.isEmpty)
+        context.insert(Shot(bean: b, method: .pourOver))
+        try context.save()
+        #expect(b.methodsUsed == [.pourOver])
+        context.insert(Shot(bean: b, method: .espresso))
+        try context.save()
+        #expect(b.methodsUsed == [.espresso, .pourOver])
+    }
+
+    @Test func countNounFollowsTheGear() throws {
+        let machine = Equipment(name: "M", brand: "", kind: .machine)
+        let brewer = Equipment(name: "B", brand: "", kind: .brewer)
+        let grinder = Equipment(name: "G", brand: "", kind: .grinder)
+        for item in [machine, brewer, grinder] { context.insert(item) }
+        #expect(machine.countNoun == "shot")
+        #expect(brewer.countNoun == "brew")
+        #expect(grinder.countNoun == "shot") // no entries yet
+
+        context.insert(Shot(grinder: grinder, method: .pourOver))
+        try context.save()
+        #expect(grinder.countNoun == "brew")
+        context.insert(Shot(grinder: grinder, method: .espresso))
+        try context.save()
+        #expect(grinder.countNoun == "shot")
     }
 }

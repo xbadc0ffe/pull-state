@@ -32,6 +32,7 @@ struct BeanDetailView: View {
     @State private var draft: Recipe = Recipe()
     @State private var poDraft: PourOverRecipe = PourOverRecipe()
     @State private var showDeleteConfirm = false
+    @State private var saveFailed = false
     /// The recipe card in inline edit, if any.
     @State private var editingRecipe: BrewMethod? = nil
 
@@ -68,8 +69,7 @@ struct BeanDetailView: View {
                     if let bean {
                         if editing {
                             PSNavSaveButton {
-                                commitEdit(into: bean)
-                                editing = false
+                                if commitEdit(into: bean) { editing = false } else { saveFailed = true }
                             }
                         } else {
                             PSNavTextButton(title: "Edit", weight: .semibold) {
@@ -94,13 +94,17 @@ struct BeanDetailView: View {
             Button("Cancel", role: .cancel) {}
             Button("Delete", role: .destructive) {
                 if let bean {
-                    ShotReassignment.deleteBean(bean, in: context, settings: settingsQuery.first)
-                    dismiss()
+                    if ShotReassignment.deleteBean(bean, in: context, settings: settingsQuery.first) {
+                        dismiss()
+                    } else {
+                        saveFailed = true
+                    }
                 }
             }
         } message: {
             Text(deleteMessage)
         }
+        .psSaveFailedAlert(isPresented: $saveFailed)
     }
 
     @ViewBuilder
@@ -306,8 +310,7 @@ struct BeanDetailView: View {
                     case .espresso: bean.recipe = draft
                     case .pourOver: bean.pourOverRecipe = poDraft
                     }
-                    try? context.save()
-                    editingRecipe = nil
+                    if context.saveOrRollBack() { editingRecipe = nil } else { saveFailed = true }
                 }
                 .font(PSFont.body(11, weight: .bold))
                 .foregroundStyle(.white)
@@ -538,7 +541,9 @@ struct BeanDetailView: View {
         dTastingTags = Set(bean.tastingTags)
     }
 
-    private func commitEdit(into bean: Bean) {
+    /// Writes the edit into `bean` and saves; false when the save failed
+    /// (nothing changed, the edit stays open).
+    private func commitEdit(into bean: Bean) -> Bool {
         let trimmedName = dName.trimmingCharacters(in: .whitespacesAndNewlines)
         bean.name = trimmedName.isEmpty ? "Untitled" : trimmedName
         bean.roaster = dRoaster.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -553,6 +558,6 @@ struct BeanDetailView: View {
         bean.notes = dNotes
         bean.photoData = dPhotoData
         bean.tastingTags = Array(dTastingTags)
-        try? context.save()
+        return context.saveOrRollBack()
     }
 }

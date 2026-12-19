@@ -102,7 +102,7 @@ struct EntrySaverTests {
     @Test func pourOverSavesAsABrew() throws {
         let b = bean()
         let src = source(.pourOver, bean: b)
-        let shot = EntrySaving.insert(pourOverDraft(rating: 3), bean: b, source: src, context: context)
+        let shot = try #require(EntrySaving.insert(pourOverDraft(rating: 3), bean: b, source: src, context: context))
 
         #expect(try shots().count == 1)
         #expect(shot.method == .pourOver)
@@ -160,6 +160,23 @@ struct EntrySaverTests {
         #expect(shot.bean?.isPlaceholder == true)
     }
 
+    /// The "Unknown" placeholder never gets a recipe prompt, even with an
+    /// empty recipe; once the user edits it into a real bean, it does.
+    @Test func thePlaceholderGetsNoRecipePrompt() throws {
+        let s = settings()
+        let saver = EntrySaver(spacing: .zero)
+        var saved: Shot?
+        saver.insert(draft: espressoDraft(), source: source(.espresso, bean: nil), context: context, settings: s) { saved = $0 }
+        saver.confirmBeanName()
+        let shot = try #require(saved)
+        let bean = try #require(shot.bean)
+        #expect(bean.isPlaceholder)
+        #expect(EntrySaving.recipePrompt(for: shot, payload: espressoDraft().promptPayload, promptsEnabled: true) == nil)
+
+        bean.isPlaceholder = false
+        #expect(EntrySaving.recipePrompt(for: shot, payload: espressoDraft().promptPayload, promptsEnabled: true)?.kind == .save)
+    }
+
     @Test func cancellingTheNameSavesNothing() throws {
         let s = settings(nextBag: 3)
         let saver = EntrySaver()
@@ -181,7 +198,7 @@ struct EntrySaverTests {
     @Test func anEmptyRecipeAsksToSaveWithTheDraftsValues() throws {
         let b = bean()
         let draft = pourOverDraft()
-        let shot = EntrySaving.insert(draft, bean: b, source: source(.pourOver, bean: b), context: context)
+        let shot = try #require(EntrySaving.insert(draft, bean: b, source: source(.pourOver, bean: b), context: context))
 
         let prompt = try #require(EntrySaving.recipePrompt(for: shot, payload: draft.promptPayload, promptsEnabled: true))
         #expect(prompt.kind == .save)
@@ -201,7 +218,7 @@ struct EntrySaverTests {
     @Test func promptsSwitchedOffNeverAsk() throws {
         let b = bean()
         let draft = espressoDraft()
-        let shot = EntrySaving.insert(draft, bean: b, source: source(.espresso, bean: b), context: context)
+        let shot = try #require(EntrySaving.insert(draft, bean: b, source: source(.espresso, bean: b), context: context))
         #expect(EntrySaving.recipePrompt(for: shot, payload: draft.promptPayload, promptsEnabled: false) == nil)
     }
 
@@ -214,7 +231,7 @@ struct EntrySaverTests {
         context.insert(Shot(bean: b, method: .espresso, rating: 3))
         var draft = espressoDraft(rating: 4)
         draft.dose = 20
-        let shot = EntrySaving.insert(draft, bean: b, source: source(.espresso, bean: b), context: context)
+        let shot = try #require(EntrySaving.insert(draft, bean: b, source: source(.espresso, bean: b), context: context))
 
         let prompt = try #require(EntrySaving.recipePrompt(for: shot, payload: draft.promptPayload, promptsEnabled: true))
         #expect(prompt.kind == .adjust)
@@ -226,7 +243,7 @@ struct EntrySaverTests {
         context.insert(Shot(bean: b, method: .espresso, rating: 5))
         var draft = espressoDraft(rating: 4)
         draft.dose = 20
-        let shot = EntrySaving.insert(draft, bean: b, source: source(.espresso, bean: b), context: context)
+        let shot = try #require(EntrySaving.insert(draft, bean: b, source: source(.espresso, bean: b), context: context))
         #expect(EntrySaving.recipePrompt(for: shot, payload: draft.promptPayload, promptsEnabled: true) == nil)
     }
 
@@ -235,7 +252,7 @@ struct EntrySaverTests {
         context.insert(Shot(bean: b, method: .pourOver, rating: 5))
         var draft = espressoDraft(rating: 3)
         draft.dose = 20
-        let shot = EntrySaving.insert(draft, bean: b, source: source(.espresso, bean: b), context: context)
+        let shot = try #require(EntrySaving.insert(draft, bean: b, source: source(.espresso, bean: b), context: context))
         #expect(EntrySaving.recipePrompt(for: shot, payload: draft.promptPayload, promptsEnabled: true)?.kind == .adjust)
     }
 
@@ -245,11 +262,11 @@ struct EntrySaverTests {
         let b = bean(recipe: fullRecipe, pourOver: PourOverRecipe(dose: 15, water: 250, temp: 94))
         var espresso = espressoDraft(rating: 0)
         espresso.dose = 21
-        let shot = EntrySaving.insert(espresso, bean: b, source: source(.espresso, bean: b), context: context)
+        let shot = try #require(EntrySaving.insert(espresso, bean: b, source: source(.espresso, bean: b), context: context))
         #expect(EntrySaving.recipePrompt(for: shot, payload: espresso.promptPayload, promptsEnabled: true) == nil)
 
         let brew = pourOverDraft(rating: 0)
-        let saved = EntrySaving.insert(brew, bean: b, source: source(.pourOver, bean: b), context: context)
+        let saved = try #require(EntrySaving.insert(brew, bean: b, source: source(.pourOver, bean: b), context: context))
         #expect(EntrySaving.recipePrompt(for: saved, payload: brew.promptPayload, promptsEnabled: true) == nil)
     }
 
@@ -289,7 +306,7 @@ struct EntrySaverTests {
         let b = bean(recipe: fullRecipe)
         context.insert(Shot(bean: b, method: .espresso, rating: 5))
         let draft = espressoDraft(rating: 1)
-        let shot = EntrySaving.insert(draft, bean: b, source: source(.espresso, bean: b), context: context)
+        let shot = try #require(EntrySaving.insert(draft, bean: b, source: source(.espresso, bean: b), context: context))
 
         let saver = EntrySaver()
         var finished = false
@@ -298,12 +315,14 @@ struct EntrySaverTests {
         #expect(saver.recipePrompt == nil)
     }
 
-    /// After an answered alert the next step waits out `alertSpacing`.
+    /// After an answered alert the next step waits out the saver's spacing
+    /// (short here; the app's is `EntrySaver.alertSpacing`).
     @Test func theCompletionWaitsForTheAlertToClose() async throws {
         let s = settings()
-        let saver = EntrySaver()
+        let saver = EntrySaver(spacing: .milliseconds(100))
         var saved: Shot?
         saver.insert(draft: espressoDraft(), source: source(.espresso, bean: nil), context: context, settings: s) { saved = $0 }
+        saver.quickBeanName = "Guji"
         saver.confirmBeanName()
         let shot = try #require(saved)
 
@@ -312,13 +331,14 @@ struct EntrySaverTests {
         var finished = false
         saver.finish(shot: shot, draft: espressoDraft(), context: context, settings: s) { finished = true }
         #expect(saver.recipePrompt == nil)
-        try await Task.sleep(for: .milliseconds(700))
+        #expect(saver.isBusy)
+        try await waitUntil { saver.recipePrompt != nil }
         #expect(saver.recipePrompt?.kind == .save)
 
         saver.answerRecipePrompt(.skip)
         #expect(!finished)
-        try await Task.sleep(for: .milliseconds(700))
-        #expect(finished)
+        try await waitUntil { finished }
+        #expect(!saver.isBusy)
         #expect(shot.bean?.recipe.isEmpty == true)
     }
 
@@ -326,7 +346,7 @@ struct EntrySaverTests {
         let s = settings()
         let b = bean()
         let draft = pourOverDraft()
-        let shot = EntrySaving.insert(draft, bean: b, source: source(.pourOver, bean: b), context: context)
+        let shot = try #require(EntrySaving.insert(draft, bean: b, source: source(.pourOver, bean: b), context: context))
         let prompt = try #require(EntrySaving.recipePrompt(for: shot, payload: draft.promptPayload, promptsEnabled: true))
 
         EntrySaving.answer(.skip, to: prompt, context: context, settings: s)
@@ -340,6 +360,149 @@ struct EntrySaverTests {
 
         EntrySaving.answer(.dontAskAgain, to: prompt, context: context, settings: s)
         #expect(!s.autoRecipePromptEnabled)
+    }
+}
+
+/// Polls `condition` every 10 ms; fails after `timeout` instead of hanging.
+@MainActor
+func waitUntil(timeout: Duration = .seconds(2), _ condition: () -> Bool) async throws {
+    let deadline = ContinuousClock.now + timeout
+    while !condition() {
+        try #require(ContinuousClock.now < deadline, "condition not met in time")
+        try await Task.sleep(for: .milliseconds(10))
+    }
+}
+
+/// Saves that fail (a store opened with `allowsSave: false`): the shared
+/// helpers (`saveOrRollBack`, `saveQuietly`) and `EntrySaver`, which must
+/// not report an entry as saved, must discard it so a retry can't store it
+/// twice, and must show "Couldn't save".
+struct FailedSaveTests {
+    private let folder: URL
+    private let readOnly: ModelContainer
+    private var context: ModelContext { readOnly.mainContext }
+
+    init() throws {
+        folder = FileManager.default.temporaryDirectory.appending(path: "FailedSave-\(UUID().uuidString)", directoryHint: .isDirectory)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let url = folder.appending(path: "default.store")
+        let schema = PullStateSchema.schema
+        do {
+            let writer = ModelContext(try ModelContainer(for: schema, configurations: [ModelConfiguration(schema: schema, url: url)]))
+            let bean = Bean(name: "Kept", bagNumber: 3, roaster: "", singleOrigin: false, process: .washed, roast: .light)
+            writer.insert(AppSettings(hasCompletedOnboarding: true, nextBagNumber: 4))
+            writer.insert(bean)
+            writer.insert(Shot(bean: bean, method: .espresso, dose: 18, yield: 36, rating: 3))
+            try writer.save()
+        }
+        readOnly = try ModelContainer(for: schema, configurations: [ModelConfiguration(schema: schema, url: url, allowsSave: false)])
+    }
+
+    private func cleanUp() {
+        try? FileManager.default.removeItem(at: folder)
+    }
+
+    private func storedSettings() throws -> AppSettings {
+        try #require(try context.fetch(FetchDescriptor<AppSettings>()).first)
+    }
+
+    private func storedBean() throws -> Bean {
+        try #require(try context.fetch(FetchDescriptor<Bean>()).first)
+    }
+
+    private func draft() -> EntryDraft {
+        EntryDraft.from(plan: EspressoPlan.suggested(recipe: Recipe()))
+    }
+
+    @Test func aFailedSaveIsRolledBack() throws {
+        defer { cleanUp() }
+        context.insert(Equipment(name: "Grinder", brand: "", kind: .grinder))
+        try storedSettings().nextBagNumber = 9
+        #expect(!context.saveOrRollBack())
+        #expect(!context.hasChanges)
+        // fetch, not fetchCount: after a failed save SwiftData's count still
+        // includes the discarded insert.
+        #expect(try context.fetch(FetchDescriptor<Equipment>()).isEmpty)
+        #expect(try storedSettings().nextBagNumber == 4)
+    }
+
+    @Test func aQuietSaveKeepsItsChangesPending() throws {
+        defer { cleanUp() }
+        try storedSettings().nextBagNumber = 9
+        context.saveQuietly()
+        #expect(context.hasChanges)
+        #expect(try storedSettings().nextBagNumber == 9)
+    }
+
+    @Test func aFailedEntrySaveCompletesWithNothingAndSaysSo() throws {
+        defer { cleanUp() }
+        let bean = try storedBean()
+        let saver = EntrySaver(spacing: .zero)
+        var completions: [Shot?] = []
+        saver.insert(draft: draft(), source: ResolvedSource(bean: bean), context: context, settings: nil) { completions.append($0) }
+
+        #expect(completions.count == 1)
+        #expect(completions.allSatisfy { $0 == nil })
+        #expect(saver.showsSaveFailed)
+        #expect(saver.isBusy)
+        #expect(try context.fetch(FetchDescriptor<Shot>()).count == 1)
+        #expect(!context.hasChanges)
+
+        saver.dismissSaveFailed()
+        #expect(!saver.showsSaveFailed)
+        #expect(!saver.isBusy)
+    }
+
+    /// The bean the name alert created goes too, and its bag number is
+    /// handed out again next time.
+    @Test func aFailedSaveAfterTheNameAlertKeepsNoBean() throws {
+        defer { cleanUp() }
+        let settings = try storedSettings()
+        let saver = EntrySaver(spacing: .zero)
+        var completions: [Shot?] = []
+        saver.insert(draft: draft(), source: ResolvedSource(), context: context, settings: settings) { completions.append($0) }
+        saver.quickBeanName = "New bag"
+        saver.confirmBeanName()
+
+        #expect(completions.count == 1 && completions.allSatisfy { $0 == nil })
+        #expect(saver.showsSaveFailed)
+        #expect(try context.fetch(FetchDescriptor<Bean>()).map(\.name) == ["Kept"])
+        #expect(settings.nextBagNumber == 4)
+    }
+
+    /// A wipe that can't be saved throws and leaves everything as stored,
+    /// with nothing pending that a later save could commit.
+    @Test func aFailedWipeKeepsEverything() throws {
+        defer { cleanUp() }
+        let settings = try storedSettings()
+        #expect(throws: (any Error).self) {
+            try DataWiper.wipe(.everything, in: context, settings: settings)
+        }
+        #expect(!context.hasChanges)
+        #expect(try context.fetch(FetchDescriptor<Shot>()).count == 1)
+        #expect(try context.fetch(FetchDescriptor<Bean>()).count == 1)
+        #expect(settings.hasCompletedOnboarding)
+        #expect(settings.nextBagNumber == 4)
+    }
+
+    /// A recipe answer that can't be saved leaves the recipe as it was, and
+    /// the sheet closes only after "Couldn't save" is dismissed.
+    @Test func aFailedRecipeAnswerWaitsForTheAlert() throws {
+        defer { cleanUp() }
+        let bean = try storedBean()
+        let shot = try #require(bean.shots.first)
+        let saver = EntrySaver(spacing: .zero)
+        var finished = false
+        saver.finish(shot: shot, draft: draft(), context: context, settings: nil) { finished = true }
+        #expect(saver.recipePrompt?.kind == .save)
+
+        saver.answerRecipePrompt(.apply)
+        #expect(saver.showsSaveFailed)
+        #expect(!finished)
+        #expect(bean.recipe.isEmpty)
+
+        saver.dismissSaveFailed()
+        #expect(finished)
     }
 }
 

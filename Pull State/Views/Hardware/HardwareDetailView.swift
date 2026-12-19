@@ -15,6 +15,7 @@ struct HardwareDetailView: View {
 
     @State private var editing = false
     @State private var showDeleteConfirm = false
+    @State private var saveFailed = false
 
     @State private var dName: String = ""
     @State private var dBrand: String = ""
@@ -40,8 +41,7 @@ struct HardwareDetailView: View {
                     if let item {
                         if editing {
                             PSNavSaveButton {
-                                commit(into: item)
-                                editing = false
+                                if commit(into: item) { editing = false } else { saveFailed = true }
                             }
                         } else {
                             PSNavTextButton(title: "Edit", weight: .semibold) {
@@ -67,13 +67,13 @@ struct HardwareDetailView: View {
             Button("Delete", role: .destructive) {
                 if let item {
                     context.delete(item)
-                    try? context.save()
-                    dismiss()
+                    if context.saveOrRollBack() { dismiss() } else { saveFailed = true }
                 }
             }
         } message: {
             Text("Past \(item?.countNoun ?? "shot")s logged with this \(item?.kind.singular.lowercased() ?? "item") will stay in your history but will no longer reference it.")
         }
+        .psSaveFailedAlert(isPresented: $saveFailed)
     }
 
     @ViewBuilder
@@ -170,10 +170,12 @@ struct HardwareDetailView: View {
         dPhotoData = item.photoData
     }
 
-    private func commit(into item: Equipment) {
+    /// Writes the edit into `item` and saves; false when the save failed
+    /// (nothing changed, the edit stays open).
+    private func commit(into item: Equipment) -> Bool {
         item.name = dName.isEmpty ? item.kind.defaultName : dName
         item.brand = dBrand
         item.photoData = dPhotoData
-        try? context.save()
+        return context.saveOrRollBack()
     }
 }

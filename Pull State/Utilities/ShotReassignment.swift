@@ -24,7 +24,9 @@ enum ShotReassignment {
     /// has one, so there is no "clear"). `machine` only touches espresso
     /// shots and `brewer` only pour over brews, so a mixed selection never
     /// gets a dripper as its espresso machine. Saves, then deletes any
-    /// placeholder bean the move left without shots.
+    /// placeholder bean the move left without shots. False when the save
+    /// failed: nothing changed (`saveOrRollBack`).
+    @discardableResult
     static func apply(
         bean: Bean?,
         machine: SourceChoice<Equipment>,
@@ -32,7 +34,7 @@ enum ShotReassignment {
         brewer: SourceChoice<Equipment> = .keep,
         to shots: [Shot],
         in context: ModelContext
-    ) {
+    ) -> Bool {
         var previousBeans: [Bean] = []
         for shot in shots {
             if let bean, shot.bean?.persistentModelID != bean.persistentModelID {
@@ -58,8 +60,9 @@ enum ShotReassignment {
             case .set(let item): shot.grinder = item
             }
         }
-        try? context.save()
+        guard context.saveOrRollBack() else { return false }
         removeEmptyPlaceholders(previousBeans, in: context)
+        return true
     }
 
     /// Deletes each placeholder ("Unknown") bean in `beans` that no longer
@@ -73,7 +76,7 @@ enum ShotReassignment {
                 removed = true
             }
         }
-        if removed { try? context.save() }
+        if removed { context.saveQuietly() }
     }
 
     /// Deletes `bean` and keeps its shots: they move to the "Unknown"
@@ -81,7 +84,9 @@ enum ShotReassignment {
     /// number), where Shot edit or History's bulk edit can re-file them.
     /// Deleting the placeholder itself also deletes its shots, since there
     /// is nowhere left to file them. The Bean page's confirmation says which.
-    static func deleteBean(_ bean: Bean, in context: ModelContext, settings: AppSettings?) {
+    /// False when the save failed: nothing changed (`saveOrRollBack`).
+    @discardableResult
+    static func deleteBean(_ bean: Bean, in context: ModelContext, settings: AppSettings?) -> Bool {
         let shots = bean.shots
         if bean.isPlaceholder {
             for shot in shots { context.delete(shot) }
@@ -90,7 +95,7 @@ enum ShotReassignment {
             for shot in shots { shot.bean = unknown }
         }
         context.delete(bean)
-        try? context.save()
+        return context.saveOrRollBack()
     }
 
     /// The placeholder ("Unknown") bean with the lowest bag number, if any.
@@ -101,10 +106,8 @@ enum ShotReassignment {
 
     /// A new "Unknown" placeholder with the next bag number.
     private static func insertUnknownBean(in context: ModelContext, settings: AppSettings?) -> Bean {
-        let bagNumber = settings?.nextBagNumber ?? 1
-        let unknown = Bean.quickAdd(name: "", bagNumber: bagNumber)
+        let unknown = Bean.quickAdd(name: "", bagNumber: AppSettings.takeNextBagNumber(from: settings, in: context))
         context.insert(unknown)
-        settings?.nextBagNumber = bagNumber + 1
         return unknown
     }
 
@@ -124,8 +127,10 @@ enum ShotReassignment {
     }
 
     /// Attaches `item` to every shot that has no item of its kind yet.
-    /// Shots that already have one are left alone.
-    static func backfill(_ item: Equipment, in context: ModelContext) {
+    /// Shots that already have one are left alone. False when the save
+    /// failed: nothing changed (`saveOrRollBack`).
+    @discardableResult
+    static func backfill(_ item: Equipment, in context: ModelContext) -> Bool {
         for shot in shotsMissing(item.kind, in: context) {
             switch item.kind {
             case .machine: shot.machine = item
@@ -133,6 +138,6 @@ enum ShotReassignment {
             case .brewer:  shot.brewer = item
             }
         }
-        try? context.save()
+        return context.saveOrRollBack()
     }
 }

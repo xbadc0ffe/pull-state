@@ -36,6 +36,7 @@ struct BeanAddForm: View {
     @State private var photoData: Data? = nil
     @State private var tastingTags: Set<TastingTag> = []
     @State private var preloadedFromBeanID: PersistentIdentifier? = nil
+    @State private var saveFailed = false
 
     private var nextBag: Int { settings.nextBagNumber }
 
@@ -248,13 +249,14 @@ struct BeanAddForm: View {
         }
         .onChange(of: name) { _, _ in preloadFromMatchingBeanIfNeeded() }
         .onChange(of: roaster) { _, _ in preloadFromMatchingBeanIfNeeded() }
+        .psSaveFailedAlert(isPresented: $saveFailed)
     }
 
     private func save() {
         let trimmedName = name.trimmingCharacters(in: .whitespacesAndNewlines)
         let bean = Bean(
             name: trimmedName.isEmpty ? "Untitled" : trimmedName,
-            bagNumber: nextBag,
+            bagNumber: settings.takeNextBagNumber(),
             roaster: roaster.trimmingCharacters(in: .whitespacesAndNewlines),
             singleOrigin: singleOrigin,
             process: process,
@@ -269,8 +271,10 @@ struct BeanAddForm: View {
             tastingTags: Array(tastingTags)
         )
         context.insert(bean)
-        settings.nextBagNumber = nextBag + 1
-        try? context.save()
+        guard context.saveOrRollBack() else {
+            saveFailed = true
+            return
+        }
         onSaved(bean)
     }
 }

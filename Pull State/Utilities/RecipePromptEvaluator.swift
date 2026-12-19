@@ -1,11 +1,13 @@
 // RecipePromptEvaluator.swift
 //
 // The "Save recipe?" / "Adjust recipe?" decision asked when logging ends, as
-// pure functions so the rules in DESIGN.md §3.1.5 can be unit tested without
-// SwiftUI or SwiftData. `EntrySaver` gathers the inputs
-// (`EntryDraft.promptPayload`), calls `evaluate`, and applies the result with
-// `fillingNil` / `overwriting`. `RecipePrompt` / `RecipePromptPayload` carry
-// a pending prompt from the save to the alert.
+// pure functions on plain values (recipes and the entry's numbers), so the
+// rules in DESIGN.md §3.1.5 can be unit tested without a view or a store.
+// `EntrySaving` gathers the inputs (`EntryDraft.promptPayload`), calls
+// `evaluate`, and applies the result with `fillingNil` / `overwriting`.
+// `RecipePrompt` (which holds the `Bean` to update, so it is the one
+// SwiftData-bound type here) and `RecipePromptPayload` carry a pending
+// prompt from the save to the alert.
 import Foundation
 
 /// Snapshot of every value the recipe-prompt logic compares against the bean's
@@ -17,7 +19,6 @@ nonisolated struct RecipePromptValues: Equatable, Sendable {
     let yield: Double
     let temp: Double
     let pressure: Double
-    let preInfPressure: Double
     let grind: String
     let preInfusion: Double
     let preInfusionUsed: Bool
@@ -65,9 +66,10 @@ nonisolated enum RecipePromptEvaluator {
     static let tempTolerance = 0.6
     /// Pressure differs beyond 0.01 bar (slider step is 0.1).
     static let pressureTolerance = 0.01
-    /// The guided stopwatch's windows: ±1 s pre-infusion, ±3 s pull.
-    static let preInfusionTolerance = 1.0
-    static let pullTolerance = 3.0
+    /// The guided stopwatch's windows (±1 s pre-infusion, ±3 s pull), so a
+    /// time inside the green zone never asks for an update.
+    static let preInfusionTolerance = BrewDefaults.Espresso.preInfTargetWindow
+    static let pullTolerance = BrewDefaults.Espresso.pullTargetWindow
 
     /// Decides which prompt (if any) follows a saved shot. "Adjust recipe?"
     /// needs a rated shot (`shotRating` > 0) that matches or beats the best:
@@ -185,9 +187,10 @@ nonisolated enum PourOverPromptEvaluator {
     /// the user is often a gram or two off and must not be nagged for that.
     static let percentTolerance = RecipePromptEvaluator.percentTolerance
     static let tempTolerance = RecipePromptEvaluator.tempTolerance
-    /// The guided stopwatch's windows: ±5 s bloom, ±15 s total brew.
-    static let bloomTolerance = 5.0
-    static let brewTolerance = 15.0
+    /// The guided stopwatch's windows (±5 s bloom, ±15 s total brew), as
+    /// for espresso.
+    static let bloomTolerance = BrewDefaults.PourOver.bloomTargetWindow
+    static let brewTolerance = BrewDefaults.PourOver.drawdownTargetWindow
 
     /// `bestRating` is the highest rating across the bean's pour over brews
     /// *including* the one just saved. As for espresso, "Adjust recipe?"
@@ -239,7 +242,7 @@ nonisolated enum PourOverPromptEvaluator {
         if r.brewTime == nil { r.brewTime = v.brewTime }
         if let last = v.pourWeights.last,
            r.pours == v.pourWeights.count,
-           let water = r.water, abs(water - last) <= 0.5 {
+           let water = r.water, abs(water - last) <= PourOverRecipe.weightMatchTolerance {
             if r.pourWeights == nil { r.pourWeights = v.pourWeights }
             if r.pourTimes == nil { r.pourTimes = v.recordedPourTimes }
         }

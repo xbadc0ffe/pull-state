@@ -9,14 +9,14 @@ import StoreKit
 ///     are observed and finished;
 ///   • re-derives `tipEntitled` from `Transaction.currentEntitlements` at
 ///     launch and on restore — `AppSettings.hasTipped` is only a UI cache of it;
-///   • loads the product lazily and treats a load failure (offline, product
-///     not yet live) as "price unavailable", not as an error to display.
+///   • asks the App Store for the product (its price) only when the About
+///     sheet opens or a purchase starts, and treats a load failure (offline,
+///     product not yet live) as "price unavailable", not as an error.
 /// No app feature is gated behind this product.
 ///
 /// Local testing: select `Resources/PullState.storekit` under the scheme's
 /// Run → Options → StoreKit Configuration (already saved in the shared scheme).
 @Observable
-@MainActor
 final class StoreManager {
     static let tipProductID = "com.badc0ffe.pullstate.tip"
 
@@ -42,7 +42,6 @@ final class StoreManager {
             }
         }
         Task {
-            await loadProductIfNeeded()
             tipEntitled = await hasPriorEntitlement()
         }
     }

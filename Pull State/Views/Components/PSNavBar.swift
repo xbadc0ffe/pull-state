@@ -92,8 +92,9 @@ enum PSNavMetrics {
 /// controls at the right edge, and the title centred on the whole bar. When
 /// the controls on one side are too wide for that, the title is centred in
 /// the space left between them instead (the rule `UINavigationBar` uses),
-/// so it never runs under a button.
-private struct PSNavBarRow: Layout {
+/// so it never runs under a button. Takes exactly three views: leading,
+/// title, trailing. Also lays out the crop screen's bar.
+struct PSNavBarRow: Layout {
     var spacing: CGFloat = 8
 
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
@@ -154,11 +155,13 @@ struct PSNavCloseButton: View {
 
 /// Text action in a sub-page bar or sheet header: "Edit", "Cancel", "Save",
 /// "Close". Accent by default; `muted` for the quieter grey (Cancel while
-/// editing, Close). The whole 44 pt-tall area is tappable.
+/// editing, Close); `tint` overrides both for a bar over a photo (the crop
+/// screen's white Cancel). The whole 44 pt-tall area is tappable.
 struct PSNavTextButton: View {
     let title: String
     var weight: Font.Weight = .regular
     var muted: Bool = false
+    var tint: Color? = nil
     let action: () -> Void
     @Environment(\.psPalette) private var palette
 
@@ -166,7 +169,7 @@ struct PSNavTextButton: View {
         Button(action: action) {
             Text(title)
                 .font(PSFont.body(PSNavMetrics.text, weight: weight))
-                .foregroundStyle(muted ? palette.inkSoft : palette.accent)
+                .foregroundStyle(tint ?? (muted ? palette.inkSoft : palette.accent))
                 .lineLimit(1)
                 .frame(minHeight: 44)
                 .contentShape(Rectangle())
@@ -175,15 +178,17 @@ struct PSNavTextButton: View {
     }
 }
 
-/// Filled "Save" capsule shown while a detail page or recipe is being edited.
+/// Filled capsule for the action that commits an edit: "Save" while a
+/// detail page or recipe is being edited, "Done" on the crop screen.
 struct PSNavSaveButton: View {
+    var title: String = "Save"
     var enabled: Bool = true
     let action: () -> Void
     @Environment(\.psPalette) private var palette
 
     var body: some View {
         Button(action: action) {
-            Text("Save")
+            Text(title)
                 .font(PSFont.body(PSNavMetrics.saveLabel, weight: .bold))
                 .foregroundStyle(.white)
                 .lineLimit(1)

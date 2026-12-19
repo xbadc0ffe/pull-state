@@ -12,7 +12,8 @@ import ImageIO
 import UIKit
 
 /// Off-main, size-bounded photo decoder with an in-memory cache.
-/// `PSPhotoThumb` is the only client; see that file for the display side.
+/// `PSPhotoThumb` is the cache's only client; see that file for the display
+/// side. `downsample` also prepares picked photos for cropping (`PSPhotoCrop`).
 final class PSThumbnailCache: Sendable {
     static let shared = PSThumbnailCache()
 

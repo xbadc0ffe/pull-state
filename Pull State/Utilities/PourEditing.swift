@@ -286,7 +286,7 @@ enum PourFormat {
     /// "1:15.0"; nil without a dose.
     static func ratio(water: Double, dose: Double?) -> String? {
         guard let dose, dose > 0 else { return nil }
-        return String(format: "1:%.1f", water / dose)
+        return String(format: "1:%.1f", BrewMethod.pourOver.ratio(dose: dose, yield: 0, water: water))
     }
 
     /// Seconds from the end of the last pour to the end of the drawdown;

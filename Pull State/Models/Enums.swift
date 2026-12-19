@@ -47,6 +47,15 @@ nonisolated enum BrewMethod: String, Codable, CaseIterable, Identifiable, Sendab
         }
     }
 
+    /// The brew ratio's x in 1:x: output over dose, where the output is the
+    /// yield for espresso (1:2) and the total water for pour over (1:16);
+    /// 0 without a dose. The one formula for entries, drafts, the CSV
+    /// export and every screen that shows a ratio.
+    func ratio(dose: Double, yield: Double, water: Double) -> Double {
+        guard dose > 0 else { return 0 }
+        return (self == .pourOver ? water : yield) / dose
+    }
+
     /// "shot" / "brew", for copy such as "Save shot" or "3 brews".
     var entryNoun: String {
         switch self {

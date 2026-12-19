@@ -115,11 +115,9 @@ struct EntryDraft: Equatable {
         if let grams { pours = PourWeights.setting(bloomWater: grams, pours: pours) }
     }
 
-    /// Yield / dose for espresso, water / dose for pour over; 0 with no dose.
-    var ratio: Double {
-        guard dose > 0 else { return 0 }
-        return (method == .pourOver ? water : yield) / dose
-    }
+    /// Yield / dose for espresso, water / dose for pour over
+    /// (`BrewMethod.ratio`); 0 with no dose.
+    var ratio: Double { method.ratio(dose: dose, yield: yield, water: water) }
 
     /// Copies the timer's times in, rounded to 0.1 s; a time the timeline
     /// hasn't recorded (or an undone tap) becomes nil. A timeline of the

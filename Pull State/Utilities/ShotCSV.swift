@@ -109,7 +109,7 @@ enum ShotCSV {
     static func fields(for row: ShotCSVRow, unit: TemperatureUnit) -> [String] {
         let po = row.method == .pourOver
         let es: (String) -> String = { po ? "" : $0 }
-        let out = po ? row.water : row.yield
+        let ratio = row.method.ratio(dose: row.dose, yield: row.yield, water: row.water)
         return [
             dateFormatter.string(from: row.date),
             text(row.bean),
@@ -120,7 +120,7 @@ enum ShotCSV {
             text(row.grind),
             decimal(row.dose, places: 1),
             es(decimal(row.yield, places: 1)),
-            row.dose > 0 ? decimal(out / row.dose, places: 2) : "",
+            row.dose > 0 ? decimal(ratio, places: 2) : "",
             decimal(unit.display(celsius: row.waterTempC), places: 1),
             es(decimal(row.preInfPressure, places: 1)),
             es(decimal(row.preInfusion, places: 1)),

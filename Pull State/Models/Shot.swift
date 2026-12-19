@@ -166,10 +166,6 @@ final class Shot {
         set { methodRaw = newValue.rawValue }
     }
 
-    /// Output over dose for espresso (1:2), water over dose for pour over
-    /// (1:16); 0 when there is no dose.
-    var ratio: Double {
-        guard dose > 0 else { return 0 }
-        return (method == .pourOver ? water : yield) / dose
-    }
+    /// Output over dose (`BrewMethod.ratio`); 0 when there is no dose.
+    var ratio: Double { method.ratio(dose: dose, yield: yield, water: water) }
 }

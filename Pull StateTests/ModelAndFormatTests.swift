@@ -226,6 +226,17 @@ struct ShotAndBeanTests {
         #expect(Shot(dose: 18, yield: 36).ratio == 2)
     }
 
+    /// One formula: espresso divides the yield, pour over the water.
+    @Test func ratioUsesEachMethodsOutput() {
+        #expect(BrewMethod.espresso.ratio(dose: 18, yield: 36, water: 300) == 2)
+        #expect(BrewMethod.pourOver.ratio(dose: 20, yield: 36, water: 300) == 15)
+        #expect(BrewMethod.pourOver.ratio(dose: 0, yield: 0, water: 300) == 0)
+        var draft = EntryDraft(method: .pourOver)
+        draft.dose = 20
+        draft.pours = [PourStep(weight: 320)]
+        #expect(draft.ratio == 16)
+    }
+
     @Test func unknownTagsAreDropped() {
         let s = Shot()
         s.tagsRaw = ["chocolate", "acidic", "fruity"]

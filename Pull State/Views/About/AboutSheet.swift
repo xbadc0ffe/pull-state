@@ -441,7 +441,7 @@ struct AboutSheet: View {
             let settings = settings
             dismiss()
             Task {
-                try? await Task.sleep(for: .milliseconds(450))
+                try? await Task.sleep(for: EntrySaver.alertSpacing)
                 try? DataWiper.wipe(.everything, in: context, settings: settings)
             }
             return
@@ -460,7 +460,7 @@ struct AboutSheet: View {
     /// finished animating away; presenting immediately can be dropped.
     private func present(_ show: @escaping () -> Void) {
         Task {
-            try? await Task.sleep(for: .milliseconds(450))
+            try? await Task.sleep(for: EntrySaver.alertSpacing)
             show()
         }
     }

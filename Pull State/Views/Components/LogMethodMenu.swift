@@ -19,7 +19,9 @@ nonisolated struct LogTabTapDetector: Equatable, Sendable {
 
     private var lastTap: TimeInterval?
 
-    /// The outcome of a tap at `time` (seconds on any steady clock).
+    /// The outcome of a tap at `time`, in seconds on the wall clock. If the
+    /// clock was changed between two taps (the gap is negative, or far longer
+    /// than the window), the second tap simply selects and starts a new count.
     mutating func tap(at time: TimeInterval) -> Outcome {
         if let last = lastTap, time >= last, time - last <= Self.doubleTapWindow {
             lastTap = nil

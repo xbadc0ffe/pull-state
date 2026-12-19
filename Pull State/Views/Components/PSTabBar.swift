@@ -1,12 +1,8 @@
 import SwiftUI
-import UIKit
 
 /// The four launch-time tabs, in display order. `beans` returns "" for
 /// `systemImage` because the Beans tab uses the Canvas-drawn `BeanIcon`
-/// instead of an SF Symbol (no coffee-bean glyph exists). The Hardware tab
-/// resolves its symbol once at first access, preferring the iOS 18+
-/// `espresso.machine` symbol and falling back to `cup.and.saucer.fill` when
-/// it isn't available.
+/// instead of an SF Symbol (no coffee-bean glyph exists).
 enum PSTab: String, CaseIterable, Identifiable {
     case log, history, beans, hardware
 
@@ -19,16 +15,9 @@ enum PSTab: String, CaseIterable, Identifiable {
         case .log:      return "doc.text"
         case .history:  return "clock.arrow.circlepath"
         case .beans:    return ""
-        case .hardware: return Self.hardwareSymbol
+        case .hardware: return "espresso.machine"
         }
     }
-
-    private static let hardwareSymbol: String = {
-        if UIImage(systemName: "espresso.machine") != nil {
-            return "espresso.machine"
-        }
-        return "cup.and.saucer.fill"
-    }()
 }
 
 /// Canvas-drawn three-bean cluster used as the Beans tab icon. Each bean is
@@ -135,8 +124,10 @@ struct PSTabBar: View {
         return itemLabel(.log)
             .contentShape(Rectangle())
             .onTapGesture {
-                let now = ProcessInfo.processInfo.systemUptime
-                switch logTaps.tap(at: now) {
+                // The ordinary clock: the system uptime would need a
+                // privacy-manifest reason, and a clock change between two
+                // taps only costs one double tap (`LogTabTapDetector`).
+                switch logTaps.tap(at: Date.now.timeIntervalSinceReferenceDate) {
                 case .select: select(.log)
                 case .openMenu: onOpenLogMenu()
                 }

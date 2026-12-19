@@ -372,8 +372,9 @@ struct GuidedFlowTests {
         #expect(GuidedText.title(.pour(1), pourCount: 3) == "Pour 2 of 3")
         #expect(GuidedText.grams(40.4, approximate: true) == "~40 g")
         #expect(GuidedText.grams(18.5) == "18.5 g")
-        #expect(GuidedText.ratio(15) == "1:15.0")
-        #expect(GuidedText.ratio(.nan) == "—")
+        #expect(PSFmt.ratio(15) == "1:15.0")
+        #expect(PSFmt.ratio(.nan) == "—")
+        #expect(PSFmt.ratio(0) == "—")
         #expect(GuidedText.temperature(96, unit: .celsius) == "96 °C")
         #expect(GuidedText.temperature(96, unit: .fahrenheit) == "205 °F")
         // No 0.5° grid: a value typed in °F reads the same here as in History.

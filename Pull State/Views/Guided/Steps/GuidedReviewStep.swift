@@ -106,7 +106,7 @@ struct GuidedReviewStep: View {
                             TimeEntryRow(label: "Pour \(i + 1) done", seconds: $model[pourTime: i], clock: true)
                         }
                         TimeEntryRow(label: "Total Brew Time", seconds: $model.draft.brewTime, clock: true)
-                        readOnlyRow("Total Water", "\(GuidedText.grams(model.draft.water, approximate: true)) · \(GuidedText.ratio(model.draft.ratio))")
+                        readOnlyRow("Total Water", "\(GuidedText.grams(model.draft.water, approximate: true)) · \(PSFmt.ratio(model.draft.ratio))")
                     }
                     .padding(.horizontal, 14)
                 }
@@ -119,7 +119,7 @@ struct GuidedReviewStep: View {
                         doseRow(step: BrewDefaults.Espresso.doseStep, range: BrewDefaults.Espresso.doseRange)
                         StepperValueRow(
                             label: "Yield",
-                            sublabel: GuidedText.ratio(model.draft.ratio),
+                            sublabel: PSFmt.ratio(model.draft.ratio),
                             value: $model.draft.yield,
                             step: BrewDefaults.Espresso.yieldStep,
                             range: BrewDefaults.Espresso.yieldRange,

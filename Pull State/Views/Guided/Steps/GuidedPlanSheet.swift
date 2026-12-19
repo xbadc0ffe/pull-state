@@ -57,7 +57,7 @@ struct GuidedPlanSheet: View {
                             } else {
                                 StepperValueRow(
                                     label: "Target Yield",
-                                    sublabel: GuidedText.ratio(model.draft.dose > 0 ? model.targetYield / model.draft.dose : 0),
+                                    sublabel: PSFmt.ratio(model.draft.dose > 0 ? model.targetYield / model.draft.dose : 0),
                                     value: $model.targetYieldValue,
                                     step: BrewDefaults.Espresso.targetYieldStep,
                                     range: BrewDefaults.Espresso.yieldRange,

@@ -9,7 +9,10 @@ private func steps(_ weights: [Double], _ times: [Double?]? = nil) -> [PourStep]
 struct PourFormatTests {
     @Test func waterWeightsReadApproximate() {
         #expect(PourFormat.grams(125) == "~125 g")
-        #expect(PourFormat.grams(40.5) == "~40.5 g")
+        // Approximate weights read in whole grams, like the guided flow's.
+        #expect(PourFormat.grams(40.4) == "~40 g")
+        #expect(PourFormat.grams(40.5) == "~41 g")
+        #expect(GuidedText.grams(40.4, approximate: true) == PourFormat.grams(40.4))
     }
 
     @Test func pourRowShowsTheTimeWhenRecorded() {

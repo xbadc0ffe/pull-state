@@ -8,20 +8,9 @@ import SwiftUI
 nonisolated enum ValueEntryParser {
     static func parse(_ text: String, range: ClosedRange<Double>, decimals: Int) -> Double? {
         var t = text.trimmingCharacters(in: .whitespacesAndNewlines)
-        if t.hasPrefix("~") {
-            t.removeFirst()
-            t = t.trimmingCharacters(in: .whitespaces)
-        }
-        t = t.replacingOccurrences(of: ",", with: ".")
-        // Digits, at most one separator and an optional leading minus only:
-        // Double() alone would also take "1e3", "inf" and "nan".
-        let body = t.hasPrefix("-") ? String(t.dropFirst()) : t
-        guard !body.isEmpty,
-              body.allSatisfy({ $0.isASCII && ($0.isNumber || $0 == ".") }),
-              body.filter({ $0 == "." }).count <= 1,
-              body != ".",
-              let n = Double(t), n.isFinite
-        else { return nil }
+        // The tiles show approximate weights as "~40"; typing one back is fine.
+        if t.hasPrefix("~") { t.removeFirst() }
+        guard let n = TypedNumber.parse(t) else { return nil }
         let scale = pow(10, Double(max(0, decimals)))
         let rounded = (min(max(n, range.lowerBound), range.upperBound) * scale).rounded() / scale
         return min(max(rounded, range.lowerBound), range.upperBound)

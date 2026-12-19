@@ -66,7 +66,7 @@ struct PourEditor: View {
                 pourBlock(i)
             }
             readOnlyRow("Total Water", value: pours.last.map { PourFormat.grams($0.weight) } ?? "—", accent: false)
-            readOnlyRow("Ratio", value: pours.last.flatMap { PourFormat.ratio(water: $0.weight, dose: dose) } ?? "—", accent: true)
+            readOnlyRow("Ratio", value: pours.last.map { PSFmt.ratio(BrewMethod.pourOver.ratio(dose: dose ?? 0, yield: 0, water: $0.weight)) } ?? "—", accent: true)
         }
         .psValueEntry(
             isPresented: Binding(get: { typingWeight != nil }, set: { if !$0 { typingWeight = nil } }),
@@ -84,7 +84,7 @@ struct PourEditor: View {
         .modifier(PourTimeEntry(index: $typingTime, pours: $pours, target: times == .targets))
     }
 
-    // MARK: Rows
+    // MARK: - Rows
 
     private var countRow: some View {
         HStack(spacing: Self.spacing) {
@@ -216,7 +216,7 @@ struct PourEditor: View {
         }
     }
 
-    // MARK: Pieces
+    // MARK: - Pieces
 
     private func rowLabel(_ text: String) -> some View {
         Text(text)

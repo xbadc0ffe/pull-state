@@ -55,15 +55,9 @@ enum GuidedText {
 
     // MARK: - Numbers
 
-    /// "~40 g" (approximate: whole grams) or "18.5 g".
+    /// "~40 g" (approximate, `PourFormat.grams`) or "18.5 g".
     static func grams(_ g: Double, approximate: Bool = false) -> String {
-        approximate ? "~\(PSFmt.number(g.rounded())) g" : "\(PSFmt.number(g)) g"
-    }
-
-    /// "1:15.0"; "—" without a ratio.
-    static func ratio(_ r: Double) -> String {
-        guard r.isFinite, r > 0 else { return "—" }
-        return String(format: "1:%.1f", r)
+        approximate ? PourFormat.grams(g) : "\(PSFmt.number(g)) g"
     }
 
     /// "96 °C", "93.3 °C", "200 °F" (`TemperatureUnit.text(celsius:)`).
@@ -120,7 +114,7 @@ enum GuidedText {
     /// The yield tile's hint: the target (approximate, like every target)
     /// and the ratio of the yield as set, "target ~36 g · 1:2.1".
     static func yieldHint(target: Double, yield: Double, dose: Double) -> String {
-        "target \(grams(target, approximate: true)) · \(dose > 0 ? ratio(yield / dose) : "—")"
+        "target \(grams(target, approximate: true)) · \(dose > 0 ? PSFmt.ratio(yield / dose) : "—")"
     }
 
     /// Where the Setup page's suggestions come from.
@@ -152,7 +146,7 @@ enum GuidedText {
             return [
                 GuidedStat(label: "In", value: grams(draft.dose)),
                 GuidedStat(label: "Out", value: grams(draft.yield, approximate: true)),
-                GuidedStat(label: "Ratio", value: ratio(draft.ratio)),
+                GuidedStat(label: "Ratio", value: PSFmt.ratio(draft.ratio)),
                 GuidedStat(label: "Temp", value: temperature(draft.temp, unit: unit)),
             ]
         }
@@ -163,7 +157,7 @@ enum GuidedText {
     static func drawdownStats(_ draft: EntryDraft, target: ClosedRange<Double>) -> [GuidedStat] {
         [
             GuidedStat(label: "Water", value: grams(draft.water, approximate: true)),
-            GuidedStat(label: "Ratio", value: ratio(draft.ratio)),
+            GuidedStat(label: "Ratio", value: PSFmt.ratio(draft.ratio)),
             GuidedStat(label: "Done by", value: clockRange(target)),
         ]
     }
@@ -221,7 +215,7 @@ enum GuidedText {
             for (i, pour) in draft.pours.enumerated() {
                 pours.append(GuidedReviewRow(label: "Pour \(i + 1)", value: withTime(grams(pour.weight, approximate: true), pour.endTime)))
             }
-            pours.append(GuidedReviewRow(label: "Total Water", value: "\(grams(draft.water, approximate: true)) · \(ratio(draft.ratio))"))
+            pours.append(GuidedReviewRow(label: "Total Water", value: "\(grams(draft.water, approximate: true)) · \(PSFmt.ratio(draft.ratio))"))
             pours.append(GuidedReviewRow(label: "Total Brew Time", value: draft.brewTime.map(PSFmt.clock) ?? "Not recorded"))
             return [
                 GuidedReviewSection(title: "Source", rows: [
@@ -253,7 +247,7 @@ enum GuidedText {
                 GuidedReviewSection(title: "Shot", rows: [
                     GuidedReviewRow(label: "Grind", value: grind.isEmpty ? notSet : grind),
                     GuidedReviewRow(label: "Dose", value: grams(draft.dose)),
-                    GuidedReviewRow(label: "Yield", value: "\(grams(draft.yield)) · \(ratio(draft.ratio))"),
+                    GuidedReviewRow(label: "Yield", value: "\(grams(draft.yield)) · \(PSFmt.ratio(draft.ratio))"),
                     GuidedReviewRow(label: "Water Temp", value: temperature(draft.temp, unit: unit)),
                 ]),
                 GuidedReviewSection(title: "Pull", rows: pull),

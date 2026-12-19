@@ -136,8 +136,8 @@ extension EnvironmentValues {
     }
 }
 
-/// Typography helpers. Sizes are explicit design-time points so the layout
-/// matches the visual prototype, then scaled with the user's Dynamic Type
+/// Typography helpers. Sizes are explicit points, so each screen's layout
+/// is designed at one size, then scaled with the user's Dynamic Type
 /// setting through `UIFontMetrics` (a plain `Font.system(size:)` would be a
 /// fixed size). Scaling is capped at 1.5× so the fixed-size chrome (tab bar,
 /// 48 pt icon buttons, the guided stopwatch) stays usable at accessibility
@@ -210,6 +210,13 @@ enum PSFmt {
     static func number(_ d: Double) -> String {
         guard d.isFinite else { return "—" }
         return d == d.rounded() ? "\(Int(d))" : String(format: "%.1f", d)
+    }
+
+    /// A brew ratio's x as "1:15.0"; "—" without one (0, or no dose). The
+    /// one ratio format for both methods and every screen.
+    static func ratio(_ r: Double) -> String {
+        guard r.isFinite, r > 0 else { return "—" }
+        return String(format: "1:%.1f", r)
     }
 
     /// "Oct 27, 2026" / "27 Oct 2026". Hardware "Date added".

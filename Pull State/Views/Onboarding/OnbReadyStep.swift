@@ -71,10 +71,6 @@ struct OnbReadyStep: View {
         }
         .padding(.horizontal, 14)
         .padding(.vertical, 12)
-        .background(palette.card, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-        .overlay(
-            RoundedRectangle(cornerRadius: 12, style: .continuous)
-                .strokeBorder(palette.line, lineWidth: 0.5)
-        )
+        .psCardChrome(radius: PSRadius.panel)
     }
 }

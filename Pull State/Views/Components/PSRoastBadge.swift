@@ -6,9 +6,9 @@ struct PSRoastBadge: View {
 
     private var pip: Color {
         switch level {
-        case .light:  return Color(hex: 0xCEA16D)
-        case .medium: return Color(hex: 0x7D4A26)
-        case .dark:   return Color(hex: 0x3A1F12)
+        case .light:  return palette.roastLight
+        case .medium: return palette.roastMedium
+        case .dark:   return palette.roastDark
         }
     }
 

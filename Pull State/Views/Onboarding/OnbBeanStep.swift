@@ -39,11 +39,7 @@ struct OnbBeanStep: View {
                 }
                 .padding(14)
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .background(palette.accentSoft, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-                .overlay(
-                    RoundedRectangle(cornerRadius: 12, style: .continuous)
-                        .strokeBorder(palette.accent, lineWidth: 0.5)
-                )
+                .psCardChrome(fill: palette.accentSoft, stroke: palette.accent, radius: PSRadius.panel)
             }
         }
     }

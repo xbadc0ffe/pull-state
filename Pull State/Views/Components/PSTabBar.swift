@@ -104,11 +104,7 @@ struct PSTabBar: View {
             }
         }
         .padding(5)
-        .background(palette.chrome, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
-        .overlay(
-            RoundedRectangle(cornerRadius: 18, style: .continuous)
-                .strokeBorder(palette.line, lineWidth: 0.5)
-        )
+        .psCardChrome(fill: palette.chrome, radius: 18)
         .psShadow(strong: true)
         .padding(.horizontal, 10)
         .padding(.top, 8)
@@ -172,13 +168,6 @@ struct PSTabBar: View {
         .frame(maxWidth: .infinity)
         .padding(.vertical, 8)
         .padding(.horizontal, 4)
-        .background(
-            RoundedRectangle(cornerRadius: 13, style: .continuous)
-                .fill(isActive ? palette.card : Color.clear)
-        )
-        .overlay(
-            RoundedRectangle(cornerRadius: 13, style: .continuous)
-                .strokeBorder(isActive ? palette.line : Color.clear, lineWidth: 0.5)
-        )
+        .psCardChrome(fill: isActive ? palette.card : .clear, stroke: isActive ? palette.line : .clear, radius: 13)
     }
 }

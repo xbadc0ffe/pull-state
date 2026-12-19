@@ -67,11 +67,7 @@ struct LogMethodMenu: View {
         }
         .frame(minWidth: 196)
         .fixedSize()
-        .background(palette.card, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-        .overlay(
-            RoundedRectangle(cornerRadius: 14, style: .continuous)
-                .strokeBorder(palette.line, lineWidth: 0.5)
-        )
+        .psCardChrome()
         .psShadow(strong: true)
         .scaleEffect(shown || reduceMotion ? 1 : 0.88, anchor: .bottomLeading)
         .opacity(shown ? 1 : 0)

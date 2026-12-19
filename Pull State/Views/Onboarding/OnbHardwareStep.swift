@@ -119,11 +119,7 @@ struct OnbField: View {
                 .foregroundStyle(palette.ink)
                 .padding(.horizontal, 12)
                 .padding(.vertical, 10)
-                .background(palette.card, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
-                .overlay(
-                    RoundedRectangle(cornerRadius: 8, style: .continuous)
-                        .strokeBorder(palette.lineStrong, lineWidth: 1)
-                )
+                .psCardChrome(stroke: palette.lineStrong, radius: 8, lineWidth: 1)
         }
     }
 }
@@ -162,11 +158,7 @@ struct OnbCombobox: View {
                     .padding(.horizontal, 12)
                     .padding(.trailing, 36)
                     .padding(.vertical, 11)
-                    .background(palette.card, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
-                    .overlay(
-                        RoundedRectangle(cornerRadius: 10, style: .continuous)
-                            .strokeBorder(open ? palette.accent : palette.lineStrong, lineWidth: 1)
-                    )
+                    .psCardChrome(stroke: open ? palette.accent : palette.lineStrong, radius: 10, lineWidth: 1)
                     .onChange(of: focused) { _, new in
                         if new { open = true }
                     }
@@ -241,11 +233,7 @@ struct OnbCombobox: View {
                         .frame(maxHeight: 196)
                     }
                 }
-                .background(palette.card, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-                .overlay(
-                    RoundedRectangle(cornerRadius: 12, style: .continuous)
-                        .strokeBorder(palette.lineStrong, lineWidth: 0.5)
-                )
+                .psCardChrome(stroke: palette.lineStrong, radius: PSRadius.panel)
                 .psShadow(strong: true)
             }
         }

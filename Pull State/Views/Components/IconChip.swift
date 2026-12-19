@@ -67,10 +67,10 @@ struct StatCard: View {
         .padding(.vertical, 10)
         .background(accent ? palette.accentSoft : palette.card)
         .overlay(
-            RoundedRectangle(cornerRadius: 12, style: .continuous)
+            RoundedRectangle(cornerRadius: PSRadius.panel, style: .continuous)
                 .strokeBorder(accent ? palette.accent : palette.line, lineWidth: 0.5)
         )
-        .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .clipShape(RoundedRectangle(cornerRadius: PSRadius.panel, style: .continuous))
         .psShadow(strong: false)
     }
 }

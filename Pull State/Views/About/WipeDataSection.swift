@@ -69,11 +69,7 @@ struct WipeDataSection: View {
             .foregroundStyle(palette.bad)
             .frame(maxWidth: .infinity)
             .padding(.vertical, 12)
-            .background(palette.card, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-            .overlay(
-                RoundedRectangle(cornerRadius: 14, style: .continuous)
-                    .strokeBorder(palette.bad.opacity(0.6), lineWidth: 1)
-            )
+            .psCardChrome(stroke: palette.bad.opacity(0.6), lineWidth: 1)
         }
         .buttonStyle(.plain)
         .confirmationDialog("Wipe data", isPresented: $showChooser, titleVisibility: .visible) {

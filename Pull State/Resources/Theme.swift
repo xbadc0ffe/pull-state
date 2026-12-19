@@ -33,6 +33,15 @@ struct PSPalette: Equatable {
     let chrome: Color
     let placeholderA: Color
     let placeholderB: Color
+    /// The page background's two radial washes (`PSPageBackground`).
+    let washWarm: Color
+    let washDeep: Color
+    /// The active "Bitter" extraction pill (`PSPill`).
+    let bitter: Color
+    /// The roast-level pips (`PSRoastBadge`); the same in both modes.
+    let roastLight: Color
+    let roastMedium: Color
+    let roastDark: Color
 }
 
 extension PSPalette {
@@ -53,7 +62,13 @@ extension PSPalette {
         bad:         Color(hex: 0xA14A3A),
         chrome:      Color(hex: 0xDCCBB1),
         placeholderA: Color(hex: 0xD6C4A8),
-        placeholderB: Color(hex: 0xCFBB9A)
+        placeholderB: Color(hex: 0xCFBB9A),
+        washWarm:    Color(hex: 0xC8794A).opacity(0.10),
+        washDeep:    Color(hex: 0x8C5A3C).opacity(0.08),
+        bitter:      Color(hex: 0x5D3A25),
+        roastLight:  Color(hex: 0xCEA16D),
+        roastMedium: Color(hex: 0x7D4A26),
+        roastDark:   Color(hex: 0x3A1F12)
     )
 
     static let dark = PSPalette(
@@ -73,7 +88,13 @@ extension PSPalette {
         bad:         Color(hex: 0xD97A64),
         chrome:      Color(hex: 0x150F0C),
         placeholderA: Color(hex: 0x3A2C22),
-        placeholderB: Color(hex: 0x2E231B)
+        placeholderB: Color(hex: 0x2E231B),
+        washWarm:    Color(hex: 0xC8794A).opacity(0.08),
+        washDeep:    Color(hex: 0x783C1E).opacity(0.10),
+        bitter:      Color(hex: 0x5D3A25),
+        roastLight:  Color(hex: 0xCEA16D),
+        roastMedium: Color(hex: 0x7D4A26),
+        roastDark:   Color(hex: 0x3A1F12)
     )
 
     static func resolve(for scheme: ColorScheme, typeSize: DynamicTypeSize = .large) -> PSPalette {
@@ -236,5 +257,38 @@ struct PSShadow: ViewModifier {
 extension View {
     func psShadow(strong: Bool = true) -> some View {
         modifier(PSShadow(strong: strong))
+    }
+
+    /// The rounded-panel look used by cards, buttons and notices: `fill`
+    /// (default the card colour) behind, a `stroke` (default the hairline)
+    /// on the edge, both on the same continuous rounded rectangle.
+    func psCardChrome(fill: Color? = nil, stroke: Color? = nil,
+                      radius: CGFloat = PSRadius.card, lineWidth: CGFloat = 0.5) -> some View {
+        modifier(PSCardChrome(fill: fill, stroke: stroke, radius: radius, lineWidth: lineWidth))
+    }
+}
+
+/// Corner radii shared across screens, so the same kind of panel has the
+/// same corners everywhere. One-off shapes keep their own number.
+enum PSRadius {
+    /// Cards, full-width buttons and grouped sections.
+    static let card: CGFloat = 14
+    /// Smaller panels: summaries, notices, dropdown lists.
+    static let panel: CGFloat = 12
+}
+
+/// `psCardChrome`, a modifier so it can read the palette.
+struct PSCardChrome: ViewModifier {
+    let fill: Color?
+    let stroke: Color?
+    let radius: CGFloat
+    let lineWidth: CGFloat
+    @Environment(\.psPalette) private var palette
+
+    func body(content: Content) -> some View {
+        let shape = RoundedRectangle(cornerRadius: radius, style: .continuous)
+        content
+            .background(fill ?? palette.card, in: shape)
+            .overlay(shape.strokeBorder(stroke ?? palette.line, lineWidth: lineWidth))
     }
 }

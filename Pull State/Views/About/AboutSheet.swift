@@ -42,7 +42,7 @@ struct AboutSheet: View {
                     .foregroundStyle(palette.inkSoft)
                     .multilineTextAlignment(.center)
                     .padding(14)
-                    .background(palette.surfaceAlt, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                    .background(palette.surfaceAlt, in: RoundedRectangle(cornerRadius: PSRadius.panel, style: .continuous))
                     .padding(.horizontal, 18)
                     .padding(.top, 18)
 

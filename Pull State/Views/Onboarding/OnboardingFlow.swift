@@ -86,7 +86,7 @@ struct OnboardingFlow: View {
                             .foregroundStyle(.white)
                             .frame(maxWidth: .infinity)
                             .padding(.vertical, 15)
-                            .background(palette.accent, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                            .background(palette.accent, in: RoundedRectangle(cornerRadius: PSRadius.card, style: .continuous))
                             .psShadow(strong: true)
                     }
                     .buttonStyle(.plain)

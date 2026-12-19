@@ -59,11 +59,7 @@ struct OnbWelcomeStep: View {
             }
             .padding(18)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(palette.surface, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-            .overlay(
-                RoundedRectangle(cornerRadius: 14, style: .continuous)
-                    .strokeBorder(palette.line, lineWidth: 0.5)
-            )
+            .psCardChrome(fill: palette.surface)
             .padding(.top, 30)
 
             VStack(alignment: .leading, spacing: 10) {
@@ -75,11 +71,7 @@ struct OnbWelcomeStep: View {
             }
             .padding(18)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(palette.surface, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-            .overlay(
-                RoundedRectangle(cornerRadius: 14, style: .continuous)
-                    .strokeBorder(palette.line, lineWidth: 0.5)
-            )
+            .psCardChrome(fill: palette.surface)
             .padding(.top, 14)
 
             VStack(alignment: .leading, spacing: 10) {
@@ -94,11 +86,7 @@ struct OnbWelcomeStep: View {
             }
             .padding(18)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(palette.surface, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-            .overlay(
-                RoundedRectangle(cornerRadius: 14, style: .continuous)
-                    .strokeBorder(palette.line, lineWidth: 0.5)
-            )
+            .psCardChrome(fill: palette.surface)
             .padding(.top, 14)
         }
         .frame(maxWidth: .infinity)

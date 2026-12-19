@@ -610,7 +610,9 @@ struct PourOverRecipe {
 
 ### 5.1 Design system
 
-Two color palettes (`PSPalette.light`, `PSPalette.dark`) with hand-picked warm-leather tokens — page, surface, surfaceAlt, card, line, lineStrong, ink, inkSoft, inkMuted, accent, accentDeep, accentSoft, good, bad, chrome, plus two placeholder stripe colors. The accent is the espresso-crema orange `#C8794A` (light) / `#D88B5A` (dark).
+Two color palettes (`PSPalette.light`, `PSPalette.dark`) with hand-picked warm-leather tokens — page, surface, surfaceAlt, card, line, lineStrong, ink, inkSoft, inkMuted, accent, accentDeep, accentSoft, good, bad, chrome, plus two placeholder stripe colors, the page background's two washes (washWarm, washDeep), the active Bitter pill (bitter) and the three roast pips (roastLight, roastMedium, roastDark). The accent is the espresso-crema orange `#C8794A` (light) / `#D88B5A` (dark). Views take every colour from the palette, never a hex value of their own.
+
+Shapes: `PSRadius` holds the shared corner radii (`card` 14 pt for cards, full-width buttons and grouped sections; `panel` 12 pt for summaries, notices and dropdown lists), and `.psCardChrome(fill:stroke:radius:lineWidth:)` draws the usual panel look (a fill, card by default, with a hairline edge, line by default) on one continuous rounded rectangle. One-off shapes keep their own number.
 
 Active palette is delivered via SwiftUI environment (`\.psPalette`), resolved against the current color scheme. Every reusable component reads it from environment, so no view passes the palette down the tree.
 

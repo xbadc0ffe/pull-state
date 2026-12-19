@@ -28,7 +28,7 @@ struct PSPill: View {
         case .neutral: return palette.accent
         case .sour:    return palette.bad
         case .perfect: return palette.good
-        case .bitter:  return Color(hex: 0x5D3A25)
+        case .bitter:  return palette.bitter
         }
     }
 

@@ -50,7 +50,7 @@ struct TipJarSection: View {
         } label: {
             HStack(spacing: 14) {
                 ZStack {
-                    RoundedRectangle(cornerRadius: 12, style: .continuous)
+                    RoundedRectangle(cornerRadius: PSRadius.panel, style: .continuous)
                         .fill(settings.hasTipped
                               ? AnyShapeStyle(palette.accent)
                               : AnyShapeStyle(LinearGradient(colors: [palette.accent, palette.accentDeep],
@@ -89,12 +89,8 @@ struct TipJarSection: View {
             }
             .padding(.horizontal, 16)
             .padding(.vertical, 14)
-            .background(settings.hasTipped ? palette.accentSoft : palette.card,
-                        in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-            .overlay(
-                RoundedRectangle(cornerRadius: 14, style: .continuous)
-                    .strokeBorder(settings.hasTipped ? palette.accent : palette.lineStrong, lineWidth: 1)
-            )
+            .psCardChrome(fill: settings.hasTipped ? palette.accentSoft : palette.card,
+                          stroke: settings.hasTipped ? palette.accent : palette.lineStrong, lineWidth: 1)
             .psShadow(strong: !settings.hasTipped)
         }
         .buttonStyle(.plain)
@@ -126,11 +122,7 @@ struct TipJarSection: View {
                 .foregroundStyle(palette.accent)
                 .frame(maxWidth: .infinity)
                 .padding(.vertical, 12)
-                .background(palette.card, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-                .overlay(
-                    RoundedRectangle(cornerRadius: 14, style: .continuous)
-                        .strokeBorder(palette.lineStrong, lineWidth: 1)
-                )
+                .psCardChrome(stroke: palette.lineStrong, lineWidth: 1)
         }
         .buttonStyle(.plain)
         .disabled(store.restoreInFlight || store.purchaseInFlight)

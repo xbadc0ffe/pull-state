@@ -44,11 +44,11 @@ struct OnboardingFlow: View {
                             OnbWelcomeStep(
                                 appearance: Binding(
                                     get: { settings.appearance },
-                                    set: { settings.appearance = $0 }
+                                    set: { settings.appearance = $0; context.saveQuietly() }
                                 ),
                                 temperatureUnit: Binding(
                                     get: { settings.temperatureUnit },
-                                    set: { settings.temperatureUnit = $0 }
+                                    set: { settings.temperatureUnit = $0; context.saveQuietly() }
                                 )
                             )
                         case .hardware:

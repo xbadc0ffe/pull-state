@@ -18,10 +18,11 @@ import SwiftData
 /// source), swipe-to-dismiss is off and Cancel or a swipe attempt
 /// (`SheetDismissGuard`) asks "Discard this shot?" first.
 ///
-/// Starting values follow the effective bean: on open, whenever it changes
-/// and whenever its recipe is edited (View Recipe), the numbers come from
-/// `EspressoPlan` / `PourOverPlan` for that bean's recipe (recipe values win,
-/// `BrewDefaults` fill the gaps; with no bean, the defaults). Times, the
+/// Starting values follow the effective bean until Save is tapped: on open,
+/// whenever it changes and whenever its recipe is edited (View Recipe), the
+/// numbers come from `EspressoPlan` / `PourOverPlan` for that bean's recipe
+/// (recipe values win, `BrewDefaults` fill the gaps; with no bean, the
+/// defaults). Times, the
 /// rating, notes and the photo are never touched by a reload. Pour over
 /// weights are cumulative scale readings shown as "~125 g" and stay in order
 /// as in the guided flow (`EntryDraft.setPourWeight`); changing the pour
@@ -41,8 +42,6 @@ struct ManualLogSheet: View {
     @State private var draft: EntryDraft
     /// The effective bean, as `SourcePickerCard` reports it.
     @State private var bean: Bean?
-    /// The bean and recipe the numbers were loaded from; nil before.
-    @State private var loadedKey: BeanRecipeKey?
     /// Pour over: a pour weight or the bloom water was set by hand, so a dose
     /// change no longer re-suggests them.
     @State private var amountsEdited = false
@@ -382,12 +381,14 @@ struct ManualLogSheet: View {
 
     /// Loads the starting values of a newly effective bean, or of its recipe
     /// after an edit from View Recipe; once per bean and recipe
-    /// (`BeanRecipeKey`). Times, the rating, notes and the photo stay.
+    /// (`BeanRecipeKey`), and never once Save was tapped
+    /// (`ManualLogSession.beanChanged(to:)`). Times, the rating, notes and
+    /// the photo stay.
     private func beanChanged(_ newBean: Bean?) {
+        let change = session.beanChanged(to: BeanRecipeKey(bean: newBean, method: method))
+        guard change != .ignore else { return }
         bean = newBean
-        let key = BeanRecipeKey(bean: newBean, method: method)
-        guard key != loadedKey else { return }
-        loadedKey = key
+        guard change == .reload else { return }
         let wasDirty = session.isDirty(draft: draft, selection: selection)
         let suggested = Self.suggestedDraft(method: method, bean: newBean)
         draft.grind = suggested.grind
@@ -470,8 +471,8 @@ struct ManualLogSheet: View {
 /// first bean's suggestions and the pre-selected source): a value, time,
 /// rating field, note, photo, the date or the source. A dirty form asks
 /// before it closes; a clean one closes at once. From a Save tap until the
-/// sheet is gone, close attempts are ignored and Save can't run again; a
-/// cancelled bean-name alert ends that.
+/// sheet is gone, close attempts are ignored, Save can't run again and the
+/// numbers don't reload; a cancelled bean-name alert ends that.
 struct ManualLogSession {
     enum CloseAction: Equatable {
         case close
@@ -479,10 +480,36 @@ struct ManualLogSession {
         case ignore
     }
 
+    /// What a change of the effective bean or its recipe does to the form.
+    enum BeanChange: Equatable {
+        /// A save is under way: the form stays exactly as it was saved.
+        case ignore
+        /// The same bean and recipe: only the bean reference follows.
+        case followBean
+        /// Load that bean's numbers.
+        case reload
+    }
+
     /// The form as it opened; nil until the first suggestions loaded.
     private(set) var startDraft: EntryDraft?
     private(set) var startSelection: SourceSelection?
     private(set) var isSaving = false
+    /// The bean and recipe the numbers were last loaded from.
+    private(set) var loadedKey: BeanRecipeKey?
+
+    /// The Source card reported the effective bean and its recipe as `key`.
+    /// The numbers load once per key, and never once Save was tapped: the
+    /// save itself changes the key (the bean the name prompt creates gets
+    /// its id; the recipe prompt writes a recipe), and the form behind the
+    /// prompt must keep showing what was saved. A key seen while saving
+    /// isn't remembered, so a cancelled or failed save, after which the
+    /// bean is as it was, reloads nothing either.
+    mutating func beanChanged(to key: BeanRecipeKey) -> BeanChange {
+        if isSaving { return .ignore }
+        if key == loadedKey { return .followBean }
+        loadedKey = key
+        return .reload
+    }
 
     /// The form's numbers were (re)loaded for the effective bean and its
     /// recipe. The first load is the starting point, and so is a reload

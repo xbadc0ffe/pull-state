@@ -36,6 +36,8 @@ struct BeanAddForm: View {
     @State private var openedRecipes: Set<BrewMethod> = []
     @State private var preloadedFromBeanID: PersistentIdentifier? = nil
     @State private var saveFailed = false
+    /// Set once the bean is saved; Save then does nothing.
+    @State private var saved = false
 
     private var nextBag: Int { settings.nextBagNumber }
 
@@ -134,6 +136,8 @@ struct BeanAddForm: View {
     }
 
     private func save() {
+        // A second tap while the sheet closes would add the bean twice.
+        guard !saved else { return }
         let bean = form.value.makeBean(
             bagNumber: settings.takeNextBagNumber(),
             recipe: recipe,
@@ -144,6 +148,7 @@ struct BeanAddForm: View {
             saveFailed = true
             return
         }
+        saved = true
         onSaved(bean)
     }
 }

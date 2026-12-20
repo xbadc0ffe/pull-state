@@ -18,7 +18,6 @@ struct RecipeSheet: View {
 
     @Environment(\.modelContext) private var context
     @Environment(\.psPalette) private var palette
-    @Environment(\.psTempUnit) private var tempUnit
 
     @State private var editing = false
     @State private var draft: Recipe = Recipe()

@@ -61,10 +61,16 @@ nonisolated enum PourEditing {
     }
 
     /// − / + on pour `index`: to the next 5 g mark below or above, the
-    /// others (and the bloom water) following as in `settingWeight`.
+    /// others (and the bloom water) following as in `settingWeight`. Never
+    /// the wrong way (`DragAdjuster.stepped`): a reading outside
+    /// `weightRange` comes into it on a step toward it and stays put on a
+    /// step away.
     static func steppingWeight(at index: Int, up: Bool, in pours: [PourStep], bloomWater: Double?) -> (bloomWater: Double?, pours: [PourStep]) {
         guard pours.indices.contains(index) else { return (bloomWater, pours) }
-        return settingWeight(stepped(pours[index].weight, by: weightStep, up: up), at: index, in: pours, bloomWater: bloomWater)
+        let weight = pours[index].weight
+        let next = DragAdjuster.stepped(weight, by: up ? 1 : -1, step: weightStep, range: weightRange)
+        guard next != weight else { return (bloomWater, pours) }
+        return settingWeight(next, at: index, in: pours, bloomWater: bloomWater)
     }
 
     // MARK: - Times
@@ -87,11 +93,14 @@ nonisolated enum PourEditing {
         return out
     }
 
-    /// − / + on pour `index`'s time: to the next 5 s mark, clamped. A pour
-    /// without a time is left alone (+ on it goes through `seedTime`).
+    /// − / + on pour `index`'s time: to the next 5 s mark, inside
+    /// `timeBounds` and never the wrong way, as for weights. A pour without a
+    /// time is left alone (+ on it goes through `seedTime`).
     static func steppingTime(at index: Int, up: Bool, in pours: [PourStep]) -> [PourStep] {
         guard pours.indices.contains(index), let time = pours[index].endTime else { return pours }
-        return settingTime(stepped(time, by: timeStep, up: up), at: index, in: pours)
+        let next = DragAdjuster.stepped(time, by: up ? 1 : -1, step: timeStep, range: timeBounds(at: index, in: pours))
+        guard next != time else { return pours }
+        return settingTime(next, at: index, in: pours)
     }
 
     /// The first value + gives an unrecorded pour: the default plan's end
@@ -231,13 +240,6 @@ nonisolated enum PourEditing {
     }
 
     // MARK: - Helpers
-
-    /// The next multiple of `step` above (or below) `value`.
-    static func stepped(_ value: Double, by step: Double, up: Bool) -> Double {
-        let q = value / step
-        let mark = up ? (q + 1e-9).rounded(.down) + 1 : (q - 1e-9).rounded(.up) - 1
-        return mark * step
-    }
 
     private static func clamp(_ v: Double, _ r: ClosedRange<Double>) -> Double {
         min(max(v, r.lowerBound), r.upperBound)

@@ -178,6 +178,26 @@ struct OutOfRangeValueTests {
         #expect(SliderField.typedValue("9", shown: "6.0", range: 0...4) == 4)
     }
 
+    /// VoiceOver's swipe on a slider steps from the real value, never the
+    /// wrong way (`SliderField.swiped`): a 150 s pull on the 0–120 s track
+    /// stays at 150 going up and goes to 149.9 going down, instead of
+    /// jumping to the track's end.
+    @Test func aSwipeStepsFromTheRealValueNeverTheWrongWay() {
+        let track = BrewDefaults.Espresso.pullTimeSliderRange
+        let step = BrewDefaults.Espresso.timeStep
+        let up = { (v: Double) in SliderField.swiped(v, up: true, step: step, track: track) }
+        let down = { (v: Double) in SliderField.swiped(v, up: false, step: step, track: track) }
+        #expect(up(150) == 150)
+        #expect(down(150) == 149.9)
+        #expect(up(-2) == -1.9)
+        #expect(down(-2) == -2)
+        // Inside the track: one step on the grid, stopping at the ends.
+        #expect(up(27.33) == 27.4)
+        #expect(up(119.95) == 120)
+        #expect(up(120) == 120)
+        #expect(down(0.04) == 0)
+    }
+
     @Test func aSliderRowTakesTypedValuesBeyondItsTrack() {
         // Manual Log's pre-infusion row: a 0–4 bar track, typed up to 15 bar
         // like the guided gauge.

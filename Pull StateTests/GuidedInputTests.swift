@@ -154,6 +154,18 @@ struct DragAdjusterTests {
         #expect(f.slide(&a, points: -10.5, speed: 60) == 2000)
     }
 
+    /// A step away from the range leaves an out-of-range value alone: a
+    /// VoiceOver swipe up (or +) never lowers it to the top of the range.
+    @Test func aStepNeverMovesTheWrongWay() {
+        #expect(DragAdjuster.stepped(2500, by: 1, step: 1, range: 0...2000) == 2500)
+        #expect(DragAdjuster.stepped(-5, by: -1, step: 1, range: 0...10) == -5)
+        #expect(DragAdjuster.stepped(-5, by: 1, step: 1, range: 0...10) == 0)
+        var a = DragAdjuster(value: 2500, range: 0...2000, step: 1)
+        var f = Finger()
+        f.touch(&a)
+        #expect(f.slide(&a, points: 10.5, speed: 60) == 2500)
+    }
+
     @Test func voiceOverStepGrowsWithTheRange() {
         #expect(DragAdjuster.accessibilityStep(range: 70...105, step: 0.5) == 0.5)
         #expect(DragAdjuster.accessibilityStep(range: 0...12, step: 0.1) == 0.2)

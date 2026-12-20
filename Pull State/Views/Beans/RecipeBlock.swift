@@ -40,7 +40,7 @@ struct RecipeAddButton: View {
                 .padding(.vertical, 7)
                 .background(palette.surface, in: Capsule())
                 .overlay(Capsule().strokeBorder(palette.lineStrong, lineWidth: 0.5))
-                .psExpandedHitArea(8)
+                .psHitArea(minHeight: 44)
         }
         .buttonStyle(.plain)
         .accessibilityLabel("Add \(method.label.lowercased()) recipe")
@@ -171,7 +171,7 @@ struct PourOverRecipeRows: View {
                         .padding(.vertical, 6)
                         .background(palette.surface, in: Capsule())
                         .overlay(Capsule().strokeBorder(palette.lineStrong, lineWidth: 0.5))
-                        .psExpandedHitArea(9)
+                        .psHitArea(minHeight: 44)
                 }
                 .buttonStyle(.plain)
             }

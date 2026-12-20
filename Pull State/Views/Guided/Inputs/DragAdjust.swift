@@ -37,12 +37,13 @@ nonisolated enum DragAdjustTuning {
 /// `maxGain`, so a flick crosses the range and a slow drag lands exactly.
 /// Turning back starts precise again, so overshooting is easy to correct.
 /// Sub-step movement is kept in an accumulator, so a very slow drag still
-/// moves. Results are clamped to `range` and snapped to the `step` grid.
+/// moves. Results are clamped to `range` and snapped to the `step` grid,
+/// and never move against the finger (`stepped`).
 nonisolated struct DragAdjuster: Sendable {
     let range: ClosedRange<Double>
     let step: Double
-    /// The starting value until the first whole step; after that always on
-    /// the step grid and inside `range`.
+    /// The starting value until the first step that moves it; after that
+    /// on the step grid and inside `range`.
     private(set) var value: Double
     /// Smoothed finger speed in points per second.
     private(set) var speed: Double = 0
@@ -107,7 +108,9 @@ nonisolated struct DragAdjuster: Sendable {
 
     /// `n` steps from `value` on the grid of `step`, clamped to `range`. An
     /// off-grid value first moves to the neighbouring grid point in the
-    /// direction of travel (93.3 up by 0.5 → 93.5, not 94.0).
+    /// direction of travel (93.3 up by 0.5 → 93.5, not 94.0). A value outside
+    /// `range` clamps into it on a step toward it, and a step away leaves it
+    /// alone: 2500 g on a 0–2000 g input goes to 2000 down and stays up.
     static func stepped(_ value: Double, by n: Int, step: Double, range: ClosedRange<Double>) -> Double {
         guard n != 0, step > 0 else { return value }
         let tolerance = 1e-6
@@ -116,7 +119,9 @@ nonisolated struct DragAdjuster: Sendable {
         let raw = (base + Double(n)) * step
         // Strip float noise such as 93.10000000000001.
         let clean = (raw * 1e9).rounded() / 1e9
-        return min(max(clean, range.lowerBound), range.upperBound)
+        let clamped = min(max(clean, range.lowerBound), range.upperBound)
+        // Never the wrong way: up never lowers, down never raises.
+        return n > 0 ? max(value, clamped) : min(value, clamped)
     }
 
     /// The VoiceOver increment: `step`, or a round multiple of it when the

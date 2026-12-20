@@ -63,7 +63,7 @@ Pull State/
 │   ├── Enums.swift                Extraction, Roast, BeanProcess, BrewMethod, EquipmentKind, TastingTag, BrewStrength, HistorySort
 │   └── PersistentModel+Detached.swift  isDetached, behind each model's display-safe photo
 ├── Resources/
-│   ├── Theme.swift                PSPalette, PSFont, PSFmt (dates, numbers, durations), PSShadow, PSRadius, the environment keys
+│   ├── Theme.swift                PSPalette, PSFont, PSFmt (dates, numbers, durations, ratios), PSShadow, PSRadius, the environment keys
 │   └── PullState.storekit         the local StoreKit configuration for the tip (§5.4); not copied into the app
 ├── Utilities/
 │   ├── BrewDefaults.swift         every tunable logging number: starter recipes, ranges, steps, the tap debounce, the stopwatch's windows
@@ -79,7 +79,7 @@ Pull State/
 │   ├── ContextSaving.swift        saveOrRollBack / saveQuietly and the "Couldn't save" alert
 │   ├── LogbookStore.swift         PullStateSchema; opening the store and recovering from one that won't open
 │   ├── SettingsRow.swift          creates the AppSettings row on first launch, never a second one
-│   ├── EditSession.swift          a form's values as opened and as edited ("unsaved changes?")
+│   ├── EditSession.swift          a form's values as opened and as edited ("unsaved changes?"); `Binding.psUnwrapped()`, the detail pages' edit-draft binding that survives a read after the edit ends
 │   ├── ShotEditDraft.swift        Shot edit's draft: loaded as stored, written back only where changed
 │   ├── BeanForm.swift             RecipeCards (which recipe cards a bean shows) and BeanFormDraft
 │   ├── HardwareForm.swift         HardwareFormDraft, BackfillOffer, HardwarePicks, BulkHardwareChoices
@@ -90,7 +90,6 @@ Pull State/
 │   ├── StoreManager.swift         the tip jar (StoreKit 2)
 │   ├── HardwareCatalog.swift      the autocomplete suggestions for machines, grinders and brewers
 │   ├── PSThumbnailCache.swift     photo decoding and downsampling off the main thread, with a cache
-│   ├── HitArea.swift              psExpandedHitArea: a larger tap area without moving anything
 │   ├── UITestSupport.swift        Debug builds only: the UI tests' launch options and demo store (§5.3)
 │   ├── SwipeBackFix.swift         UIKit: swipe-back under a hidden navigation bar, and its unsaved-edit guard (§6.1)
 │   ├── SelectAllOnFocus.swift     UIKit: a text field selects its content on focus (§6.2)
@@ -183,7 +182,7 @@ This is the one home of the code rules; CLAUDE.md repeats only the ones an agent
 
 **Data**
 - A new persisted property on a `@Model` carries an inline default (`var foo: Bool = false`) so stores written by older versions still open, and a release that changes a `@Model` adds a migration fixture (§5.2).
-- Save the context with `saveOrRollBack()` for anything the user did (on false, stay put and show `.psSaveFailedAlert`) or `saveQuietly()` for housekeeping; never `try? context.save()` (DESIGN.md §4.7).
+- Save the context with `saveOrRollBack()` for anything the user did (on false, stay put and show `.psSaveFailedAlert`) or `saveQuietly()` for housekeeping; never `try? context.save()`. Discard changes with `discardUnsavedChanges()`, never a bare `rollback()`, which on iOS 26 leaves the models as edited (DESIGN.md §4.7).
 - `Recipe` and `PourOverRecipe` fields are optional and nil means "unset": never write a default over nil. Temperatures are stored in Celsius and converted only at the UI boundary through `\.psTempUnit`.
 - A value the user didn't touch is saved back exactly as stored: no clamping or rounding on load or save.
 - Typed numbers are read through `TypedNumber.parse`, nothing else.
@@ -226,15 +225,16 @@ Building needs Xcode on macOS; the scripts also use `jq`, which macOS includes. 
 ```bash
 scripts/gate     # the gate before every commit: compiles the app and both test targets
                  # for the Simulator and fails on any warning (about 30 s when incremental)
-scripts/test     # unit tests (Pull StateTests) on the newest iOS simulator (about a minute)
-scripts/uitest   # UI tests (Pull StateUITests) on iOS 26 when installed (about 2.5 minutes;
-                 # see §5.3 for when to run them)
-scripts/uitest GuidedEspressoUITests   # one UI test file; scripts/test takes a suite the same way
+scripts/test     # unit tests (Pull StateTests) on iOS 26 and the newest iOS, one result line each
+scripts/uitest   # the UI smoke set (7 tests, one per kind of control) on iOS 26 (about 2.5 minutes)
+scripts/uitest all   # every UI test (about 9 minutes per runtime; see §5.3)
+scripts/uitest GuidedEspressoUITests   # named suites or Suite/test; scripts/test takes names the same way
 ```
 
 - **Pre-push hook.** Run `git config core.hooksPath .githooks` once per clone. The hook (`.githooks/pre-push`) runs `scripts/gate` and blocks the push when it fails.
 - **Warnings.** Debug builds treat Swift warnings as errors (`SWIFT_TREAT_WARNINGS_AS_ERRORS`, project level), so the gate catches them; Release does not, so a new Xcode's deprecation warnings never block an upload.
 - **Simulators.** The test scripts use a simulator of their own: an iPhone 17 named "Pull State Tests" followed by its runtime, which `scripts/simulator` creates on first use, so a run never shares a device with another one. To run two checkouts at once, give one of them another name: `PS_SIMULATOR="Pull State Tests 2" scripts/test`. The scripts pass `-collect-test-diagnostics never`, which stops a crashing test from hanging the run.
+- **Runtimes.** `PS_RUNTIMES="26 27"` picks the iOS versions for either script. Logs go to `build/test-<runtime>.log` and `build/uitest-<runtime>.log`.
 - **Build settings** shared by every target (Swift version and isolation, deployment target, team, SDK, device family) live at the project level; each target sets only what is its own (bundle ID, Info.plist keys, entitlements, version).
 
 ### 5.1 Versions and releases
@@ -255,27 +255,28 @@ The unit tests (Swift Testing, `Pull StateTests/`) cover the rules, one file per
 | `BrewPlanTests` | suggested values: recipe first, starter values for the gaps, dose scaling, pour weights and times; `BrewDefaults` ranges and steps |
 | `GuidedBrewTests` | page order per method and pour count; the one-button timeline (taps, debounce, undo, recorded times) |
 | `GuidedFlowTests` | page navigation, back / next / undo rules, stopwatch cues and windows, the pour schedule, keeping pour weights in order, `GuidedText` wording |
-| `GuidedBrewModelTests` | the guided sheet's model: suggestions per bean, the wall clock, closing rules, full espresso and pour over runs to a saved entry |
+| `GuidedBrewModelTests` | the guided sheet's model: suggestions per bean, the wall clock, closing rules, full espresso and pour over runs to a saved entry; saves with `EntrySaver(spacing: .zero)`, so nothing waits on real time |
 | `GuidedInputTests` | hold-and-slide maths (`DragAdjuster`), typed-value parsing, the stopwatch's time format and arcs |
 | `EntryDraftTests` | draft → `Shot` for both methods, timeline times to 0.1 s, `applyRating`, recipe-prompt payloads |
-| `EntrySaverTests` | the two-stage save, the bean-name prompt, when recipe prompts ask; failed saves (a read-only store): rolled back, nothing reported as saved, "Couldn't save" shown; Manual Log's starting values |
-| `ManualLogTests` | Manual Log's save-once, ask-before-discarding and no-reload-while-saving rules (`ManualLogSession`), out-of-range values kept exactly, slider readouts writing as typed, pour-count changes (bloom water at or below pour 1) |
+| `EntrySaverTests` | the two-stage save, the bean-name prompt, when recipe prompts ask; failed saves (a read-only store): nothing reported as saved or left pending, "Couldn't save" shown, and the failing context's models, fetches and `@Query` on screen showing the store, for edits, new entries, deletes and a wipe (checked on iOS 26 and 27); Manual Log's starting values |
+| `ManualLogTests` | Manual Log's save-once, ask-before-discarding and no-reload-while-saving rules (`ManualLogSession`), out-of-range values kept exactly, slider readouts writing as typed, a VoiceOver swipe stepping from the real value, pour-count changes (bloom water at or below pour 1) |
 | `SourceSelectionTests` | Source card pre-selection and resolving |
 | `BeanFormTests` | which recipe cards a bean shows (`RecipeCards`); the bean forms' draft (trimming, "Untitled", unset roast and process, untouched fields kept) |
 | `HardwareFormTests` | the hardware forms' draft (trimming, default name, untouched fields kept), the backfill offer's wording, filing a new item under its kind |
 | `PourEditingTests` | `PourFormat`, pour editor rules (bloom water in brew edit included), suggested pours for brews without pour data, Suggest pours |
 | `HistoryTests` | History's filters (paper never matches a brew, strength never a shot, tags AND, rating "at least", picking a method, badge count, Clear all, dropping missing items), the rating sorts (unrated last, ties newest first), the stat cards (average over rated entries only), what VoiceOver reads for a card and the rating chart |
-| `ShotEditTests` | "unsaved changes?" (`EditSession`); Shot edit's draft: an untouched load and save leaves every field exactly as stored (out-of-range values, a brew with 12 pours, tag order, the photo), a change writes only itself, gear and bean picks |
+| `ShotEditTests` | "unsaved changes?" (`EditSession`); Shot edit's draft: an untouched load and save leaves every field exactly as stored (out-of-range values, a brew with 12 pours, tag order, the photo), a change writes only itself, gear and bean picks; a detail page's edit draft read after the edit ended (`UnwrappedBindingTests`) |
 | `LogTabTapDetectorTests` | the LOG tab's tap, double tap and hold timing |
 | `RecipePromptEvaluatorTests`, `PourOverPromptEvaluatorTests` | the Save / Adjust recipe rules and what they write |
 | `OnboardingSetupTests` | what finishing onboarding saves: trimmed names, hardware only for the picked methods, a bag number only for a saved bean, the Log method, nothing saved twice |
 | `PSFlowLayoutTests` | the tag-cloud layout: lines fill before wrapping, an oversized item gets its own line, the measured size is the drawn size |
 | `PhotoCropTests` | the crop step's photo maths: preparing a picked or captured photo (downsampled once, upright), the square to cut, the stored 1200 px JPEG |
-| `ModelAndFormatTests` | `Recipe` Codable, temperature conversion, hardware catalogue, formatters (entry counts included), shot pour data, model helpers (ratio, bean ratings and methods, `countNoun`), typed numbers, bag numbers, the settings row, the photo cache's cost |
+| `ModelAndFormatTests` | `Recipe` Codable, temperature conversion, hardware catalogue, formatters (entry counts included), shot pour data, model helpers (ratio, bean ratings and methods, `countNoun`), typed numbers, bag numbers, the settings row, the photo cache's key (every byte) and cost, a thumbnail dropping a load cancelled mid-decode |
 | `ShotCSVTests` | the CSV export's format and file |
 | `ReassignmentAndWipeTests` | re-filing entries, "Unknown" clean-up, backfill, bean delete, every wipe scope (in-memory store) |
-| `LiveDeleteTests` | wipes and deletes under the real `RootView` in a window over an on-disk store with photos |
+| `LiveDeleteTests` | wipes under the real `RootView` in a window over an on-disk store with photos |
 | `StoreOpenTests` | opening the store at launch: a healthy store untouched; an unreadable or unmigratable one moved aside with its external-storage photos, all or nothing; one that can't be read right now, or that needs a migration and failed for another reason, left alone (in memory); the old files put back when a fresh store fails too; `StoreFailureRuleTests`, which errors count as unreadable and which as passing; `ReleaseStoreMigrationTests`, the App Store release's store (`Fixtures/`) migrating with every row |
+| `TestSupport` | not tests: the suites' shared in-memory store (`TestStore.inMemory()`, over `PullStateSchema`), bean and gear fixtures, and a real window for checking screens (`TestWindow`) |
 
 **Migration fixtures.** `Pull StateTests/Fixtures/Store-<version>.sqlite` is a small store written by a released version's own schema (now 26.1.5, the App Store release), and `ReleaseStoreMigrationTests` opens it with today's schema and checks every row. Add a new fixture, and a test like it, whenever a release changes a `@Model`, so every shipped schema keeps opening. To make one:
 
@@ -286,18 +287,25 @@ The unit tests (Swift Testing, `Pull StateTests/`) cover the rules, one file per
 
 ### 5.3 UI tests
 
-The UI tests (`Pull StateUITests/`, XCUITest) drive the real app on the simulator: every touch control of the guided flow answers both a tap and its slide or stepper, and each method runs end to end to a saved entry in History. They take about two and a half minutes on the iPhone 17 simulator, so they are not part of the every-commit gate: run them before an upload and whenever a change touches gestures, controls or navigation; one file is enough when the change stays in one method's pages.
+The UI tests (`Pull StateUITests/`, XCUITest) drive the real app on the simulator: every touch control on every screen answers its real gesture (tap, drag, typing, stepper, swipe), and each method runs end to end to a saved entry in History. The full suite takes about 9 minutes per runtime, so `scripts/uitest` runs a 7-test smoke set (about 2.5 minutes) and `scripts/uitest all` runs everything: run the smoke set when a change touches gestures, controls or navigation, and the full suite before an upload. Neither is part of the every-commit gate.
 
-The app starts from an in-memory demo store when launched with `-uiTestStore`, and with the Log tab on pour over when `-uiTestPourOver` is added (`Utilities/UITestSupport.swift`, compiled into Debug builds only), so the tests never see or change a real logbook.
+Launch arguments (`Utilities/UITestSupport.swift`, compiled into Debug builds only), so the tests never see or change a real logbook: `-uiTestStore` (in-memory demo store), `-uiTestPourOver` (Log tab on pour over), `-uiTestFreshInstall` (empty in-memory store, starting at onboarding).
 
 | File | Covers |
 |---|---|
-| `TouchAssertions` | the shared checks every control goes through: a tap opens the typed-value prompt, typing sets it, a hold-and-slide moves the value, a quick swipe leaves it alone, − / + move a stepper, a tap flips a switch; waits poll every 0.1 s |
-| `PullStateApp` | launching with the demo store, starting the guided flow, moving page to page, tapping the timer through its phases (it keeps tapping rather than sleeping past the app's one-second tap debounce), picking from the Source card, opening History |
+| `TouchAssertions` | the shared check for each kind of touch, used everywhere it appears: typed-value prompt, hold-and-slide, quick swipe ignored, steppers (number between − and +), switches, pills, stars, text fields, sliders by drag and by typing, date pickers, the photo library and crop, menus, swipe down and edge swipe back (ask with changes, leave without); waits poll every 0.1 s |
+| `PullStateApp` | launching with the demo store, starting the guided flow, moving page to page, tapping the timer through its phases (it keeps tapping rather than sleeping past the app's one-second tap debounce), picking from the Source card, opening History; a fresh-install launch, tabs (retried until selected), cards and rows by their text, pickers and their "+ New", choosing the first element a tap can reach |
 | `GuidedPourOverUITests` | the pour over guide: the bean picker and the plan editor on Setup; Dial In's grind, Pours, Coffee and Water temp; the Bloom water and Pour to tiles; the stopwatch's start, Undo tap and arrow; a whole brew through Review's Edit and Rate to History, with the time each tap logged and a time for every pour |
-| `GuidedEspressoUITests` | the espresso guide: the plan editor's target yield, Dial In's tiles, Prep's Paper Filter switch, the pull's start and Undo tap, Result's Yield and pressure tiles; a whole shot to History |
+| `GuidedEspressoUITests` | the espresso guide: the plan editor's target yield, Dial In's tiles, Prep's Paper Filter switch, the pull's start and Undo tap, Result's Yield and pressure tiles; a whole shot to History; both recipe prompts after a guided shot |
+| `ManualLogUITests` | both methods, every control, the typed value kept when saving from the keyboard, swipe down asking, both recipe prompts |
+| `HistoryUITests` | opening an entry, edit mode and a brew's pours, Cancel and the back swipe, the filter and sort sheets, Select with bulk edit and delete |
+| `BeansUITests` | adding a bean with both recipes, swipe down asking, the bean page's recipes and edit, deleting a bean keeps its entries under Unknown |
+| `HardwareUITests` | adding each kind (suggestion fills the brand), backfill, edit, delete |
+| `LogTabUITests` | the tabs, LOG's one and double tap, the Source card's pickers, "+ New" and View Recipe |
+| `AboutUITests` | appearance, temperature unit, recipe suggestions, Export, Wipe Data's two asks and full reset |
+| `OnboardingUITests` | fresh install through every step to the Log tab; Skip setup |
 
-To cover a new screen: give each control an `accessibilityIdentifier`, reach the screen through `PullStateApp`, and call the matching `Touch.assert…` for each control. A control with a new kind of touch gets one new `Touch` check, used everywhere that kind appears.
+To cover a new screen: give each control an `accessibilityIdentifier`, reach the screen through `PullStateApp`, and call the matching `Touch.assert…` for each control. A control with a new kind of touch gets one new `Touch` check, used everywhere that kind appears. Stepper identifiers are `<label>.minus`, `.value`, `.plus` (and `.clear` for optional rows), including the pour editor's `Pours`, `Pour N` and `Pour N time`. A new test in the smoke set goes in the `smoke` list in `scripts/uitest`.
 
 ### 5.4 Testing the tip jar locally
 

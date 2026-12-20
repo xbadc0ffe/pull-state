@@ -47,10 +47,25 @@ struct PourFormatTests {
 
 struct PourEditingWeightTests {
     @Test func stepsSnapToTheFiveGramGrid() {
-        #expect(PourEditing.stepped(125, by: 5, up: true) == 130)
-        #expect(PourEditing.stepped(125, by: 5, up: false) == 120)
-        #expect(PourEditing.stepped(127, by: 5, up: true) == 130)
-        #expect(PourEditing.stepped(127, by: 5, up: false) == 125)
+        func step(_ w: Double, up: Bool) -> Double? {
+            PourEditing.steppingWeight(at: 0, up: up, in: steps([w]), bloomWater: nil).pours.first?.weight
+        }
+        #expect(step(125, up: true) == 130)
+        #expect(step(125, up: false) == 120)
+        #expect(step(127, up: true) == 130)
+        #expect(step(127, up: false) == 125)
+    }
+
+    /// A reading outside the range (0–1500 g) comes in on a step toward it
+    /// and stays on a step away; it never jumps to the far edge.
+    @Test func aStepNeverMovesAReadingTheWrongWay() {
+        let over = steps([1600])
+        #expect(PourEditing.steppingWeight(at: 0, up: true, in: over, bloomWater: nil).pours == over)
+        #expect(PourEditing.steppingWeight(at: 0, up: false, in: over, bloomWater: nil).pours.map(\.weight) == [1500])
+        // A time past its recorded neighbour (out of order in the store).
+        let late = steps([125, 210], [100, 90])
+        #expect(PourEditing.steppingTime(at: 0, up: true, in: late) == late)
+        #expect(PourEditing.steppingTime(at: 0, up: false, in: late).map(\.endTime) == [90, 90])
     }
 
     @Test func aChangedWeightKeepsTheReadingsInOrder() {

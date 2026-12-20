@@ -1,5 +1,6 @@
 import Foundation
 import SwiftData
+import SwiftUI
 import Testing
 @testable import Pull_State
 
@@ -357,55 +358,110 @@ func waitUntil(timeout: Duration = .seconds(2), _ condition: () -> Bool) async t
 }
 
 /// Saves that fail (a store opened with `allowsSave: false`): the shared
-/// helpers (`saveOrRollBack`, `saveQuietly`) and `EntrySaver`, which must
-/// not report an entry as saved, must discard it so a retry can't store it
-/// twice, and must show "Couldn't save".
-///
-/// Each test checks the store, read through a new context, and that nothing
-/// is left pending. It doesn't check the failing context's own copies of the
-/// models: on iOS 26.2 SwiftData's rollback leaves some of them changed (an
-/// inserted model still fetchable, a held model's number not reverted),
-/// though none of it reaches the store or stays pending; iOS 27 reverts them.
+/// helpers (`saveOrRollBack`, `saveQuietly`), `EntrySaver`, deleting an
+/// entry or a bean, and a wipe. A failed save must not report anything as
+/// saved, must leave nothing pending that a retry could store twice, and
+/// must leave the failing context showing what is stored: the models a
+/// screen holds (checked first, since a fetch can refresh them), every fetch
+/// (`expectAgreesWithStore`) and `@Query` on screen (`queriesShowTheStore`).
+/// On iOS 26.2 a bare `rollback()` fails most of these checks
+/// (ContextSaving.swift), so they run on iOS 26 and 27 (`scripts/test`).
+@Suite(.serialized)
 struct FailedSaveTests {
-    /// Writes a small logbook (settings with bag 4 next, the bean "Kept",
-    /// bag 3, with one shot), opens it read-only and runs `body` with its
-    /// main context. The container is let go before the folder is removed,
-    /// so SQLite never sees its open files deleted.
-    private func withReadOnlyStore(_ body: (ModelContext) throws -> Void) throws {
+    /// Writes a small logbook (settings with bag 4 next; the bean "Kept",
+    /// bag 3, with one 18 g shot; a grinder on nothing) and returns its
+    /// folder.
+    private func writeLogbook() throws -> URL {
         let folder = FileManager.default.temporaryDirectory.appending(path: "FailedSave-\(UUID().uuidString)", directoryHint: .isDirectory)
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-        defer { try? FileManager.default.removeItem(at: folder) }
-        let url = folder.appending(path: "default.store")
         let schema = PullStateSchema.schema
+        let writer = ModelContext(try ModelContainer(for: schema, configurations: [ModelConfiguration(schema: schema, url: folder.appending(path: "default.store"))]))
+        writer.insert(AppSettings(hasCompletedOnboarding: true, nextBagNumber: 4))
+        let bean = writer.insertBean(name: "Kept", bag: 3)
+        writer.insert(Shot(bean: bean, method: .espresso, dose: 18, yield: 36, rating: 3))
+        writer.insertGear(.grinder, "Spare grinder")
+        try writer.save()
+        return folder
+    }
+
+    private func openReadOnly(_ folder: URL) throws -> ModelContainer {
+        let schema = PullStateSchema.schema
+        return try ModelContainer(for: schema, configurations: [ModelConfiguration(schema: schema, url: folder.appending(path: "default.store"), allowsSave: false)])
+    }
+
+    /// Runs `body` with the main context of the logbook opened read-only.
+    /// The container is let go before the folder is removed, so SQLite never
+    /// sees its open files deleted.
+    private func withReadOnlyStore(_ body: (ModelContext) throws -> Void) throws {
+        let folder = try writeLogbook()
+        defer { try? FileManager.default.removeItem(at: folder) }
         do {
-            let writer = ModelContext(try ModelContainer(for: schema, configurations: [ModelConfiguration(schema: schema, url: url)]))
-            writer.insert(AppSettings(hasCompletedOnboarding: true, nextBagNumber: 4))
-            let bean = writer.insertBean(name: "Kept", bag: 3)
-            writer.insert(Shot(bean: bean, method: .espresso, dose: 18, yield: 36, rating: 3))
-            try writer.save()
-        }
-        do {
-            let readOnly = try ModelContainer(for: schema, configurations: [ModelConfiguration(schema: schema, url: url, allowsSave: false)])
+            let readOnly = try openReadOnly(folder)
             try body(readOnly.mainContext)
         }
     }
 
     /// What the store holds: a new context on the same container reads it
-    /// afresh, without the failing context's leftovers.
+    /// afresh, without the failing context's state.
     private func stored(_ context: ModelContext) -> ModelContext {
         ModelContext(context.container)
     }
 
-    private func settings(in context: ModelContext) throws -> AppSettings {
-        try #require(try context.fetch(FetchDescriptor<AppSettings>()).first)
+    /// Every entry, bean, piece of gear and the settings, as a screen would
+    /// show them.
+    static func describe(shots: [Shot], beans: [Bean], gear: [Equipment], settings: [AppSettings]) -> [String] {
+        shots.map { "shot \($0.dose) g, bean \($0.bean?.name ?? "none"), grinder \($0.grinder?.name ?? "none")" }.sorted()
+            + beans.map { "bean \($0.name) #\($0.bagNumber), \($0.shots.count) shots" }.sorted()
+            + gear.map { "gear \($0.name), \($0.grinderShots.count) shots" }.sorted()
+            + settings.map { "settings onboarded \($0.hasCompletedOnboarding), next bag \($0.nextBagNumber), \($0.temperatureUnit.rawValue)" }
     }
 
-    private func bean(in context: ModelContext) throws -> Bean {
-        try #require(try context.fetch(FetchDescriptor<Bean>()).first)
+    private func picture(_ context: ModelContext) throws -> [String] {
+        Self.describe(
+            shots: try context.fetch(FetchDescriptor<Shot>()),
+            beans: try context.fetch(FetchDescriptor<Bean>()),
+            gear: try context.fetch(FetchDescriptor<Equipment>()),
+            settings: try context.fetch(FetchDescriptor<AppSettings>())
+        )
     }
 
-    private func count<T: PersistentModel>(_ type: T.Type, in context: ModelContext) throws -> Int {
-        try context.fetch(FetchDescriptor<T>()).count
+    /// The failing context's fetches show exactly what is stored, and
+    /// nothing is pending.
+    private func expectAgreesWithStore(_ context: ModelContext) throws {
+        #expect(!context.hasChanges)
+        let shown = try picture(context)
+        let kept = try picture(stored(context))
+        #expect(shown == kept)
+    }
+
+    private struct Logbook {
+        let settings: AppSettings
+        let bean: Bean
+        let shot: Shot
+        let grinder: Equipment
+    }
+
+    private func logbook(in context: ModelContext) throws -> Logbook {
+        let bean = try #require(try context.fetch(FetchDescriptor<Bean>()).first)
+        return Logbook(
+            settings: try #require(try context.fetch(FetchDescriptor<AppSettings>()).first),
+            bean: bean,
+            shot: try #require(bean.shots.first),
+            grinder: try #require(try context.fetch(FetchDescriptor<Equipment>()).first)
+        )
+    }
+
+    /// The models as stored, read before any fetch could refresh them.
+    private func expectHeldAsStored(_ book: Logbook) {
+        #expect(book.shot.bean === book.bean)
+        #expect(book.shot.grinder == nil)
+        #expect(book.shot.dose == 18)
+        #expect(book.bean.name == "Kept")
+        #expect(book.bean.shots.count == 1)
+        #expect(book.grinder.name == "Spare grinder")
+        #expect(book.settings.hasCompletedOnboarding)
+        #expect(book.settings.nextBagNumber == 4)
+        #expect(book.settings.temperatureUnit == .celsius)
     }
 
     private func draft() -> EntryDraft {
@@ -414,40 +470,42 @@ struct FailedSaveTests {
 
     @Test func aFailedSaveIsRolledBack() throws {
         try withReadOnlyStore { context in
-            context.insert(Equipment(name: "Grinder", brand: "", kind: .grinder))
-            try settings(in: context).nextBagNumber = 9
+            let book = try logbook(in: context)
+            context.insert(Equipment(name: "New grinder", brand: "", kind: .grinder))
+            book.settings.nextBagNumber = 9
+            book.settings.temperatureUnit = .fahrenheit
+            book.bean.name = "Renamed"
+            book.shot.dose = 20
+            book.shot.grinder = book.grinder
             #expect(!context.saveOrRollBack())
-            #expect(!context.hasChanges)
-            let gear = try count(Equipment.self, in: stored(context))
-            let next = try settings(in: stored(context)).nextBagNumber
-            #expect(gear == 0)
-            #expect(next == 4)
+            expectHeldAsStored(book)
+            try expectAgreesWithStore(context)
         }
     }
 
     @Test func aQuietSaveKeepsItsChangesPending() throws {
         try withReadOnlyStore { context in
-            try settings(in: context).nextBagNumber = 9
+            let book = try logbook(in: context)
+            book.settings.nextBagNumber = 9
             context.saveQuietly()
             #expect(context.hasChanges)
-            let next = try settings(in: context).nextBagNumber
-            #expect(next == 9)
+            #expect(book.settings.nextBagNumber == 9)
         }
     }
 
     @Test func aFailedEntrySaveCompletesWithNothingAndSaysSo() throws {
         try withReadOnlyStore { context in
+            let book = try logbook(in: context)
             let saver = EntrySaver(spacing: .zero)
             var completions: [Shot?] = []
-            saver.insert(draft: draft(), source: ResolvedSource(bean: try bean(in: context)), context: context, settings: nil) { completions.append($0) }
+            saver.insert(draft: draft(), source: ResolvedSource(grinder: book.grinder, bean: book.bean), context: context, settings: nil) { completions.append($0) }
 
             #expect(completions.count == 1)
             #expect(completions.allSatisfy { $0 == nil })
             #expect(saver.showsSaveFailed)
             #expect(saver.isBusy)
-            #expect(!context.hasChanges)
-            let shots = try count(Shot.self, in: stored(context))
-            #expect(shots == 1)
+            expectHeldAsStored(book)
+            try expectAgreesWithStore(context)
 
             saver.dismissSaveFailed()
             #expect(!saver.showsSaveFailed)
@@ -459,38 +517,53 @@ struct FailedSaveTests {
     /// handed out again next time.
     @Test func aFailedSaveAfterTheNameAlertKeepsNoBean() throws {
         try withReadOnlyStore { context in
+            let book = try logbook(in: context)
             let saver = EntrySaver(spacing: .zero)
             var completions: [Shot?] = []
-            saver.insert(draft: draft(), source: ResolvedSource(), context: context, settings: try settings(in: context)) { completions.append($0) }
+            saver.insert(draft: draft(), source: ResolvedSource(grinder: book.grinder), context: context, settings: book.settings) { completions.append($0) }
             saver.quickBeanName = "New bag"
             saver.confirmBeanName()
 
             #expect(completions.count == 1 && completions.allSatisfy { $0 == nil })
             #expect(saver.showsSaveFailed)
-            #expect(!context.hasChanges)
-            let beans = try stored(context).fetch(FetchDescriptor<Bean>()).map(\.name)
-            let next = try settings(in: stored(context)).nextBagNumber
-            #expect(beans == ["Kept"])
-            #expect(next == 4)
+            expectHeldAsStored(book)
+            try expectAgreesWithStore(context)
+        }
+    }
+
+    @Test func aFailedEntryDeleteKeepsTheEntry() throws {
+        try withReadOnlyStore { context in
+            let book = try logbook(in: context)
+            context.delete(book.shot)
+            #expect(!context.saveOrRollBack())
+            expectHeldAsStored(book)
+            try expectAgreesWithStore(context)
+        }
+    }
+
+    /// Deleting a bean with entries files them under a new "Unknown" bean;
+    /// when that can't be saved, the entries stay on their bean, not on the
+    /// discarded "Unknown".
+    @Test func aFailedBeanDeleteKeepsTheBeanAndItsEntries() throws {
+        try withReadOnlyStore { context in
+            let book = try logbook(in: context)
+            #expect(!ShotReassignment.deleteBean(book.bean, in: context, settings: book.settings))
+            expectHeldAsStored(book)
+            try expectAgreesWithStore(context)
         }
     }
 
     /// A wipe that can't be saved throws and leaves everything as stored,
-    /// with nothing pending that a later save could commit.
+    /// onboarding done included, with nothing pending that a later save
+    /// could commit.
     @Test func aFailedWipeKeepsEverything() throws {
         try withReadOnlyStore { context in
-            let settings = try settings(in: context)
+            let book = try logbook(in: context)
             #expect(throws: (any Error).self) {
-                try DataWiper.wipe(.everything, in: context, settings: settings)
+                try DataWiper.wipe(.everything, in: context, settings: book.settings)
             }
-            #expect(!context.hasChanges)
-            let shots = try count(Shot.self, in: stored(context))
-            let beans = try count(Bean.self, in: stored(context))
-            let kept = try self.settings(in: stored(context))
-            #expect(shots == 1)
-            #expect(beans == 1)
-            #expect(kept.hasCompletedOnboarding)
-            #expect(kept.nextBagNumber == 4)
+            expectHeldAsStored(book)
+            try expectAgreesWithStore(context)
         }
     }
 
@@ -498,22 +571,86 @@ struct FailedSaveTests {
     /// the sheet closes only after "Couldn't save" is dismissed.
     @Test func aFailedRecipeAnswerWaitsForTheAlert() throws {
         try withReadOnlyStore { context in
-            let shot = try #require(try bean(in: context).shots.first)
+            let book = try logbook(in: context)
             let saver = EntrySaver(spacing: .zero)
             var finished = false
-            saver.finish(shot: shot, draft: draft(), context: context, settings: nil) { finished = true }
+            saver.finish(shot: book.shot, draft: draft(), context: context, settings: nil) { finished = true }
             #expect(saver.recipePrompt?.kind == .save)
 
             saver.answerRecipePrompt(.apply)
             #expect(saver.showsSaveFailed)
             #expect(!finished)
-            #expect(!context.hasChanges)
-            let recipeIsEmpty = try bean(in: stored(context)).recipe.isEmpty
-            #expect(recipeIsEmpty)
+            #expect(book.bean.recipe.isEmpty)
+            expectHeldAsStored(book)
+            try expectAgreesWithStore(context)
 
             saver.dismissSaveFailed()
             #expect(finished)
         }
+    }
+
+    /// The failed saves that matter most, each as the app makes them.
+    enum FailingSave: CaseIterable, Sendable {
+        case entryOnANewBean, beanDelete, fullReset
+    }
+
+    /// What `@Query` hands the screens after a failed save is what is
+    /// stored: no entry that wasn't saved, no deleted bean missing, no
+    /// onboarding after a failed full reset.
+    @Test(arguments: FailingSave.allCases)
+    func queriesShowTheStore(after failure: FailingSave) async throws {
+        let folder = try writeLogbook()
+        do {
+            let container = try openReadOnly(folder)
+            let context = container.mainContext
+            let record = QueryRecord()
+            let window = try TestWindow.show(QueryProbe(record: record), over: container)
+            defer { TestWindow.close(window) }
+            try await TestWindow.settle(window)
+            let book = try logbook(in: context)
+            #expect(record.lines.count == 4)
+
+            switch failure {
+            case .entryOnANewBean:
+                let saver = EntrySaver(spacing: .zero)
+                saver.insert(draft: draft(), source: ResolvedSource(grinder: book.grinder), context: context, settings: book.settings) { _ in }
+                saver.quickBeanName = "New bag"
+                saver.confirmBeanName()
+                #expect(saver.showsSaveFailed)
+            case .beanDelete:
+                #expect(!ShotReassignment.deleteBean(book.bean, in: context, settings: book.settings))
+            case .fullReset:
+                #expect(throws: (any Error).self) {
+                    try DataWiper.wipe(.everything, in: context, settings: book.settings)
+                }
+            }
+            try await TestWindow.settle(window, frames: 5)
+            let kept = try picture(stored(context))
+            #expect(record.lines == kept)
+        }
+        try await TestWindow.settle(nil, frames: 2)
+        try? FileManager.default.removeItem(at: folder)
+    }
+}
+
+/// What `QueryProbe` last drew.
+private final class QueryRecord {
+    var lines: [String] = []
+}
+
+/// A screen reduced to its queries: records what `@Query` hands it on
+/// every redraw, described like `FailedSaveTests.describe`.
+private struct QueryProbe: View {
+    let record: QueryRecord
+    @Query private var shots: [Shot]
+    @Query private var beans: [Bean]
+    @Query private var gear: [Equipment]
+    @Query private var settings: [AppSettings]
+
+    var body: some View {
+        let lines = FailedSaveTests.describe(shots: shots, beans: beans, gear: gear, settings: settings)
+        let _ = record.lines = lines
+        Text(lines.joined(separator: "\n"))
     }
 }
 

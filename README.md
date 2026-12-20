@@ -27,8 +27,8 @@ From the command line, the scripts in `scripts/` build and test the app (details
 
 ```bash
 scripts/gate     # compile the app and both test targets; fails on any warning
-scripts/test     # unit tests
-scripts/uitest   # UI tests on the simulator
+scripts/test     # unit tests on iOS 26 and the newest iOS
+scripts/uitest   # a smoke set of UI tests on the simulator; scripts/uitest all runs every one
 ```
 
 ## Documentation

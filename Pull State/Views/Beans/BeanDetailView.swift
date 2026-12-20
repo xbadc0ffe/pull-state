@@ -296,28 +296,33 @@ struct BeanDetailView: View {
     @ViewBuilder
     private func recipeEditButton(for bean: Bean, method: BrewMethod) -> some View {
         if editingRecipe == method {
+            // Side by side, so the tap areas grow only in height.
             HStack(spacing: 6) {
-                Button("Cancel") {
+                Button {
                     editingRecipe = nil
+                } label: {
+                    Text("Cancel")
+                        .font(PSFont.body(11, weight: .semibold))
+                        .foregroundStyle(palette.inkSoft)
+                        .psHitArea(minHeight: 44)
                 }
-                .font(PSFont.body(11, weight: .semibold))
-                .foregroundStyle(palette.inkSoft)
-                .psExpandedHitArea(11, edges: .vertical)
                 .buttonStyle(.plain)
                 .accessibilityLabel("Cancel \(method.label.lowercased()) recipe edit")
-                Button("Save") {
+                Button {
                     switch method {
                     case .espresso: bean.recipe = draft
                     case .pourOver: bean.pourOverRecipe = poDraft
                     }
                     if context.saveOrRollBack() { editingRecipe = nil } else { saveFailed = true }
+                } label: {
+                    Text("Save")
+                        .font(PSFont.body(11, weight: .bold))
+                        .foregroundStyle(.white)
+                        .padding(.horizontal, 10)
+                        .padding(.vertical, 5)
+                        .background(palette.accent, in: Capsule())
+                        .psHitArea(minHeight: 44)
                 }
-                .font(PSFont.body(11, weight: .bold))
-                .foregroundStyle(.white)
-                .padding(.horizontal, 10)
-                .padding(.vertical, 5)
-                .background(palette.accent, in: Capsule())
-                .psExpandedHitArea(11, edges: .vertical)
                 .buttonStyle(.plain)
                 .accessibilityLabel("Save \(method.label.lowercased()) recipe")
             }
@@ -332,7 +337,7 @@ struct BeanDetailView: View {
                     .padding(.vertical, 5)
                     .background(palette.surface, in: Capsule())
                     .overlay(Capsule().strokeBorder(palette.lineStrong, lineWidth: 0.5))
-                    .psExpandedHitArea(11)
+                    .psHitArea(minWidth: 44, minHeight: 44)
             }
             .buttonStyle(.plain)
             .accessibilityLabel("Edit \(method.label.lowercased()) recipe")

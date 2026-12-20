@@ -364,7 +364,8 @@ struct SettingsRowTests {
 }
 
 /// The photo cache charges each image its decoded size, so its byte limit
-/// bounds memory rather than only the number of images.
+/// bounds memory rather than only the number of images; its keys follow the
+/// bytes; and a thumbnail drops a load cancelled mid-decode.
 struct ThumbnailCacheTests {
     @Test func anImageCostsItsDecodedBytes() async throws {
         let format = UIGraphicsImageRendererFormat()
@@ -390,6 +391,31 @@ struct ThumbnailCacheTests {
         #expect(key == PSThumbnailCache.key(for: Data(photo), maxPixels: 320))
         #expect(key != PSThumbnailCache.key(for: photo, maxPixels: 1700))
         #expect(key != PSThumbnailCache.key(for: edited, maxPixels: 320))
+    }
+
+    /// A thumbnail whose photo changes mid-decode cancels the old load;
+    /// its result must not be shown, or the old photo would paint over the
+    /// new one (or over the placeholder of a photo just removed).
+    @Test func aCancelledLoadShowsNothing() async throws {
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        let jpeg = UIGraphicsImageRenderer(size: CGSize(width: 64, height: 64), format: format).jpegData(withCompressionQuality: 0.8) { ctx in
+            UIColor.brown.setFill()
+            ctx.fill(CGRect(x: 0, y: 0, width: 64, height: 64))
+        }
+        let key = PSThumbnailCache.key(for: jpeg, maxPixels: PSThumbnailCache.thumbPixels)
+        // Runs on the main actor only once this test awaits it: cancelled first.
+        let stale = Task { await PSPhotoThumb.image(data: jpeg, key: key, fallback: nil, fallbackKey: nil, maxPixels: PSThumbnailCache.thumbPixels) }
+        stale.cancel()
+        #expect(await stale.value == .cancelled)
+
+        let current = await PSPhotoThumb.image(data: jpeg, key: key, fallback: nil, fallbackKey: nil, maxPixels: PSThumbnailCache.thumbPixels)
+        guard case .show(let image) = current else {
+            Issue.record("an uncancelled load was dropped")
+            return
+        }
+        #expect(image != nil)
+        #expect(await PSPhotoThumb.image(data: nil, key: nil, fallback: nil, fallbackKey: nil, maxPixels: 320) == .show(nil))
     }
 }
 

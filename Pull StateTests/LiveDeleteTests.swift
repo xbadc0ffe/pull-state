@@ -2,7 +2,6 @@ import Foundation
 import SwiftData
 import SwiftUI
 import Testing
-import UIKit
 @testable import Pull_State
 
 /// Deleting while the real UI is on screen. 1.5 build 202610302343 crashed
@@ -61,16 +60,6 @@ struct LiveDeleteTests {
         return Fixture(folder: folder, container: container, settings: settings, machine: machine, bean: bean, shot: shot)
     }
 
-    /// Lets SwiftUI catch up: `frames` short run-loop turns, each followed by
-    /// a layout pass, so the screens draw (or redraw after a delete) now
-    /// rather than whenever the test happens to wait.
-    private func settle(_ window: UIWindow?, frames: Int = 3) async throws {
-        for _ in 0..<frames {
-            try await Task.sleep(for: .milliseconds(10))
-            window?.layoutIfNeeded()
-        }
-    }
-
     /// Shows the app's root view over a new fixture in its own window (every
     /// tab stays mounted, so all four draw their cards), runs `delete`, lets
     /// the screens redraw, then runs `check`. The window and the container
@@ -81,22 +70,14 @@ struct LiveDeleteTests {
         do {
             let fixture = try makeFixture()
             folder = fixture.folder
-            let scene = try #require(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
-            let window = UIWindow(windowScene: scene)
-            defer {
-                window.isHidden = true
-                window.rootViewController = nil
-            }
-            window.rootViewController = UIHostingController(
-                rootView: RootView().environment(StoreManager()).modelContainer(fixture.container)
-            )
-            window.makeKeyAndVisible()
-            try await settle(window)
+            let window = try TestWindow.show(RootView().environment(StoreManager()), over: fixture.container)
+            defer { TestWindow.close(window) }
+            try await TestWindow.settle(window)
             try delete(fixture)
-            try await settle(window)
+            try await TestWindow.settle(window)
             try check(fixture)
         }
-        try await settle(nil, frames: 2)
+        try await TestWindow.settle(nil, frames: 2)
         try? FileManager.default.removeItem(at: folder)
     }
 

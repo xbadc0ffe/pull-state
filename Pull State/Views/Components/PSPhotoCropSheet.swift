@@ -12,8 +12,8 @@ import UIKit
 ///
 /// Geometry model: at `scale = 1` the image is rendered so its **shorter**
 /// edge equals the on-screen crop side, fully covering the outline in one
-/// dimension and overflowing in the other. `minScale = 1`; users can zoom up
-/// to `maxScale = 6`. Drag offsets are clamped so the outline never escapes
+/// dimension and overflowing in the other. The zoom runs from 1 up
+/// to `maxScale` (6). Drag offsets are clamped so the outline never escapes
 /// the image — keeping the crop fully populated.
 struct PSPhotoCropSheet: View {
     let sourceImage: UIImage

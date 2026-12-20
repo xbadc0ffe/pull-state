@@ -259,7 +259,7 @@ The unit tests (Swift Testing, `Pull StateTests/`) cover the rules, one file per
 | `GuidedInputTests` | hold-and-slide maths (`DragAdjuster`), typed-value parsing, the stopwatch's time format and arcs |
 | `EntryDraftTests` | draft → `Shot` for both methods, timeline times to 0.1 s, `applyRating`, recipe-prompt payloads |
 | `EntrySaverTests` | the two-stage save, the bean-name prompt, when recipe prompts ask; failed saves (a read-only store): rolled back, nothing reported as saved, "Couldn't save" shown; Manual Log's starting values |
-| `ManualLogTests` | Manual Log's save-once and ask-before-discarding rules (`ManualLogSession`), out-of-range values kept exactly, slider readouts writing as typed, pour-count changes (bloom water at or below pour 1) |
+| `ManualLogTests` | Manual Log's save-once, ask-before-discarding and no-reload-while-saving rules (`ManualLogSession`), out-of-range values kept exactly, slider readouts writing as typed, pour-count changes (bloom water at or below pour 1) |
 | `SourceSelectionTests` | Source card pre-selection and resolving |
 | `BeanFormTests` | which recipe cards a bean shows (`RecipeCards`); the bean forms' draft (trimming, "Untitled", unset roast and process, untouched fields kept) |
 | `HardwareFormTests` | the hardware forms' draft (trimming, default name, untouched fields kept), the backfill offer's wording, filing a new item under its kind |

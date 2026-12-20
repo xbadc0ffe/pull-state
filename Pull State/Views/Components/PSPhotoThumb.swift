@@ -85,17 +85,41 @@ struct PSPhotoThumb: View {
         }
     }
 
-    /// The photo, or else the fallback, from the cache or decoded.
+    /// Shows the photo, or else the fallback, unless the load was cancelled.
     private func load() async {
         let keys = currentKeys()
-        let cache = PSThumbnailCache.shared
-        if let data, let key = keys.primary,
-           let image = await cache.image(for: data, key: key, maxPixels: maxPixels) {
+        if case .show(let image) = await Self.image(data: data, key: keys.primary, fallback: fallback,
+                                                    fallbackKey: keys.fallback, maxPixels: maxPixels) {
             decoded = image
-        } else if let fallback, let key = keys.fallback {
-            decoded = await cache.image(for: fallback, key: key, maxPixels: maxPixels)
-        } else {
-            decoded = nil
         }
+    }
+
+    /// What a load found.
+    enum Loaded: Equatable {
+        /// The image to show; nil shows the placeholder.
+        case show(UIImage?)
+        /// The task was cancelled during a decode: the source changed (or the
+        /// view went away), so the result is stale and must not be shown.
+        case cancelled
+    }
+
+    /// The photo, or else the fallback, from the cache or decoded. A decode
+    /// runs on after its task is cancelled, so the result is checked: a
+    /// slow decode of a photo just removed or replaced never paints over
+    /// what the slot shows now.
+    static func image(data: Data?, key: NSString?, fallback: Data?, fallbackKey: NSString?,
+                      maxPixels: CGFloat) async -> Loaded {
+        let cache = PSThumbnailCache.shared
+        if let data, let key {
+            let image = await cache.image(for: data, key: key, maxPixels: maxPixels)
+            if Task.isCancelled { return .cancelled }
+            if let image { return .show(image) }
+        }
+        if let fallback, let fallbackKey {
+            let image = await cache.image(for: fallback, key: fallbackKey, maxPixels: maxPixels)
+            if Task.isCancelled { return .cancelled }
+            return .show(image)
+        }
+        return .show(nil)
     }
 }

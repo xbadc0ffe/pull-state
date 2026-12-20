@@ -271,7 +271,7 @@ The unit tests (Swift Testing, `Pull StateTests/`) cover the rules, one file per
 | `OnboardingSetupTests` | what finishing onboarding saves: trimmed names, hardware only for the picked methods, a bag number only for a saved bean, the Log method, nothing saved twice |
 | `PSFlowLayoutTests` | the tag-cloud layout: lines fill before wrapping, an oversized item gets its own line, the measured size is the drawn size |
 | `PhotoCropTests` | the crop step's photo maths: preparing a picked or captured photo (downsampled once, upright), the square to cut, the stored 1200 px JPEG |
-| `ModelAndFormatTests` | `Recipe` Codable, temperature conversion, hardware catalogue, formatters (entry counts included), shot pour data, model helpers (ratio, bean ratings and methods, `countNoun`), typed numbers, bag numbers, the settings row, the photo cache's cost |
+| `ModelAndFormatTests` | `Recipe` Codable, temperature conversion, hardware catalogue, formatters (entry counts included), shot pour data, model helpers (ratio, bean ratings and methods, `countNoun`), typed numbers, bag numbers, the settings row, the photo cache's key (every byte) and cost, a thumbnail dropping a load cancelled mid-decode |
 | `ShotCSVTests` | the CSV export's format and file |
 | `ReassignmentAndWipeTests` | re-filing entries, "Unknown" clean-up, backfill, bean delete, every wipe scope (in-memory store) |
 | `LiveDeleteTests` | wipes and deletes under the real `RootView` in a window over an on-disk store with photos |

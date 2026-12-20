@@ -116,6 +116,30 @@ struct ManualLogSessionTests {
         #expect(s.closeAction(draft: again, selection: selection) == .confirm)
     }
 
+    /// The numbers load once per bean and recipe, and never once Save was
+    /// tapped: the save itself changes the key (here the bean the name
+    /// prompt creates), and the form behind the recipe prompt keeps showing
+    /// what was saved.
+    @Test func aSaveUnderWayReloadsNothing() {
+        var s = ManualLogSession()
+        let noBean = BeanRecipeKey(bean: nil, method: .pourOver)
+        #expect(s.beanChanged(to: noBean) == .reload)
+        #expect(s.beanChanged(to: noBean) == .followBean)
+
+        let quickAdded = Bean(name: "Quick", bagNumber: 1, roaster: "", singleOrigin: false, process: .washed, roast: .light)
+        container.mainContext.insert(quickAdded)
+        let quickKey = BeanRecipeKey(bean: quickAdded, method: .pourOver)
+        let began = s.beginSave()
+        #expect(began)
+        #expect(s.beanChanged(to: quickKey) == .ignore)
+
+        // Cancelled: the bean is as it was, so nothing reloads; a later pick
+        // does.
+        s.saveCancelled()
+        #expect(s.beanChanged(to: noBean) == .followBean)
+        #expect(s.beanChanged(to: quickKey) == .reload)
+    }
+
     @Test func saveRunsOnceAndACancelledBeanNameAllowsItAgain() {
         var s = opened()
         let first = s.beginSave()

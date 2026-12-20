@@ -145,7 +145,7 @@ The state lives in one `GuidedBrewModel` per sheet (`Views/Guided/`), created wh
 
 **Closing.** While nothing differs from how the form opened, Cancel or a swipe down closes at once. Once anything was entered or changed (a value, time, rating field, note, photo, the date or the source), swipe-to-dismiss is off and Cancel or a swipe attempt (`SheetDismissGuard`, WIKI.md §6.4) asks **"Discard this shot?"** / **"Discard this brew?"** with "Everything entered so far will be lost." and the buttons **Discard** / **Keep Editing**. While a save is under way, close attempts are ignored. The rules are a plain value, `ManualLogSession`.
 
-Starting values come from the effective bean's recipe, with the starter values filling the gaps (§3.1.4); they load on open and again whenever the effective bean or its recipe changes (§3.1.4). Times, the rating, notes and the photo are never touched by a reload. A reload on an untouched form becomes its new starting point, so closing still doesn't ask. Values are taken as they are: a recipe's 6 bar pre-infusion shows as 6.0 with the slider's thumb pinned at the end of its track, and is saved unchanged.
+Starting values come from the effective bean's recipe, with the starter values filling the gaps (§3.1.4); they load on open and again whenever the effective bean or its recipe changes (§3.1.4), until Save is tapped: the bean the name prompt creates, or a recipe the recipe prompt writes, leaves the form as it was saved. Times, the rating, notes and the photo are never touched by a reload. A reload on an untouched form becomes its new starting point, so closing still doesn't ask. Values are taken as they are: a recipe's 6 bar pre-infusion shows as 6.0 with the slider's thumb pinned at the end of its track, and is saved unchanged.
 
 **Keyboard.** The form closes the keyboard when it scrolls and on any tap (`dismissKeyboard()`, WIKI.md §6.5). Single-line fields select their content on focus (§5.4).
 
@@ -175,7 +175,7 @@ How the pour over plan fills in (`PourOverPlan.suggested`):
 - **Pour end times:** the recipe's when it has one per pour; else spread evenly from the end of the bloom so the last pour ends at 2:30, later when each pour wouldn't get at least 15 s to pour plus 15 s to wait (`minPourTime` + `pourWait`): after a 45 s bloom, 3 pours end at 2:30, 4 at 2:45, 5 at 3:15 and 6 at 3:45.
 - **Total brew time:** the recipe's, else 3:15 or 15 s after the last pour's end, whichever is later.
 
-The suggestions follow the effective bean and its recipe for the method being logged (`BeanRecipeKey`): picking another bean, or editing the recipe from View Recipe (§3.7), reloads them. In the guided flow that happens only until the clock starts; after that, changing the bean on Review only changes where the entry is filed. Manual Log reloads at any time. A reload changes only the dialled-in numbers, never times, the rating, notes or the photo, and an edit to the other method's recipe reloads nothing.
+The suggestions follow the effective bean and its recipe for the method being logged (`BeanRecipeKey`): picking another bean, or editing the recipe from View Recipe (§3.7), reloads them. In the guided flow that happens only until the clock starts; after that, changing the bean on Review only changes where the entry is filed. Manual Log reloads at any time until Save is tapped. A reload changes only the dialled-in numbers, never times, the rating, notes or the photo, and an edit to the other method's recipe reloads nothing.
 
 #### 3.1.5 Saving and recipe prompts
 

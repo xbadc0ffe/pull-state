@@ -92,7 +92,7 @@ struct FilterSheet: View {
                             Text("Clear all")
                                 .font(PSFont.body(13, weight: .semibold))
                                 .foregroundStyle(palette.ink)
-                                .frame(maxWidth: .infinity)
+                                .padding(.horizontal, 20)
                                 .padding(.vertical, 12)
                                 .background(palette.surface, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
                                 .overlay(
@@ -101,6 +101,9 @@ struct FilterSheet: View {
                                 )
                         }
                         .buttonStyle(.plain)
+                        // Its own width: Apply, ahead in layout priority,
+                        // took the whole row and left this button 0 pt wide.
+                        .fixedSize()
 
                         Button(action: onClose) {
                             Text("Apply")

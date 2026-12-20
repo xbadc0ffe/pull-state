@@ -1,5 +1,23 @@
 #!/bin/zsh
-# Usage: scripts/uitest [Suite[/test]]
-# Runs the UI tests (Pull StateUITests), or only the ones named, e.g.
-# scripts/uitest GuidedEspressoUITests. Same as scripts/test --ui.
-exec "${0:A:h}/test" --ui "$@"
+# Usage: scripts/uitest [all | Suite[/test] ...]
+# Runs the UI tests (Pull StateUITests) through scripts/test --ui. With no
+# argument it runs the smoke set below: one test per kind of touch control
+# (sliders, steppers, hold-and-slide tiles, the stopwatch, pickers, the back
+# swipe, the LOG menu), a few minutes. "all" runs every UI test; Suites or
+# Suite/tests named run only those.
+smoke=(
+    ManualLogUITests/testPourOverEveryControlThenSave
+    ManualLogUITests/testTypedValueKeptWhenSavingFromTheKeyboard
+    GuidedEspressoUITests/testControlsPageByPage
+    GuidedPourOverUITests/testDialInAndTimedPageControls
+    HistoryUITests/testCancelAndBackSwipe
+    BeansUITests/testBeanPageRecipesAndEdit
+    LogTabUITests/testTabsAndTheLogMethodMenu
+)
+if [[ ${1:-} == all ]]; then
+    exec "${0:A:h}/test" --ui
+elif (( $# )); then
+    exec "${0:A:h}/test" --ui "$@"
+else
+    exec "${0:A:h}/test" --ui "${smoke[@]}"
+fi

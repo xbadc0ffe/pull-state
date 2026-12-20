@@ -4,8 +4,9 @@
 // builds only. With `-uiTestStore` the app runs on an in-memory store seeded
 // with a small, fixed logbook, so every UI test starts from the same state
 // and never reads or writes the store on disk. `-uiTestPourOver` opens the
-// Log tab on pour over instead of espresso. Release builds get a stub that
-// always returns nil, so none of this ships.
+// Log tab on pour over instead of espresso. `-uiTestFreshInstall` leaves the
+// in-memory store empty, as on a first launch, so onboarding shows. Release
+// builds get a stub that always returns nil, so none of this ships.
 import Foundation
 import SwiftData
 
@@ -14,16 +15,20 @@ enum UITestSupport {
     #if DEBUG
     static let storeArgument = "-uiTestStore"
     static let pourOverArgument = "-uiTestPourOver"
+    static let freshInstallArgument = "-uiTestFreshInstall"
 
-    /// An in-memory container with the demo logbook when the app was
-    /// launched with `-uiTestStore`; nil otherwise.
+    /// An in-memory container when the app was launched with `-uiTestStore`
+    /// (the demo logbook) or `-uiTestFreshInstall` (empty); nil otherwise.
     static func container() -> ModelContainer? {
         let arguments = ProcessInfo.processInfo.arguments
-        guard arguments.contains(storeArgument) else { return nil }
+        let fresh = arguments.contains(freshInstallArgument)
+        guard fresh || arguments.contains(storeArgument) else { return nil }
         let schema = PullStateSchema.schema
         let config = ModelConfiguration(schema: schema, isStoredInMemoryOnly: true)
         guard let container = try? ModelContainer(for: schema, configurations: [config]) else { return nil }
-        seed(container.mainContext, pourOver: arguments.contains(pourOverArgument))
+        if !fresh {
+            seed(container.mainContext, pourOver: arguments.contains(pourOverArgument))
+        }
         return container
     }
 

@@ -77,4 +77,53 @@ nonisolated final class GuidedEspressoUITests: XCTestCase {
         PullStateApp.openHistory(app)
         XCTAssertTrue(Touch.appears(app.staticTexts["3 SHOTS · 1 BREW"]), "History does not count the new shot")
     }
+
+    /// The recipe prompts after a guided shot, with the answers Manual
+    /// Log's test doesn't give: Skip leaves Plain Bag without a recipe;
+    /// Update Recipe writes a 5-star shot's other yield into Black Gold's.
+    @MainActor
+    func testRecipePromptsAfterAGuidedShot() {
+        let app = PullStateApp.launch()
+        PullStateApp.startGuided(app, pourOver: false)
+        PullStateApp.pick("Plain Bag", in: "Beans", app: app)
+        pullAndRate(app, yield: nil)
+        let save = app.alerts["Save recipe?"]
+        XCTAssertTrue(Touch.appears(save), "No \"Save recipe?\" for a bean without a recipe")
+        save.buttons["Skip"].tap()
+        PullStateApp.tab("Beans", in: app)
+        PullStateApp.tap(PullStateApp.row("BEAN, Plain Bag", in: app), "Plain Bag row")
+        XCTAssertTrue(Touch.appears(app.buttons["Add espresso recipe"]), "Skip gave Plain Bag a recipe")
+        app.buttons["Back"].firstMatch.tap()
+
+        PullStateApp.tab("Log", in: app)
+        PullStateApp.startGuided(app, pourOver: false)
+        // The sheets start on the newest entry's bean, now Plain Bag.
+        PullStateApp.pick("Black Gold", in: "Beans", app: app)
+        pullAndRate(app, yield: "45")
+        let adjust = app.alerts["Adjust recipe?"]
+        XCTAssertTrue(Touch.appears(adjust), "No \"Adjust recipe?\" for a best shot off the recipe")
+        adjust.buttons["Update Recipe"].tap()
+        PullStateApp.tab("Beans", in: app)
+        PullStateApp.tap(PullStateApp.row("BEAN, Black Gold", in: app), "Black Gold row")
+        XCTAssertTrue(Touch.appears(app.staticTexts["45"]), "Update Recipe did not write the new yield")
+    }
+
+    /// From Setup to the saved shot: the pull timed by taps, `yield` typed
+    /// on Result when given, five stars.
+    @MainActor
+    private func pullAndRate(_ app: XCUIApplication, yield: String?) {
+        PullStateApp.next(to: "Dial In", in: app)
+        PullStateApp.next(to: "Prep", in: app)
+        PullStateApp.next(to: "Pull", in: app)
+        PullStateApp.startTimer(app)
+        PullStateApp.tapTimer(until: "Result", in: app)
+        if let yield {
+            Touch.assertTypedValue(Touch.element("guided.result.yield", in: app), alertTitle: "Yield", text: yield, expected: yield, in: app)
+        }
+        PullStateApp.next(to: "Review", in: app)
+        app.buttons["SAVE SHOT"].tap()
+        PullStateApp.waitForPage("Rate", in: app)
+        Touch.assertStarsRate(5, in: app)
+        app.buttons["SAVE"].tap()
+    }
 }

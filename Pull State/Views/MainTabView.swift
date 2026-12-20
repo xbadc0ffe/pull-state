@@ -93,8 +93,7 @@ struct MainTabView: View {
         .environment(\.psTempUnit, settings.temperatureUnit)
         .sheet(isPresented: $showAbout) {
             AboutSheet(settings: settings)
-                .environment(\.psPalette, palette)
-                .environment(\.psTempUnit, settings.temperatureUnit)
+                .psSheetEnvironment(palette, settings.temperatureUnit)
                 .presentationDetents([.large])
                 .presentationDragIndicator(.visible)
                 .presentationBackground(palette.surface)

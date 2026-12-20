@@ -1,35 +1,55 @@
 #!/bin/zsh
-# Usage: scripts/test [--ui] [Suite[/test]]
-# Runs the unit tests (Pull StateTests) on the newest iOS simulator, or with
-# --ui the UI tests (Pull StateUITests; scripts/uitest is the short form) on
-# iOS 26, the owner's phone, when it is installed. Each runs on this project's
-# own simulator (scripts/simulator). A Suite or Suite/test narrows the run.
-# Prints failures and a one-line result; full log in build/test.log or
-# build/uitest.log.
+# Usage: scripts/test [--ui] [Suite[/test] ...]
+# Runs the unit tests (Pull StateTests) on iOS 26, the owner's phone, and on
+# the newest iOS, one after the other (once when they are the same runtime).
+# With --ui it runs the UI tests instead (Pull StateUITests; scripts/uitest
+# is the short form, and picks the smoke or the full set) on iOS 26 only,
+# or the newest iOS when no 26 is installed. PS_RUNTIMES="26 27" picks the
+# iOS majors instead. Each runs on this project's own
+# simulator for that runtime (scripts/simulator). Suites or Suite/tests
+# named narrow the run. Prints failures and one result line per runtime; full
+# logs in build/<test|uitest>-<runtime>.log.
 set -u
 cd "${0:A:h}/.." || exit 1
-target="Pull StateTests" kind=test major=
-if [[ ${1:-} == --ui ]]; then target="Pull StateUITests" kind=uitest major=26; shift; fi
-only=$target${1:+/$1}
+target="Pull StateTests" kind=test majors=(26 "")
+if [[ ${1:-} == --ui ]]; then target="Pull StateUITests" kind=uitest majors=(26); shift; fi
+[[ -n ${PS_RUNTIMES:-} ]] && majors=(${=PS_RUNTIMES})
+# Each Suite or Suite/test named narrows the run to it; none runs them all.
+only=(-only-testing:"$target")
+(( $# )) && only=(${@/#/-only-testing:$target/})
 mkdir -p build
-log=build/$kind.log
-udid=$(scripts/simulator $major) || exit 1
-start=$SECONDS
-# Boot and wait: a test runner launched while the simulator is still booting
-# can be refused ("Application failed preflight checks").
-xcrun simctl bootstatus "$udid" -b > /dev/null || exit 1
-xcodebuild test -scheme "Pull State" -destination "id=$udid" \
-    -derivedDataPath build/DerivedData -parallel-testing-enabled NO \
-    -collect-test-diagnostics never -only-testing:"$only" > $log 2>&1
-rc=$?
-count=$(grep -oE 'Test run with [0-9]+ tests?|Executed [0-9]+ tests?' $log | grep -v 'Executed 0 ' | tail -1)
-if (( rc == 0 )); then
-    echo "$kind: passed, ${count:-no tests found} ($(( SECONDS - start )) s)"
-    exit 0
-fi
-# Compiler errors, failed tests (Swift Testing ✘, XCTest "failed") and the
-# reason xcodebuild gives when the run itself failed.
-grep -E '^✘|Test Case .* failed|:[0-9]+(:[0-9]+)?: (error|warning): |^(xcodebuild: )?error: ' $log | sort -u | head -30
-awk '/^Testing failed:/{p=1} p && /^$/{exit} p' $log | cut -c1-300
-echo "$kind: FAILED (see $log)"
-exit 1
+
+# One simulator per runtime; "newest" may be iOS 26 itself.
+udids=()
+for major in "${majors[@]}"; do
+    udid=$(scripts/simulator $major) || exit 1
+    (( ${udids[(Ie)$udid]} )) || udids+=($udid)
+done
+
+failed=0
+for udid in $udids; do
+    runtime=$(xcrun simctl list devices -j | jq -r --arg u "$udid" \
+        '.devices | to_entries[] | select(any(.value[]; .udid == $u)) | .key')
+    runtime=${runtime##*.}
+    log=build/$kind-$runtime.log
+    start=$SECONDS
+    # Boot and wait: a test runner launched while the simulator is still
+    # booting can be refused ("Application failed preflight checks").
+    xcrun simctl bootstatus "$udid" -b > /dev/null || exit 1
+    xcodebuild test -scheme "Pull State" -destination "id=$udid" \
+        -derivedDataPath build/DerivedData -parallel-testing-enabled NO \
+        -collect-test-diagnostics never "${only[@]}" > $log 2>&1
+    rc=$?
+    count=$(grep -oE 'Test run with [0-9]+ tests?|Executed [0-9]+ tests?' $log | grep -v 'Executed 0 ' | tail -1)
+    if (( rc == 0 )); then
+        echo "$kind ($runtime): passed, ${count:-no tests found} ($(( SECONDS - start )) s)"
+        continue
+    fi
+    failed=1
+    # Compiler errors, failed tests (Swift Testing ✘, XCTest "failed") and
+    # the reason xcodebuild gives when the run itself failed.
+    grep -E '^✘|Test Case .* failed|:[0-9]+(:[0-9]+)?: (error|warning): |^(xcodebuild: )?error: ' $log | sort -u | head -30
+    awk '/^Testing failed:/{p=1} p && /^$/{exit} p' $log | cut -c1-300
+    echo "$kind ($runtime): FAILED (see $log)"
+done
+exit $failed

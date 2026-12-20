@@ -6,16 +6,12 @@ import Testing
 /// History's filters (`HistoryFilters`): what each filter matches, the
 /// badge count, Clear all, picking a method and dropping filters that can
 /// no longer match.
-@MainActor
 struct HistoryFiltersTests {
     private let container: ModelContainer
     private var context: ModelContext { container.mainContext }
 
     init() throws {
-        container = try ModelContainer(
-            for: PullStateSchema.schema,
-            configurations: ModelConfiguration(isStoredInMemoryOnly: true)
-        )
+        container = try TestStore.inMemory()
     }
 
     private func shot(_ method: BrewMethod = .espresso, rating: Int = 0, tags: [TastingTag] = [],

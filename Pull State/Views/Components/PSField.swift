@@ -62,8 +62,9 @@ struct PSValueText: View {
 }
 
 /// A borderless text field for form rows, styled like `PSValueText` and
-/// right-aligned by default.
+/// right-aligned by default. `label` is the row's name, for VoiceOver.
 struct PSTextInput: View {
+    let label: String
     @Binding var text: String
     var placeholder: String = ""
     var mono: Bool = false
@@ -76,5 +77,6 @@ struct PSTextInput: View {
             .foregroundStyle(palette.ink)
             .multilineTextAlignment(alignment)
             .textFieldStyle(.plain)
+            .accessibilityLabel(label)
     }
 }

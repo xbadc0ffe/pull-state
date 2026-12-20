@@ -1,3 +1,7 @@
+// BeanForm.swift
+//
+// The bean forms' rules as plain values (which recipe cards show, the
+// draft both bean forms save), so they are unit-tested in `BeanFormTests`.
 import Foundation
 
 /// Which recipe cards a bean shows, and which "+ … recipe" buttons stand in

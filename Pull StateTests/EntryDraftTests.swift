@@ -11,22 +11,7 @@ struct EntryDraftTests {
     private var context: ModelContext { container.mainContext }
 
     init() throws {
-        container = try ModelContainer(
-            for: Shot.self, Bean.self, Equipment.self, AppSettings.self,
-            configurations: ModelConfiguration(isStoredInMemoryOnly: true)
-        )
-    }
-
-    private func bean() -> Bean {
-        let b = Bean(name: "Black Gold", bagNumber: 1, roaster: "Onyx", singleOrigin: true, process: .washed, roast: .light)
-        context.insert(b)
-        return b
-    }
-
-    private func gear(_ kind: EquipmentKind, _ name: String) -> Equipment {
-        let e = Equipment(name: name, brand: "", kind: kind)
-        context.insert(e)
-        return e
+        container = try TestStore.inMemory()
     }
 
     private func fetchOne() throws -> Shot {
@@ -181,10 +166,10 @@ struct EntryDraftTests {
         d.notes = "Juicy"
         d.usedPaperFilter = true // espresso-only, must not leak
         d.yield = 36             // likewise
-        let b = bean()
-        let brewer = gear(.brewer, "Stagg [XF] Dripper")
-        let grinder = gear(.grinder, "J-Ultra")
-        let machine = gear(.machine, "Flair 58")
+        let b = context.insertBean()
+        let brewer = context.insertGear(.brewer, "Stagg [XF] Dripper")
+        let grinder = context.insertGear(.grinder, "J-Ultra")
+        let machine = context.insertGear(.machine, "Flair 58")
         context.insert(d.makeShot(bean: b, machine: machine, grinder: grinder, brewer: brewer))
         try context.save()
 
@@ -235,9 +220,9 @@ struct EntryDraftTests {
         d.bloomWater = 40    // likewise
         d.pours = [PourStep(weight: 300)]
         d.rating = 5
-        let b = bean()
-        let brewer = gear(.brewer, "V60")
-        let machine = gear(.machine, "Flair 58")
+        let b = context.insertBean()
+        let brewer = context.insertGear(.brewer, "V60")
+        let machine = context.insertGear(.machine, "Flair 58")
         context.insert(d.makeShot(bean: b, machine: machine, grinder: nil, brewer: brewer))
         try context.save()
 
@@ -266,14 +251,14 @@ struct EntryDraftTests {
 
     @Test func espressoWithoutTheTimerStoresZeroTimes() {
         let d = EntryDraft.from(plan: EspressoPlan.suggested(recipe: Recipe()))
-        let s = d.makeShot(bean: bean(), machine: nil, grinder: nil, brewer: nil)
+        let s = d.makeShot(bean: context.insertBean(), machine: nil, grinder: nil, brewer: nil)
         #expect(s.preInfusion == 0)
         #expect(s.pull == 0)
     }
 
     @Test func applyRatingUpdatesOnlyTheRatingPart() throws {
         let saved = timedPourOverDraft()
-        let shot = saved.makeShot(bean: bean(), machine: nil, grinder: nil, brewer: nil)
+        let shot = saved.makeShot(bean: context.insertBean(), machine: nil, grinder: nil, brewer: nil)
         context.insert(shot)
         try context.save()
         #expect(shot.rating == 0)
@@ -302,7 +287,7 @@ struct EntryDraftTests {
 
     @Test func applyRatingNeverGivesAnEspressoAStrength() {
         let espresso = EntryDraft.from(plan: EspressoPlan.suggested(recipe: Recipe()))
-        let shot = espresso.makeShot(bean: bean(), machine: nil, grinder: nil, brewer: nil)
+        let shot = espresso.makeShot(bean: context.insertBean(), machine: nil, grinder: nil, brewer: nil)
         var rated = espresso
         rated.strength = .heavy
         rated.rating = 3

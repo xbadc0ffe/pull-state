@@ -73,14 +73,17 @@ final class GuidedBrewModel: Identifiable {
     /// Review shows editable rows.
     var isEditingReview = false
     var showsDiscardConfirm = false
-    let saver = EntrySaver()
+    let saver: EntrySaver
 
     /// The bean and recipe the suggestions were loaded from; nil before.
     @ObservationIgnored private var loadedKey: BeanRecipeKey?
     @ObservationIgnored private var finishing = false
 
-    init(method: BrewMethod) {
+    /// `saver` is the app's own unless a test passes one with no alert
+    /// spacing, so a run doesn't wait on the clock.
+    init(method: BrewMethod, saver: EntrySaver = EntrySaver()) {
         self.method = method
+        self.saver = saver
         let pourOver = PourOverPlan.suggested(recipe: PourOverRecipe())
         let espresso = EspressoPlan.suggested(recipe: Recipe())
         pourOverRecipePlan = pourOver

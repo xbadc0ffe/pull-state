@@ -19,7 +19,8 @@ final class PSThumbnailCache: Sendable {
 
     /// Longest edge, in pixels, for list/picker thumbnails (covers 78 pt @3x).
     static let thumbPixels: CGFloat = 320
-    /// Longest edge for the square hero photo on detail screens (560 pt @3x).
+    /// Longest edge for the square hero photo on detail screens (the
+    /// content column's width, `PSContentColumn.maxWidth`, @3x).
     static let heroPixels: CGFloat = 1700
 
     /// Most decoded images kept, and their total size in bytes (a 320 px
@@ -43,7 +44,9 @@ final class PSThumbnailCache: Sendable {
     /// every redraw.
     nonisolated static func key(for data: Data, maxPixels: CGFloat) -> NSString {
         var hasher = Hasher()
-        hasher.combine(data)
+        // The bytes themselves: on iOS 26, `Data`'s own hash reads only its
+        // length and first 80 bytes, which every JPEG the crop writes shares.
+        data.withUnsafeBytes { hasher.combine(bytes: $0) }
         return "\(hasher.finalize())-\(Int(maxPixels))" as NSString
     }
 

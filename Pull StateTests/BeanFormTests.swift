@@ -55,16 +55,12 @@ struct RecipeCardsTests {
 /// The bean forms' draft (`BeanFormDraft`): Add Bean's starting values,
 /// trimming and the "Untitled" fallback, and Bean edit writing back only
 /// what changed.
-@MainActor
 struct BeanFormDraftTests {
     private let container: ModelContainer
     private var context: ModelContext { container.mainContext }
 
     init() throws {
-        container = try ModelContainer(
-            for: PullStateSchema.schema,
-            configurations: ModelConfiguration(isStoredInMemoryOnly: true)
-        )
+        container = try TestStore.inMemory()
     }
 
     @Test func aNewBeanIsTrimmedAndABlankNameIsUntitled() {

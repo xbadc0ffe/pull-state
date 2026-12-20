@@ -49,6 +49,18 @@ nonisolated enum BeanProcess: String, CaseIterable, Codable, Identifiable, Senda
     case other = "Other"
 
     var id: String { rawValue }
+
+    /// The name on screen. The raw value is the stored form and never
+    /// changes; this can.
+    var label: String {
+        switch self {
+        case .washed: "Washed"
+        case .natural: "Natural"
+        case .honey: "Honey"
+        case .wetHulled: "Wet Hulled"
+        case .other: "Other"
+        }
+    }
 }
 
 /// How a `Shot` was brewed. Every entry logged before pour over existed is

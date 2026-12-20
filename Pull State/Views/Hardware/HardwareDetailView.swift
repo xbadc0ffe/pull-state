@@ -88,7 +88,7 @@ struct HardwareDetailView: View {
             VStack(alignment: .leading, spacing: 14) {
                 photoView(for: item)
 
-                if let draft = Binding($edit)?.value {
+                if let draft = $edit.psUnwrapped()?.value {
                     editFields(for: item, draft: draft)
                 } else {
                     viewFields(for: item)
@@ -103,7 +103,7 @@ struct HardwareDetailView: View {
 
     @ViewBuilder
     private func photoView(for item: Equipment) -> some View {
-        if let draft = Binding($edit)?.value {
+        if let draft = $edit.psUnwrapped()?.value {
             PSEditablePhotoHeader(data: draft.photoData, label: item.kind.singular.uppercased())
         } else {
             PSPhotoThumb(data: item.photo, label: item.kind.singular.uppercased(), radius: 14, hero: true)
@@ -160,10 +160,10 @@ struct HardwareDetailView: View {
             PSCard {
                 VStack(spacing: 0) {
                     PSField(label: "Name") {
-                        PSTextInput(text: draft.name, placeholder: item.kind.examplePlaceholder, alignment: .trailing)
+                        PSTextInput(label: "Name", text: draft.name, placeholder: item.kind.examplePlaceholder, alignment: .trailing)
                     }
                     PSField(label: "Brand", last: true) {
-                        PSTextInput(text: draft.brand, placeholder: item.kind.exampleBrandPlaceholder, alignment: .trailing)
+                        PSTextInput(label: "Brand", text: draft.brand, placeholder: item.kind.exampleBrandPlaceholder, alignment: .trailing)
                     }
                 }
             }

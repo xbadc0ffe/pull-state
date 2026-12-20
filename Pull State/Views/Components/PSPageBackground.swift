@@ -8,7 +8,7 @@ struct PSPageBackground: View {
     var body: some View {
         ZStack {
             palette.page
-            // Warm radial wash, mirrors the body::before noise from the prototype
+            // A warm wash top left and a deep one bottom right give the page depth.
             RadialGradient(
                 colors: [palette.washWarm, .clear],
                 center: UnitPoint(x: 0.25, y: 0.30),

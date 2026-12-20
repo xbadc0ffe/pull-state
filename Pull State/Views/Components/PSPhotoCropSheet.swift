@@ -187,9 +187,9 @@ nonisolated enum PSPhotoCrop {
     /// Longest edge, in pixels, of the image the crop screen works on: big
     /// enough to zoom in, small enough to decode and show quickly.
     static let maxSourceEdge: CGFloat = 4096
-    /// Longest edge of the stored JPEG: ample for the 560 pt hero slot at
-    /// 2×, where a 12 MP original would be a 3000 px blob every thumbnail
-    /// has to decode.
+    /// Longest edge of the stored JPEG: ample for the hero slot
+    /// (`PSContentColumn.maxWidth`) at 2×, where a 12 MP original would be
+    /// a 3000 px blob every thumbnail has to decode.
     static let maxOutputEdge: CGFloat = 1200
     static let jpegQuality: CGFloat = 0.85
 

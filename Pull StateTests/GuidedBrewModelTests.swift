@@ -7,17 +7,13 @@ import Testing
 /// recipe, re-suggestion on a dose or pour-count change, the clock, closing
 /// rules, and whole runs for both methods ending in a saved, rated entry. The
 /// pages themselves are UI; these drive the model the way they do.
-@MainActor
 struct GuidedBrewModelTests {
     private let container: ModelContainer
     private var context: ModelContext { container.mainContext }
     private let t0 = Date(timeIntervalSinceReferenceDate: 800_000_000)
 
     init() throws {
-        container = try ModelContainer(
-            for: Shot.self, Bean.self, Equipment.self, AppSettings.self,
-            configurations: ModelConfiguration(isStoredInMemoryOnly: true)
-        )
+        container = try TestStore.inMemory()
     }
 
     /// Settings with the recipe prompt off, so `finish` completes at once.
@@ -27,29 +23,22 @@ struct GuidedBrewModelTests {
         return s
     }
 
-    @discardableResult
-    private func bean(recipe: Recipe = Recipe(), pourOver: PourOverRecipe = PourOverRecipe(), name: String = "Black Gold") -> Bean {
-        let b = Bean(name: name, bagNumber: 1, roaster: "Onyx", singleOrigin: true, process: .washed, roast: .light, recipe: recipe, pourOverRecipe: pourOver)
-        context.insert(b)
-        return b
-    }
-
-    @discardableResult
-    private func gear(_ kind: EquipmentKind, _ name: String) -> Equipment {
-        let e = Equipment(name: name, brand: "", kind: kind)
-        context.insert(e)
-        return e
-    }
-
-    private func model(_ method: BrewMethod) -> GuidedBrewModel {
-        try? context.save()
-        let m = GuidedBrewModel(method: method)
+    private func model(_ method: BrewMethod) throws -> GuidedBrewModel {
+        try context.save()
+        let m = GuidedBrewModel(method: method, saver: EntrySaver(spacing: .zero))
         m.prepare(context: context)
         return m
     }
 
-    private func toTimer(_ m: GuidedBrewModel) {
-        while !m.flow.step.isTimed { m.next() }
+    /// Moves on to the first timed page: at most one move per page, so a
+    /// page that stops moving on fails the test instead of hanging it.
+    private func toTimer(_ m: GuidedBrewModel) throws {
+        try advance(m) { $0.flow.step.isTimed }
+    }
+
+    private func advance(_ m: GuidedBrewModel, until done: (GuidedBrewModel) -> Bool) throws {
+        for _ in m.flow.steps.indices where !done(m) { m.next() }
+        try #require(done(m))
     }
 
     private func at(_ seconds: Double) -> Date { t0.addingTimeInterval(seconds) }
@@ -58,8 +47,8 @@ struct GuidedBrewModelTests {
 
     // MARK: - Suggestions
 
-    @Test func starterSuggestionsWithoutABean() {
-        let m = model(.pourOver)
+    @Test func starterSuggestionsWithoutABean() throws {
+        let m = try model(.pourOver)
         #expect(m.bean == nil)
         #expect(m.recipeLine == "Using the starter recipe")
         #expect(m.draft.dose == 20)
@@ -70,9 +59,9 @@ struct GuidedBrewModelTests {
         #expect(m.flow.pourCount == 3)
     }
 
-    @Test func suggestionsFollowTheBeansRecipe() {
-        bean(pourOver: blackGoldPourOver)
-        let m = model(.pourOver)
+    @Test func suggestionsFollowTheBeansRecipe() throws {
+        context.insertBean(pourOver: blackGoldPourOver)
+        let m = try model(.pourOver)
         #expect(m.recipeLine == "Using Black Gold's pour over recipe")
         #expect(m.draft.temp == 94)
         #expect(m.draft.bloomWater == 45)
@@ -82,9 +71,9 @@ struct GuidedBrewModelTests {
         #expect(m.suggestedTemp == 94)
     }
 
-    @Test func doseChangeResuggestsBloomAndPours() {
-        bean(pourOver: blackGoldPourOver)
-        let m = model(.pourOver)
+    @Test func doseChangeResuggestsBloomAndPours() throws {
+        context.insertBean(pourOver: blackGoldPourOver)
+        let m = try model(.pourOver)
         m.setDose(15)
         // Recipe weights scaled by 15 / 20, rounded to 5 g; bloom to 1 g.
         #expect(m.draft.dose == 15)
@@ -93,8 +82,8 @@ struct GuidedBrewModelTests {
         #expect(m.schedule.pours.map(\.endTime) == [80, 115, 150])
     }
 
-    @Test func pourCountChangeResuggestsPoursAndPages() {
-        let m = model(.pourOver)
+    @Test func pourCountChangeResuggestsPoursAndPages() throws {
+        let m = try model(.pourOver)
         m.setPourCount(4)
         #expect(m.flow.pourCount == 4)
         #expect(m.flow.steps.contains(.pour(3)))
@@ -106,8 +95,8 @@ struct GuidedBrewModelTests {
         #expect(m.draft.pours.last?.weight == 375)
     }
 
-    @Test func espressoDoseChangeScalesTheTargetYield() {
-        let m = model(.espresso)
+    @Test func espressoDoseChangeScalesTheTargetYield() throws {
+        let m = try model(.espresso)
         #expect(m.draft.dose == 18)
         #expect(m.draft.yield == 36)
         m.setDose(20)
@@ -120,8 +109,8 @@ struct GuidedBrewModelTests {
     /// As in Manual Log: once the bloom water or a pour weight was set by
     /// hand, a dose change keeps them; a pour-count change still
     /// re-suggests the pours but keeps the bloom water.
-    @Test func amountsSetByHandSurviveADoseChange() {
-        let m = model(.pourOver)
+    @Test func amountsSetByHandSurviveADoseChange() throws {
+        let m = try model(.pourOver)
         m.setBloomWater(50)
         m.setDose(15)
         #expect(m.draft.dose == 15)
@@ -134,15 +123,15 @@ struct GuidedBrewModelTests {
         #expect(m.draft.pours.allSatisfy { $0.weight >= 50 })
 
         // A pour weight counts too.
-        let n = model(.pourOver)
+        let n = try model(.pourOver)
         n.setPourWeight(130, at: 0)
         n.setDose(25)
         #expect(n.draft.pours.first?.weight == 130)
     }
 
-    @Test func aReloadedRecipeForgetsTheHandSetAmounts() {
-        let b = bean(pourOver: blackGoldPourOver)
-        let m = model(.pourOver)
+    @Test func aReloadedRecipeForgetsTheHandSetAmounts() throws {
+        let b = context.insertBean(pourOver: blackGoldPourOver)
+        let m = try model(.pourOver)
         m.setBloomWater(60)
         b.pourOverRecipe = PourOverRecipe(dose: 18, bloomWater: 36)
         m.beanChanged(b)
@@ -152,9 +141,9 @@ struct GuidedBrewModelTests {
     }
 
     /// The hints compare with the recipe, whatever the user dialled in.
-    @Test func hintsComeFromTheRecipePlanNotTheCurrentOne() {
-        bean(pourOver: blackGoldPourOver)
-        let m = model(.pourOver)
+    @Test func hintsComeFromTheRecipePlanNotTheCurrentOne() throws {
+        context.insertBean(pourOver: blackGoldPourOver)
+        let m = try model(.pourOver)
         m.setDose(15)
         m.setPourCount(5)
         #expect(m.suggestedDose == 20)
@@ -163,7 +152,7 @@ struct GuidedBrewModelTests {
         #expect(m.pourOverRecipePlan.pours.count == 3)
         #expect(m.pourOverPlan.pours.count == 5)
 
-        let e = model(.espresso)
+        let e = try model(.espresso)
         e.setDose(20)
         #expect(e.suggestedDose == 18)
         #expect(e.doseHint == "starter 18 g")
@@ -173,8 +162,8 @@ struct GuidedBrewModelTests {
 
     /// The plan editor's target yield: set at one dose, it keeps its ratio
     /// when the dose changes, and the pull's target follows.
-    @Test func aTargetYieldKeepsItsRatio() {
-        let m = model(.espresso)
+    @Test func aTargetYieldKeepsItsRatio() throws {
+        let m = try model(.espresso)
         m.setTargetYield(45)
         #expect(m.draft.yield == 45)
         #expect(m.espressoTargets.yield == 45)
@@ -182,20 +171,21 @@ struct GuidedBrewModelTests {
         #expect(m.draft.yield == 50)
         #expect(m.espressoTargets.yield == 50)
         // After the start the target is fixed.
-        toTimer(m)
+        try toTimer(m)
         m.tapTimer(now: t0)
         m.setTargetYield(30)
         #expect(m.targetYield == 50)
     }
 
-    @Test func theBindingHelpersReadAndWriteThroughTheRules() {
-        let m = model(.pourOver)
+    @Test func theBindingHelpersReadAndWriteThroughTheRules() throws {
+        let m = try model(.pourOver)
         #expect(m[pourWeight: 7] == 0)
         m[pourWeight: 0] = 250
         // Kept in order: later readings rise with it.
         #expect(m.draft.pours.map(\.weight) == [250, 250, 300])
         #expect(m.amountsSetByHand)
         m[pourTime: 1] = 95
+        try #require(m.draft.pours.count == 3)
         #expect(m.draft.pours[1].endTime == 95)
         m[pourTime: 9] = 10
         #expect(m.draft.pours.count == 3)
@@ -207,11 +197,11 @@ struct GuidedBrewModelTests {
         #expect(m.draft.bloomWater == 45)
     }
 
-    @Test func theSourceNamesAreTheResolvedGearAndBean() {
-        gear(.brewer, "Hario V60")
-        gear(.grinder, "J-Ultra")
-        bean()
-        let m = model(.pourOver)
+    @Test func theSourceNamesAreTheResolvedGearAndBean() throws {
+        context.insertGear(.brewer, "Hario V60")
+        context.insertGear(.grinder, "J-Ultra")
+        context.insertBean()
+        let m = try model(.pourOver)
         let names = m.sourceNames(context: context)
         #expect(names.brewer == "Hario V60")
         #expect(names.grinder == "J-Ultra")
@@ -223,8 +213,8 @@ struct GuidedBrewModelTests {
     /// timed pages use (the draft, the page list, the stopwatch's schedule)
     /// and never the bean's recipe.
     @Test func editingThePlanChangesThisBrewOnly() throws {
-        let b = bean(pourOver: blackGoldPourOver)
-        let m = model(.pourOver)
+        let b = context.insertBean(pourOver: blackGoldPourOver)
+        let m = try model(.pourOver)
         m.pourCountValue = 4
         m.bloomWaterValue = 50
         m[pourWeight: 3] = 340
@@ -242,7 +232,7 @@ struct GuidedBrewModelTests {
         #expect(b.pourOverRecipe == blackGoldPourOver)
 
         // What Dial In and the timed pages read.
-        while m.flow.step != .dial { m.next() }
+        try advance(m) { $0.flow.step == .dial }
         #expect(m.pourCountValue == 4)
         #expect(m.doseValue == 22)
         m.next()
@@ -250,9 +240,9 @@ struct GuidedBrewModelTests {
         #expect(m.cue(at: at(1)).subtitle == "pour ~50 g, let it bloom")
     }
 
-    @Test func editingTheEspressoPlanSetsTheTarget() {
-        let b = bean(recipe: Recipe(dose: 18, yield: 36))
-        let m = model(.espresso)
+    @Test func editingTheEspressoPlanSetsTheTarget() throws {
+        let b = context.insertBean(recipe: Recipe(dose: 18, yield: 36))
+        let m = try model(.espresso)
         m.targetYieldValue = 40
         m.doseValue = 20
         #expect(m.targetYieldValue == 44.4)
@@ -260,11 +250,11 @@ struct GuidedBrewModelTests {
         #expect(b.recipe == Recipe(dose: 18, yield: 36))
     }
 
-    @Test func aNewBeanReloadsOnlyBeforeTheStartAndOncePerBean() {
-        let first = bean(pourOver: blackGoldPourOver)
-        let second = bean(pourOver: PourOverRecipe(dose: 15), name: "Geisha")
-        try? context.save()
-        let m = GuidedBrewModel(method: .pourOver)
+    @Test func aNewBeanReloadsOnlyBeforeTheStartAndOncePerBean() throws {
+        let first = context.insertBean(pourOver: blackGoldPourOver)
+        let second = context.insertBean(name: "Geisha", pourOver: PourOverRecipe(dose: 15))
+        try context.save()
+        let m = GuidedBrewModel(method: .pourOver, saver: EntrySaver(spacing: .zero))
         m.beanChanged(first)
         #expect(m.draft.bloomWater == 45)
 
@@ -278,7 +268,7 @@ struct GuidedBrewModelTests {
         #expect(m.recipeLine == "Using Geisha's pour over recipe")
 
         // Once the clock runs, a bean change keeps the numbers.
-        toTimer(m)
+        try toTimer(m)
         m.tapTimer(now: t0)
         m.beanChanged(first)
         #expect(m.bean === first)
@@ -289,9 +279,9 @@ struct GuidedBrewModelTests {
         #expect(m.draft.pours.map(\.weight) == PourOverPlan.suggested(recipe: PourOverRecipe(dose: 15)).pours.map(\.weight))
     }
 
-    @Test func aRecipeEditedWhileLoggingReloadsTheSuggestions() {
-        let b = bean(pourOver: blackGoldPourOver)
-        let m = model(.pourOver)
+    @Test func aRecipeEditedWhileLoggingReloadsTheSuggestions() throws {
+        let b = context.insertBean(pourOver: blackGoldPourOver)
+        let m = try model(.pourOver)
         #expect(m.draft.temp == 94)
         m.draft.notes = "Kept"
         m.draft.rating = 4
@@ -316,16 +306,16 @@ struct GuidedBrewModelTests {
         #expect(m.draft.dose == 17)
 
         // Once the clock runs, a recipe edit changes nothing.
-        toTimer(m)
+        try toTimer(m)
         m.tapTimer(now: t0)
         b.pourOverRecipe = PourOverRecipe(dose: 25)
         m.beanChanged(b)
         #expect(m.draft.dose == 17)
     }
 
-    @Test func anEspressoRecipeEditReloadsTheShotsNumbers() {
-        let b = bean(recipe: Recipe(dose: 18, yield: 36))
-        let m = model(.espresso)
+    @Test func anEspressoRecipeEditReloadsTheShotsNumbers() throws {
+        let b = context.insertBean(recipe: Recipe(dose: 18, yield: 36))
+        let m = try model(.espresso)
         b.recipe = Recipe(dose: 20, yield: 45, preInfPressure: 3)
         m.beanChanged(b)
         #expect(m.draft.dose == 20)
@@ -340,9 +330,9 @@ struct GuidedBrewModelTests {
 
     // MARK: - Clock
 
-    @Test func theClockIsWallClockTimeFromTheFirstTap() {
-        let m = model(.pourOver)
-        toTimer(m)
+    @Test func theClockIsWallClockTimeFromTheFirstTap() throws {
+        let m = try model(.pourOver)
+        try toTimer(m)
         #expect(m.elapsed(at: at(30)) == 0)
         m.tapTimer(now: t0)
         #expect(m.startDate == t0)
@@ -357,9 +347,9 @@ struct GuidedBrewModelTests {
         #expect(m.cue(at: at(3)).title == "Tap to start")
     }
 
-    @Test func goingBackToAStoppedClockAndUndoingResumesIt() {
-        let m = model(.pourOver)
-        toTimer(m)
+    @Test func goingBackToAStoppedClockAndUndoingResumesIt() throws {
+        let m = try model(.pourOver)
+        try toTimer(m)
         for s in [0, 45, 80, 115, 150, 200.0] { m.tapTimer(now: at(s)) }
         #expect(m.flow.step == .review)
         #expect(m.frozenElapsed == 200)
@@ -375,9 +365,9 @@ struct GuidedBrewModelTests {
         #expect(m.draft.brewTime == 262)
     }
 
-    @Test func aSecondStopKeepsTheTimesCorrectedOnReview() {
-        let m = model(.pourOver)
-        toTimer(m)
+    @Test func aSecondStopKeepsTheTimesCorrectedOnReview() throws {
+        let m = try model(.pourOver)
+        try toTimer(m)
         for s in [0, 45, 80, 115, 150, 200.0] { m.tapTimer(now: at(s)) }
         // Corrected on Review: the bloom, pour 2 and the total.
         m.draft.bloomTime = 40
@@ -404,9 +394,9 @@ struct GuidedBrewModelTests {
         #expect(m.draft.bloomTime == 40)
     }
 
-    @Test func aSecondEspressoStopKeepsACorrectedPreInfusion() {
-        let m = model(.espresso)
-        toTimer(m)
+    @Test func aSecondEspressoStopKeepsACorrectedPreInfusion() throws {
+        let m = try model(.espresso)
+        try toTimer(m)
         for s in [0, 8, 36.0] { m.tapTimer(now: at(s)) }
         #expect(m.flow.step == .result)
         m.draft.preInfusion = 6
@@ -419,8 +409,8 @@ struct GuidedBrewModelTests {
 
     // MARK: - Closing
 
-    @Test func closingBeforeTheStartIsImmediate() {
-        let m = model(.pourOver)
+    @Test func closingBeforeTheStartIsImmediate() throws {
+        let m = try model(.pourOver)
         #expect(!m.dismissLocked)
         var closed = false
         m.requestClose(context: context, settings: nil) { closed = true }
@@ -428,9 +418,9 @@ struct GuidedBrewModelTests {
         #expect(!m.showsDiscardConfirm)
     }
 
-    @Test func closingWhileTheClockRunsAsksFirst() {
-        let m = model(.espresso)
-        toTimer(m)
+    @Test func closingWhileTheClockRunsAsksFirst() throws {
+        let m = try model(.espresso)
+        try toTimer(m)
         m.tapTimer(now: t0)
         #expect(m.dismissLocked)
         var closed = false
@@ -439,8 +429,8 @@ struct GuidedBrewModelTests {
         #expect(m.showsDiscardConfirm)
     }
 
-    @Test func closingIsIgnoredWhileATileIsSlid() {
-        let m = model(.pourOver)
+    @Test func closingIsIgnoredWhileATileIsSlid() throws {
+        let m = try model(.pourOver)
         m.tileAdjusting(true)
         #expect(m.dismissLocked)
         var closed = false
@@ -450,8 +440,8 @@ struct GuidedBrewModelTests {
 
     /// Two fingers on two tiles: lifting one keeps scrolling and
     /// swipe-to-dismiss off until the other lifts too.
-    @Test func slidingTwoTilesStaysLockedUntilBothLift() {
-        let m = model(.pourOver)
+    @Test func slidingTwoTilesStaysLockedUntilBothLift() throws {
+        let m = try model(.pourOver)
         m.tileAdjusting(true)
         m.tileAdjusting(true)
         m.tileAdjusting(false)
@@ -467,8 +457,8 @@ struct GuidedBrewModelTests {
     /// Saved and on Rate: closes the sheet the way ✕ or a swipe would.
     private func closeOnRate(_ method: BrewMethod, rate: (GuidedBrewModel) -> Void) throws -> Shot {
         let s = settings()
-        let m = model(method)
-        toTimer(m)
+        let m = try model(method)
+        try toTimer(m)
         let taps: [Double] = method == .espresso ? [0, 8, 36] : [0, 45, 80, 115, 150, 200]
         for x in taps { m.tapTimer(now: at(x)) }
         if method == .espresso { m.next() }
@@ -484,7 +474,7 @@ struct GuidedBrewModelTests {
     }
 
     @Test func closingAfterTheSaveKeepsWhatRateHolds() throws {
-        bean()
+        context.insertBean()
         let photo = Data([1, 2, 3])
         let shot = try closeOnRate(.pourOver) { m in
             m.draft.rating = 5
@@ -503,7 +493,7 @@ struct GuidedBrewModelTests {
     }
 
     @Test func closingAnUntouchedRatePageLeavesTheEntryUnrated() throws {
-        bean()
+        context.insertBean()
         let shot = try closeOnRate(.espresso) { _ in }
         #expect(shot.rating == 0)
         #expect(shot.extraction == nil)
@@ -515,13 +505,13 @@ struct GuidedBrewModelTests {
     // MARK: - Whole runs
 
     @Test func fullPourOverRunSavesTheBrewWithPoursTimesAndRating() throws {
-        let brewer = gear(.brewer, "V60")
-        let grinder = gear(.grinder, "J-Ultra")
-        let beans = bean(pourOver: blackGoldPourOver)
+        let brewer = context.insertGear(.brewer, "V60")
+        let grinder = context.insertGear(.grinder, "J-Ultra")
+        let beans = context.insertBean(pourOver: blackGoldPourOver)
         let s = settings()
         try context.save()
 
-        let m = model(.pourOver)
+        let m = try model(.pourOver)
         m.next()
         m.next()
         #expect(m.flow.step == .dial)
@@ -581,13 +571,13 @@ struct GuidedBrewModelTests {
         #expect(beans.pourOverRecipe == blackGoldPourOver)
     }
 
-    @Test func fullEspressoRunWithoutABeanNamesOneAndSavesTheShot() async throws {
-        let machine = gear(.machine, "Flair 58")
-        gear(.grinder, "J-Ultra")
+    @Test func fullEspressoRunWithoutABeanNamesOneAndSavesTheShot() throws {
+        let machine = context.insertGear(.machine, "Flair 58")
+        context.insertGear(.grinder, "J-Ultra")
         let s = settings()
         try context.save()
 
-        let m = model(.espresso)
+        let m = try model(.espresso)
         #expect(m.recipeLine == "Using the starter recipe")
         m.next()
         m.next()
@@ -628,8 +618,8 @@ struct GuidedBrewModelTests {
         m.draft.strength = .heavy  // not kept for espresso
         var closed = false
         m.finish(context: context, settings: s) { closed = true }
-        // The sheet closes once the bean-name alert has had time to go.
-        try await Task.sleep(for: EntrySaver.alertSpacing + .milliseconds(200))
+        // The sheet closes once the bean-name alert has had time to go
+        // (no spacing in this test's saver).
         #expect(closed)
 
         let shot = try #require(try context.fetch(FetchDescriptor<Shot>()).first)
@@ -651,10 +641,10 @@ struct GuidedBrewModelTests {
     }
 
     @Test func finishRunsOnce() throws {
-        bean()
+        context.insertBean()
         let s = settings()
-        let m = model(.espresso)
-        toTimer(m)
+        let m = try model(.espresso)
+        try toTimer(m)
         for x in [0, 8, 36.0] { m.tapTimer(now: at(x)) }
         m.next()
         m.save(context: context, settings: s)

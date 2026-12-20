@@ -153,7 +153,7 @@ struct ShotDetailView: View {
                     MethodTag(size: 10)
                 }
 
-                if let draft = Binding($edit)?.value {
+                if let draft = $edit.psUnwrapped()?.value {
                     EntryRatingFields(
                         method: shot.method,
                         rating: draft.rating,
@@ -241,7 +241,7 @@ struct ShotDetailView: View {
 
     @ViewBuilder
     private func photoView(for shot: Shot) -> some View {
-        if let draft = Binding($edit)?.value {
+        if let draft = $edit.psUnwrapped()?.value {
             PSEditablePhotoHeader(data: draft.photoData, label: "\(noun.uppercased()) PHOTO")
         } else {
             PSPhotoThumb(data: shot.photo, label: "\(noun.uppercased()) PHOTO", radius: 14, hero: true)
@@ -325,13 +325,13 @@ struct ShotDetailView: View {
         let stars = PSStars(staticValue: shot.rating, size: 18)
         let pills = HStack(spacing: 8) {
             if let ex = shot.extraction {
-                PSPill(label: ex.rawValue, active: true, tone: PSPillTone(ex), horizontalPadding: 10, verticalPadding: 5)
+                PSPill(label: ex.label, active: true, tone: PSPillTone(ex), horizontalPadding: 10, verticalPadding: 5)
                     .fixedSize()
             }
             if shot.method == .pourOver, let strength = shot.strength {
                 // A soft accent capsule, so it doesn't read as one more
                 // tasting-note pill (those are solid accent).
-                Text("Strength: \(strength.rawValue)")
+                Text("Strength: \(strength.label)")
                     .font(PSFont.body(12, weight: .semibold))
                     .tracking(0.2)
                     .foregroundStyle(palette.accentDeep)

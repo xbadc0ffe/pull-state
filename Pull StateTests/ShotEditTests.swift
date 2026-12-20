@@ -1,5 +1,6 @@
 import Foundation
 import SwiftData
+import SwiftUI
 import Testing
 @testable import Pull_State
 
@@ -48,7 +49,6 @@ private struct StoredShot: Equatable {
 /// Shot edit's draft (`ShotEditDraft`): loading and saving without a change
 /// leaves every field exactly as stored, even values outside the sliders'
 /// tracks and old brews without per-pour data; a change writes only itself.
-@MainActor
 struct ShotEditDraftTests {
     private let container: ModelContainer
     private var context: ModelContext { container.mainContext }
@@ -59,10 +59,7 @@ struct ShotEditDraftTests {
     private let brewer = Equipment(name: "V60 02", brand: "Hario", kind: .brewer)
 
     init() throws {
-        container = try ModelContainer(
-            for: PullStateSchema.schema,
-            configurations: ModelConfiguration(isStoredInMemoryOnly: true)
-        )
+        container = try TestStore.inMemory()
         for model in [bean, other] { context.insert(model) }
         for model in [machine, grinder, brewer] { context.insert(model) }
     }
@@ -234,7 +231,6 @@ struct ShotEditDraftTests {
 
 /// "Unsaved changes?" for the forms that ask before discarding (`EditSession`):
 /// false as opened, true after an edit, false again once edited back.
-@MainActor
 struct EditSessionTests {
     @Test func aShotEditHasChangesOnlyWhileItDiffers() {
         let shot = Shot(method: .espresso, dose: 18, yield: 36, preInfPressure: 6)
@@ -265,5 +261,30 @@ struct EditSessionTests {
         var hardware = EditSession(HardwareFormDraft())
         hardware.value.photoData = Data([1])
         #expect(hardware.hasChanges)
+    }
+}
+
+/// The detail pages' edit draft binding (`psUnwrapped`): a child view that
+/// reads it once more after Cancel or Save ended edit mode gets a value,
+/// not a crash, and its writes don't start the edit again.
+struct UnwrappedBindingTests {
+    private final class Box {
+        var edit: EditSession<HardwareFormDraft>?
+    }
+
+    @Test func aReadAfterTheEditEndedGetsAValue() throws {
+        let box = Box()
+        let edit = Binding(get: { box.edit }, set: { box.edit = $0 })
+        #expect(edit.psUnwrapped() == nil)
+
+        box.edit = EditSession(HardwareFormDraft())
+        let draft = try #require(edit.psUnwrapped()).value
+        draft.wrappedValue.name = "Flair 58"
+        #expect(box.edit?.value.name == "Flair 58")
+
+        box.edit = nil
+        #expect(draft.wrappedValue.name.isEmpty)
+        draft.wrappedValue.name = "Late write"
+        #expect(box.edit == nil)
     }
 }

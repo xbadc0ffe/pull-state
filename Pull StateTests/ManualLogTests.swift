@@ -5,17 +5,13 @@ import Testing
 
 /// `ManualLogSession`: Manual Log asks before throwing away anything entered,
 /// closes at once when nothing was, and saves once.
-@MainActor
 struct ManualLogSessionTests {
     private let container: ModelContainer
     private let start = ManualLogSheet.suggestedDraft(method: .pourOver)
     private let selection = SourceSelection()
 
     init() throws {
-        container = try ModelContainer(
-            for: Shot.self, Bean.self, Equipment.self, AppSettings.self,
-            configurations: ModelConfiguration(isStoredInMemoryOnly: true)
-        )
+        container = try TestStore.inMemory()
     }
 
     private func opened(_ draft: EntryDraft? = nil) -> ManualLogSession {
@@ -158,16 +154,10 @@ struct ManualLogSessionTests {
 
 /// A stored or recipe value outside a slider's span is never pulled into it
 /// unless the user changes it.
-@MainActor
 struct OutOfRangeValueTests {
     @Test func manualLogKeepsARecipesOutOfRangePressure() throws {
-        let container = try ModelContainer(
-            for: Shot.self, Bean.self, Equipment.self, AppSettings.self,
-            configurations: ModelConfiguration(isStoredInMemoryOnly: true)
-        )
-        let bean = Bean(name: "Black Gold", bagNumber: 1, roaster: "Onyx", singleOrigin: true, process: .washed, roast: .light,
-                        recipe: Recipe(preInfPressure: 6, pullPressure: 13))
-        container.mainContext.insert(bean)
+        let container = try TestStore.inMemory()
+        let bean = container.mainContext.insertBean(recipe: Recipe(preInfPressure: 6, pullPressure: 13))
         let draft = ManualLogSheet.suggestedDraft(method: .espresso, bean: bean)
         #expect(draft.preInfPressure == 6)
         #expect(draft.pressure == 13)
@@ -186,6 +176,14 @@ struct OutOfRangeValueTests {
         // A typed change is taken, clamped to the range.
         #expect(SliderField.typedValue("3,5", shown: "6.0", range: 0...4) == 3.5)
         #expect(SliderField.typedValue("9", shown: "6.0", range: 0...4) == 4)
+    }
+
+    @Test func aSliderRowTakesTypedValuesBeyondItsTrack() {
+        // Manual Log's pre-infusion row: a 0–4 bar track, typed up to 15 bar
+        // like the guided gauge.
+        let typed = SliderField.typedValue("6.5", shown: "2.0", range: BrewDefaults.pressureRange)
+        #expect(typed == 6.5)
+        #expect(SliderField.typedValue("20", shown: "2.0", range: BrewDefaults.pressureRange) == 15)
     }
 
     /// Each keystroke writes through, so a Save tapped while the readout

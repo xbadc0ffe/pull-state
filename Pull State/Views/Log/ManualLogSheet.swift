@@ -243,7 +243,7 @@ struct ManualLogSheet: View {
                 )
             }
             readOnlyRow("Total Water", value: PourFormat.grams(draft.water))
-            readOnlyRow("Ratio", value: GuidedText.ratio(draft.ratio), accent: true, last: true)
+            readOnlyRow("Ratio", value: PSFmt.ratio(draft.ratio), accent: true, last: true)
         }
         .padding(.horizontal, 14)
         .padding(.vertical, 4)

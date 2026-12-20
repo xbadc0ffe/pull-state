@@ -248,8 +248,9 @@ nonisolated enum PourEditing {
 /// History card say the same thing. Water weights carry "~" (see the file
 /// header); times are m:ss from the start of the brew.
 enum PourFormat {
-    /// "~125 g".
-    static func grams(_ g: Double) -> String { "~\(PSFmt.number(g)) g" }
+    /// "~125 g", in whole grams: the one format for an approximate weight
+    /// (`GuidedText.grams(_:approximate:)` uses it too).
+    static func grams(_ g: Double) -> String { "~\(PSFmt.number(g.rounded())) g" }
 
     /// A pour row's value: "~125 g · 1:20"; a recipe target says "by 1:20";
     /// the time is left out when not recorded.
@@ -269,14 +270,8 @@ enum PourFormat {
     /// is no dose; "—" without water.
     static func totalWater(_ water: Double?, dose: Double?) -> String {
         guard let water else { return "—" }
-        guard let r = ratio(water: water, dose: dose) else { return grams(water) }
-        return "\(grams(water)) · \(r)"
-    }
-
-    /// "1:15.0"; nil without a dose.
-    static func ratio(water: Double, dose: Double?) -> String? {
-        guard let dose, dose > 0 else { return nil }
-        return String(format: "1:%.1f", BrewMethod.pourOver.ratio(dose: dose, yield: 0, water: water))
+        guard let dose, dose > 0 else { return grams(water) }
+        return "\(grams(water)) · \(PSFmt.ratio(BrewMethod.pourOver.ratio(dose: dose, yield: 0, water: water)))"
     }
 
     /// Seconds from the end of the last pour to the end of the drawdown;

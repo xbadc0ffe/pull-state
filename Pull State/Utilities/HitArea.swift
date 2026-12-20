@@ -1,3 +1,7 @@
+// HitArea.swift
+//
+// A larger touch target without moving anything, for small buttons that
+// must stay small on screen.
 import SwiftUI
 
 extension View {

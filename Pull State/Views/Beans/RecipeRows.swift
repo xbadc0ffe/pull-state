@@ -33,6 +33,7 @@ struct RecipeStringRow: View {
                 .padding(.vertical, 3)
                 .frame(width: 120)
                 .background(palette.accentSoft, in: RoundedRectangle(cornerRadius: 6))
+                .accessibilityLabel(label)
             } else {
                 PSValueText(text: (value?.isEmpty == false ? value : nil) ?? "—", fontSize: 13.5)
             }
@@ -69,7 +70,7 @@ struct RecipeNumberRow: View {
         PSField(label: label, suffix: editing ? nil : readSuffix, last: last) {
             if editing {
                 HStack(spacing: 4) {
-                    RecipeDecimalField(value: $value)
+                    RecipeDecimalField(label: label, value: $value)
                     Text(unit)
                         .font(PSFont.mono(11))
                         .foregroundStyle(palette.inkMuted)
@@ -123,6 +124,7 @@ struct RecipeTempRow: View {
             if editing {
                 HStack(spacing: 4) {
                     RecipeDecimalField(
+                        label: label,
                         value: $value,
                         toDisplay: { tempUnit.display(celsius: $0) },
                         fromDisplay: { tempUnit.toCelsius($0) }
@@ -147,6 +149,8 @@ struct RecipeTempRow: View {
 /// to one decimal (and converted for °F), so writing it back would change a
 /// recipe the user only opened.
 private struct RecipeDecimalField: View {
+    /// The row's name, for VoiceOver.
+    let label: String
     @Binding var value: Double?
     var toDisplay: (Double) -> Double = { $0 }
     var fromDisplay: (Double) -> Double = { $0 }
@@ -166,6 +170,7 @@ private struct RecipeDecimalField: View {
             .padding(.vertical, 3)
             .frame(width: 80)
             .background(palette.accentSoft, in: RoundedRectangle(cornerRadius: 6))
+            .accessibilityLabel(label)
             .onAppear { syncFromValue() }
             .onChange(of: value) { _, _ in
                 if !focused { syncFromValue() }

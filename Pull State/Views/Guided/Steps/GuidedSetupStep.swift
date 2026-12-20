@@ -26,8 +26,7 @@ struct GuidedSetupStep: View {
         }
         .sheet(isPresented: $editingPlan) {
             GuidedPlanSheet(model: model) { editingPlan = false }
-                .environment(\.psPalette, palette)
-                .environment(\.psTempUnit, tempUnit)
+                .psSheetEnvironment(palette, tempUnit)
                 .presentationDetents([.large])
                 .presentationDragIndicator(.visible)
                 .presentationBackground(palette.page)

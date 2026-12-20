@@ -37,10 +37,10 @@ struct BeanFormCard: View {
             PSCard {
                 VStack(spacing: 0) {
                     PSField(label: "Bean Name") {
-                        PSTextInput(text: $draft.name, placeholder: "Black Gold")
+                        PSTextInput(label: "Bean Name", text: $draft.name, placeholder: "Black Gold")
                     }
                     PSField(label: "Roaster", last: true) {
-                        PSTextInput(text: $draft.roaster, placeholder: "Onyx Coffee Lab")
+                        PSTextInput(label: "Roaster", text: $draft.roaster, placeholder: "Onyx Coffee Lab")
                     }
                 }
             }
@@ -86,7 +86,7 @@ struct BeanFormCard: View {
             PSCard {
                 HStack(spacing: 6) {
                     ForEach(Roast.allCases) { r in
-                        PSPill(label: r.rawValue, active: draft.roast == r, horizontalPadding: 8, verticalPadding: 9,
+                        PSPill(label: r.label, active: draft.roast == r, horizontalPadding: 8, verticalPadding: 9,
                                action: { draft.roast = r })
                             .frame(maxWidth: .infinity)
                     }
@@ -105,7 +105,7 @@ struct BeanFormCard: View {
                     PSFlowLayout(spacing: 6, lineSpacing: 8) {
                         ForEach(BeanProcess.allCases) { p in
                             PSPill(
-                                label: p.rawValue,
+                                label: p.label,
                                 active: draft.process == p,
                                 horizontalPadding: 12,
                                 verticalPadding: 10,
@@ -124,7 +124,7 @@ struct BeanFormCard: View {
                             .fill(palette.line)
                             .frame(height: 0.5)
                         PSField(label: "Specify process", last: true) {
-                            PSTextInput(text: $draft.processOther, placeholder: "e.g. Anaerobic")
+                            PSTextInput(label: "Specify process", text: $draft.processOther, placeholder: "e.g. Anaerobic")
                         }
                     }
                 }
@@ -157,30 +157,9 @@ struct BeanFormCard: View {
         }
     }
 
-    /// Its own editor rather than `PSNotesEditor`, for the bag-specific
-    /// placeholder.
     private var notes: some View {
         PSSection("Notes", topPad: topPad) {
-            PSCard {
-                ZStack(alignment: .topLeading) {
-                    if draft.notes.isEmpty {
-                        Text("Tasting notes from the bag…")
-                            .font(PSFont.body(13.5))
-                            .foregroundStyle(palette.inkMuted)
-                            .padding(.horizontal, 4)
-                            .padding(.top, 8)
-                            .allowsHitTesting(false)
-                            .accessibilityHidden(true)
-                    }
-                    TextEditor(text: $draft.notes)
-                        .font(PSFont.body(13.5))
-                        .foregroundStyle(palette.ink)
-                        .scrollContentBackground(.hidden)
-                        .frame(minHeight: 70)
-                        .accessibilityLabel("Notes")
-                }
-                .padding(8)
-            }
+            PSNotesEditor(text: $draft.notes, placeholder: "Tasting notes from the bag…")
         }
     }
 }

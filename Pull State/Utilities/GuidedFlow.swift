@@ -300,7 +300,7 @@ enum GuidedCues {
                 announcement: "Pre-infusion. Tap the timer at the first drip."
             )
         case .pulling:
-            let ratio = t.dose > 0 ? " · \(GuidedText.ratio(t.yield / t.dose))" : ""
+            let ratio = t.dose > 0 ? " · \(PSFmt.ratio(t.yield / t.dose))" : ""
             let stop = timeline.phaseStart + t.pullTime
             return StopwatchCue(
                 title: "Pulling",

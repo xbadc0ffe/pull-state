@@ -90,7 +90,6 @@ Pull State/
 │   ├── StoreManager.swift         the tip jar (StoreKit 2)
 │   ├── HardwareCatalog.swift      the autocomplete suggestions for machines, grinders and brewers
 │   ├── PSThumbnailCache.swift     photo decoding and downsampling off the main thread, with a cache
-│   ├── HitArea.swift              psExpandedHitArea: a larger tap area without moving anything
 │   ├── UITestSupport.swift        Debug builds only: the UI tests' launch options and demo store (§5.3)
 │   ├── SwipeBackFix.swift         UIKit: swipe-back under a hidden navigation bar, and its unsaved-edit guard (§6.1)
 │   ├── SelectAllOnFocus.swift     UIKit: a text field selects its content on focus (§6.2)

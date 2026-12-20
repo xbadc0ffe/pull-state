@@ -11,6 +11,7 @@ struct AboutSheet: View {
     @Environment(\.psPalette) private var palette
     @Environment(\.dismiss) private var dismiss
     @Environment(StoreManager.self) private var store
+    @Environment(\.modelContext) private var context
 
     var body: some View {
         ScrollView {
@@ -96,19 +97,32 @@ struct AboutSheet: View {
                     linkValue("github.com/xbadc0ffe/pull-state", to: "https://github.com/xbadc0ffe/pull-state")
                 }
                 PSField(label: "Temperature") {
-                    PSSegmentedSwitch(options: TemperatureUnit.allCases, selection: $settings.temperatureUnit,
+                    PSSegmentedSwitch(options: TemperatureUnit.allCases, selection: saving(\.temperatureUnit),
                                       title: \.pickerLabel)
                 }
                 PSField(label: "Appearance") {
-                    PSSegmentedSwitch(options: AppearanceMode.allCases, selection: $settings.appearance,
+                    PSSegmentedSwitch(options: AppearanceMode.allCases, selection: saving(\.appearance),
                                       title: \.label)
                 }
                 PSField(label: "Recipe Suggestions") {
-                    PSToggle(isOn: $settings.autoRecipePromptEnabled, label: "Recipe Suggestions")
+                    PSToggle(isOn: saving(\.autoRecipePromptEnabled), label: "Recipe Suggestions")
                 }
                 ExportShotsRow(unit: settings.temperatureUnit)
             }
         }
+    }
+
+    /// A binding to one setting that saves as soon as it changes, so a
+    /// later failed save elsewhere, which rolls back everything unsaved,
+    /// can't undo it.
+    private func saving<Value>(_ setting: ReferenceWritableKeyPath<AppSettings, Value>) -> Binding<Value> {
+        Binding(
+            get: { settings[keyPath: setting] },
+            set: {
+                settings[keyPath: setting] = $0
+                context.saveQuietly()
+            }
+        )
     }
 
     /// Accent, underlined row value that opens `address` (Safari, Mail).

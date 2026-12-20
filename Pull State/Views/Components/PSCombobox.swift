@@ -31,6 +31,8 @@ struct PSCombobox: View {
                     .font(PSFont.body(15, weight: .medium))
                     .foregroundStyle(palette.ink)
                     .focused($focused)
+                    // VoiceOver names the field, not its placeholder.
+                    .accessibilityLabel(label)
                     .padding(.horizontal, 12)
                     .padding(.trailing, 36)
                     .padding(.vertical, 11)

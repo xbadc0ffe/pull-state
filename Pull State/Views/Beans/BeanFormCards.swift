@@ -37,10 +37,10 @@ struct BeanFormCard: View {
             PSCard {
                 VStack(spacing: 0) {
                     PSField(label: "Bean Name") {
-                        PSTextInput(text: $draft.name, placeholder: "Black Gold")
+                        PSTextInput(label: "Bean Name", text: $draft.name, placeholder: "Black Gold")
                     }
                     PSField(label: "Roaster", last: true) {
-                        PSTextInput(text: $draft.roaster, placeholder: "Onyx Coffee Lab")
+                        PSTextInput(label: "Roaster", text: $draft.roaster, placeholder: "Onyx Coffee Lab")
                     }
                 }
             }
@@ -124,7 +124,7 @@ struct BeanFormCard: View {
                             .fill(palette.line)
                             .frame(height: 0.5)
                         PSField(label: "Specify process", last: true) {
-                            PSTextInput(text: $draft.processOther, placeholder: "e.g. Anaerobic")
+                            PSTextInput(label: "Specify process", text: $draft.processOther, placeholder: "e.g. Anaerobic")
                         }
                     }
                 }

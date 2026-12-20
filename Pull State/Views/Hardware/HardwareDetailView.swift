@@ -160,10 +160,10 @@ struct HardwareDetailView: View {
             PSCard {
                 VStack(spacing: 0) {
                     PSField(label: "Name") {
-                        PSTextInput(text: draft.name, placeholder: item.kind.examplePlaceholder, alignment: .trailing)
+                        PSTextInput(label: "Name", text: draft.name, placeholder: item.kind.examplePlaceholder, alignment: .trailing)
                     }
                     PSField(label: "Brand", last: true) {
-                        PSTextInput(text: draft.brand, placeholder: item.kind.exampleBrandPlaceholder, alignment: .trailing)
+                        PSTextInput(label: "Brand", text: draft.brand, placeholder: item.kind.exampleBrandPlaceholder, alignment: .trailing)
                     }
                 }
             }

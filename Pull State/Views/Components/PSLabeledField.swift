@@ -16,6 +16,8 @@ struct PSLabeledField: View {
                 .padding(.horizontal, 12)
                 .padding(.vertical, 10)
                 .psCardChrome(stroke: palette.lineStrong, radius: 8, lineWidth: 1)
+                // VoiceOver names the field, not its placeholder.
+                .accessibilityLabel(label)
         }
     }
 }

@@ -155,7 +155,13 @@ struct SliderField: View {
                             let tolerance = halfThumb + forgiveness
                             return abs(startX - thumbCenter) <= tolerance
                         },
-                        onChanged: { x in update(from: x, width: trackWidth) }
+                        onChanged: { x in
+                            // A drag ends typing: the readout would otherwise
+                            // write its text back over the dragged value when
+                            // the keyboard closes.
+                            if editing { editing = false }
+                            update(from: x, width: trackWidth)
+                        }
                     )
                 )
             }

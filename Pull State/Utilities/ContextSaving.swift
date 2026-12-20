@@ -11,6 +11,16 @@
 //   the user's input on screen and shows `psSaveFailedAlert`.
 // - `saveQuietly()`: housekeeping nobody waits on. A failure leaves the
 //   changes pending for the next save to retry; nothing is shown.
+//
+// On iOS 26, `rollback()` alone leaves the models as edited: SwiftData
+// applies a rollback only during the next fetch, that fetch can still
+// return the rolled-back state, and models of its type keep it until they
+// are fetched again. Measured on iOS 26.2 (`FailedSaveTests`): an entry that
+// failed to save still listed, a deleted one missing, a bean's entry
+// pointing at a discarded bean (reading it crashed), old values and a full
+// reset's onboarding flag kept. `discardUnsavedChanges()` fetches every
+// model type twice after the rollback, which leaves models and fetches
+// matching the store on iOS 26.2 and 27.
 import SwiftData
 import SwiftUI
 
@@ -22,9 +32,23 @@ extension ModelContext {
             try save()
             return true
         } catch {
-            rollback()
+            discardUnsavedChanges()
             return false
         }
+    }
+
+    /// Rolls back every unsaved change, then fetches every model type
+    /// twice so the models, and every later fetch (`@Query` included), show
+    /// what is stored (see the file header for why).
+    func discardUnsavedChanges() {
+        rollback()
+        for _ in 0..<2 {
+            for type in PullStateSchema.models { fetchEvery(type) }
+        }
+    }
+
+    private func fetchEvery<T: PersistentModel>(_ type: T.Type) {
+        _ = try? fetch(FetchDescriptor<T>())
     }
 
     /// Saves housekeeping changes; a failure keeps them pending for the

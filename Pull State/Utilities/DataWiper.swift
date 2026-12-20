@@ -72,7 +72,7 @@ enum DataWiper {
             try deleteAndReset(scope, in: context, settings: settings, deferOnboarding: deferOnboarding)
             try context.save()
         } catch {
-            context.rollback()
+            context.discardUnsavedChanges()
             throw error
         }
     }

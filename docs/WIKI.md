@@ -183,7 +183,7 @@ This is the one home of the code rules; CLAUDE.md repeats only the ones an agent
 
 **Data**
 - A new persisted property on a `@Model` carries an inline default (`var foo: Bool = false`) so stores written by older versions still open, and a release that changes a `@Model` adds a migration fixture (§5.2).
-- Save the context with `saveOrRollBack()` for anything the user did (on false, stay put and show `.psSaveFailedAlert`) or `saveQuietly()` for housekeeping; never `try? context.save()` (DESIGN.md §4.7).
+- Save the context with `saveOrRollBack()` for anything the user did (on false, stay put and show `.psSaveFailedAlert`) or `saveQuietly()` for housekeeping; never `try? context.save()`. Discard changes with `discardUnsavedChanges()`, never a bare `rollback()`, which on iOS 26 leaves the models as edited (DESIGN.md §4.7).
 - `Recipe` and `PourOverRecipe` fields are optional and nil means "unset": never write a default over nil. Temperatures are stored in Celsius and converted only at the UI boundary through `\.psTempUnit`.
 - A value the user didn't touch is saved back exactly as stored: no clamping or rounding on load or save.
 - Typed numbers are read through `TypedNumber.parse`, nothing else.
@@ -258,7 +258,7 @@ The unit tests (Swift Testing, `Pull StateTests/`) cover the rules, one file per
 | `GuidedBrewModelTests` | the guided sheet's model: suggestions per bean, the wall clock, closing rules, full espresso and pour over runs to a saved entry |
 | `GuidedInputTests` | hold-and-slide maths (`DragAdjuster`), typed-value parsing, the stopwatch's time format and arcs |
 | `EntryDraftTests` | draft → `Shot` for both methods, timeline times to 0.1 s, `applyRating`, recipe-prompt payloads |
-| `EntrySaverTests` | the two-stage save, the bean-name prompt, when recipe prompts ask; failed saves (a read-only store): rolled back, nothing reported as saved, "Couldn't save" shown; Manual Log's starting values |
+| `EntrySaverTests` | the two-stage save, the bean-name prompt, when recipe prompts ask; failed saves (a read-only store): nothing reported as saved or left pending, "Couldn't save" shown, and the failing context's models, fetches and `@Query` on screen showing the store, for edits, new entries, deletes and a wipe (checked on iOS 26 and 27); Manual Log's starting values |
 | `ManualLogTests` | Manual Log's save-once, ask-before-discarding and no-reload-while-saving rules (`ManualLogSession`), out-of-range values kept exactly, slider readouts writing as typed, pour-count changes (bloom water at or below pour 1) |
 | `SourceSelectionTests` | Source card pre-selection and resolving |
 | `BeanFormTests` | which recipe cards a bean shows (`RecipeCards`); the bean forms' draft (trimming, "Untitled", unset roast and process, untouched fields kept) |

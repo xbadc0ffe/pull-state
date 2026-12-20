@@ -275,7 +275,7 @@ The unit tests (Swift Testing, `Pull StateTests/`) cover the rules, one file per
 | `ShotCSVTests` | the CSV export's format and file |
 | `ReassignmentAndWipeTests` | re-filing entries, "Unknown" clean-up, backfill, bean delete, every wipe scope (in-memory store) |
 | `LiveDeleteTests` | wipes and deletes under the real `RootView` in a window over an on-disk store with photos |
-| `StoreOpenTests` | opening the store at launch: a healthy store untouched, an unreadable or unmigratable one moved aside, one that can't be read right now left alone (in memory); `ReleaseStoreMigrationTests`, the App Store release's store (`Fixtures/`) migrating with every row |
+| `StoreOpenTests` | opening the store at launch: a healthy store untouched; an unreadable or unmigratable one moved aside with its external-storage photos, all or nothing; one that can't be read right now, or that needs a migration and failed for another reason, left alone (in memory); the old files put back when a fresh store fails too; `StoreFailureRuleTests`, which errors count as unreadable and which as passing; `ReleaseStoreMigrationTests`, the App Store release's store (`Fixtures/`) migrating with every row |
 
 **Migration fixtures.** `Pull StateTests/Fixtures/Store-<version>.sqlite` is a small store written by a released version's own schema (now 26.1.5, the App Store release), and `ReleaseStoreMigrationTests` opens it with today's schema and checks every row. Add a new fixture, and a test like it, whenever a release changes a `@Model`, so every shipped schema keeps opening. To make one:
 

@@ -9,4 +9,3 @@ Pending work only. When an item is built, its details go to DESIGN.md or WIKI.md
   - Sizes: iPhone 1320×2868, iPad 2064×2752 (as of December 2026); check again before the final render.
 - iPad guided flow: the tiles and stopwatch keep their phone size, so the flow looks small in the form sheet.
 - Bean page: the roast and purchase dates have no labels, the recipe rows are tall, and the rating chart leaves empty space when there are few points.
-- Accessibility: with VoiceOver, an increment on a slider whose value is out of range jumps to the end of the track.

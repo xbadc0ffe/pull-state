@@ -22,7 +22,8 @@ import UIKit
 /// the user doesn't change is saved back unchanged.
 ///
 /// VoiceOver: the track is one adjustable element (swipe up/down steps the
-/// value); the readout button remains a separate "edit" action.
+/// value from the real value, even outside `range`: `swiped`); the readout
+/// button remains a separate "edit" action.
 struct SliderField: View {
     let label: String
     @Binding var value: Double
@@ -171,8 +172,8 @@ struct SliderField: View {
             .accessibilityValue("\(formatted) \(unit)")
             .accessibilityAdjustableAction { direction in
                 switch direction {
-                case .increment: value = min(range.upperBound, clampedValue + step)
-                case .decrement: value = max(range.lowerBound, clampedValue - step)
+                case .increment: value = Self.swiped(value, up: true, step: step, track: range)
+                case .decrement: value = Self.swiped(value, up: false, step: step, track: range)
                 @unknown default: break
                 }
             }
@@ -213,6 +214,16 @@ struct SliderField: View {
     private func endEditing() {
         writeThrough(draft)
         editing = false
+    }
+
+    /// The value after a VoiceOver swipe: one `step` on the grid from the
+    /// real value, not the pinned thumb's, never past the end of the track
+    /// it moves toward and never the wrong way. A value outside the track
+    /// is a real reading (a 150 s pull on the 0–120 s track): down goes to
+    /// 149.9, up leaves it at 150, rather than jumping to 120.
+    static func swiped(_ value: Double, up: Bool, step: Double, track: ClosedRange<Double>) -> Double {
+        let reach = min(track.lowerBound, value)...max(track.upperBound, value)
+        return DragAdjuster.stepped(value, by: up ? 1 : -1, step: step, range: reach)
     }
 
     /// What the bound value should be while `text` is in the readout that

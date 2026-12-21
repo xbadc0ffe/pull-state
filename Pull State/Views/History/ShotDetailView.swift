@@ -12,8 +12,8 @@ import SwiftData
 ///
 /// View mode's numbers are `ShotNumbersCard`. Edit mode works on a
 /// `ShotEditDraft`, which loads the entry as stored and writes back only
-/// what changed; with changes, a swipe back asks before discarding them
-/// (`psConfirmsDiscardOnSwipeBack`), while Cancel just leaves edit mode. Espresso settings are the rows Manual Log uses
+/// what changed; with changes, a swipe back (`psConfirmsDiscardOnSwipeBack`)
+/// and Cancel both ask before discarding them. Espresso settings are the rows Manual Log uses
 /// (`EspressoSettingsRows`); a brew's pours use `PourEditor`, and an old brew
 /// opens it with pours suggested from its water and pour count, kept only if
 /// the user changes them (`PourEditing.poursToSave`).
@@ -35,6 +35,7 @@ struct ShotDetailView: View {
     /// The edit in progress; nil in view mode.
     @State private var edit: EditSession<ShotEditDraft>?
     @State private var askDiscard = false
+    @State private var askCancel = false
     @State private var showDeleteConfirm = false
     @State private var saveFailed = false
     @State private var showAddBean = false
@@ -58,7 +59,9 @@ struct ShotDetailView: View {
             VStack(spacing: 0) {
                 PSNavBar(title: edit != nil ? "Edit \(noun)" : "\(noun.capitalized) detail") {
                     if edit != nil {
-                        PSNavTextButton(title: "Cancel", muted: true) { edit = nil }
+                        PSNavTextButton(title: "Cancel", muted: true) {
+                            if edit?.hasChanges == true { askCancel = true } else { edit = nil }
+                        }
                     } else {
                         PSNavBackButton { dismiss() }
                     }
@@ -98,6 +101,7 @@ struct ShotDetailView: View {
             Text("This \(noun) will be permanently removed.")
         }
         .psSaveFailedAlert(isPresented: $saveFailed)
+        .psDiscardChangesAlert(isPresented: $askCancel, message: "Your edits to this \(noun) will be lost.") { edit = nil }
         .psConfirmsDiscardOnSwipeBack(
             hasChanges: edit?.hasChanges ?? false,
             isAsking: $askDiscard,

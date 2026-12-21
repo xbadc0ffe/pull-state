@@ -85,7 +85,10 @@ nonisolated final class BeansUITests: XCTestCase {
         add.tap()
         Touch.assertFieldTakes(app.textFields["Dose"], text: "17")
         app.buttons["Cancel espresso recipe edit"].tap()
-        XCTAssertTrue(Touch.appears(add), "Cancel kept the recipe")
+        let ask = app.alerts["Discard changes?"]
+        XCTAssertTrue(Touch.appears(ask), "Cancel with a changed recipe did not ask")
+        ask.buttons["Discard"].tap()
+        XCTAssertTrue(Touch.appears(add), "Discard kept the recipe")
 
         add.tap()
         Touch.assertFieldTakes(app.textFields["Dose"], text: "17")

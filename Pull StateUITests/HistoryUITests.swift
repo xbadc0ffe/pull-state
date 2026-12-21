@@ -72,7 +72,15 @@ nonisolated final class HistoryUITests: XCTestCase {
         Touch.assertStarsRate(5, in: app)
         Touch.assertEdgeSwipeBackAsksBeforeDiscard(staysOn: editing, in: app)
         app.buttons["Cancel"].firstMatch.tap()
-        XCTAssertTrue(Touch.appears(app.staticTexts["Shot detail"]), "Cancel did not leave edit mode")
+        let ask = app.alerts["Discard changes?"]
+        XCTAssertTrue(Touch.appears(ask), "Cancel with changes did not ask")
+        ask.buttons["Keep Editing"].tap()
+        XCTAssertTrue(Touch.disappears(ask))
+        XCTAssertTrue(editing.exists, "Keep Editing left edit mode")
+        app.buttons["Cancel"].firstMatch.tap()
+        XCTAssertTrue(Touch.appears(ask), "Cancel with changes did not ask")
+        ask.buttons["Discard"].tap()
+        XCTAssertTrue(Touch.appears(app.staticTexts["Shot detail"]), "Discard did not leave edit mode")
         XCTAssertEqual(Touch.value(of: Touch.element("Rating", in: app)), "3 of 5 stars", "Cancel kept the edit")
 
         app.buttons["Edit"].tap()

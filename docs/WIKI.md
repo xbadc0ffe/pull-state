@@ -15,7 +15,7 @@ How the project is organised, built, tested and shipped. What the app does is in
 | Tip-jar IAP | `com.badc0ffe.pullstate.tip`, non-consumable, nothing gated |
 | Repo | github.com/xbadc0ffe/pull-state (MIT) |
 | Privacy policy | `docs/privacy.html`, published by GitHub Pages at https://xbadc0ffe.github.io/pull-state/privacy.html |
-| Releases | App Store: 26.1.5 · Newest TestFlight: 26.3.1 |
+| Releases | App Store: 26.1.5 · Newest TestFlight: 26.3.10 |
 
 ---
 

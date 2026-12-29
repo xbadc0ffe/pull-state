@@ -40,9 +40,9 @@ nonisolated enum StopwatchGuide {
 /// The guided flow's timer and its "next" button in one. A large stopwatch
 /// face: 60 ticks, a sweeping seconds hand (one turn a minute) and a short
 /// minutes hand (one turn an hour), all faint, behind a prominent digital
-/// time with the cue's title above, its subtitle below and, under that, the
-/// what the next tap does and when ("tap for pour 2 at 1:20"). Tapping anywhere on the
-/// circle calls `action`, which moves the flow to its next step.
+/// time with the cue's title above, its subtitle below and, under that, what
+/// the next tap does and when ("tap for pour 2 at 1:20"). Tapping anywhere on
+/// the circle calls `action`, which moves the flow to its next step.
 ///
 /// The clock belongs to the caller (`GuidedBrewModel`): `elapsed` gives the
 /// seconds at a moment, `running` and `stopped` the state. While running the

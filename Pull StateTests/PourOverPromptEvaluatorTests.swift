@@ -40,6 +40,20 @@ struct PourOverPromptEvaluatorTests {
         #expect(eval(complete, values(weights: [137, 210, 300])) == nil) // +9.6 %
     }
 
+    /// Only the bloom and the end were typed (Manual Log): the update puts
+    /// the difference into the drain, so the same brew doesn't ask again.
+    @Test func anEndTimeAloneUpdatesTheDrain() {
+        for end in [240.0, 170, 100] {
+            let brew = values(times: [nil, nil, end])
+            #expect(eval(complete, brew) == .adjust)
+            let updated = PourOverPromptEvaluator.overwriting(complete, with: brew)
+            #expect(updated.stages?.pours == PourStages.starter.pours)
+            #expect(updated.stages?.drainTime == max(0, end - 150))
+            #expect(eval(updated, brew) == nil)
+        }
+        #expect(eval(complete, values(times: [nil, nil, 205])) == nil)
+    }
+
     /// A ratio recipe works at any dose.
     @Test func anotherDoseAloneIsNoDifference() {
         #expect(eval(complete, values(dose: 30, bloomWater: 60, weights: [188, 315, 450])) == nil)

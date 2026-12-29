@@ -109,6 +109,22 @@ nonisolated struct PourStages: Codable, Equatable, Sendable {
         return out
     }
 
+    /// Changes the pour count over several taps, always from the stages as
+    /// they were before the first one, so that + then − gives them back. Any
+    /// other edit in between becomes the new starting point.
+    struct CountChange: Equatable, Sendable {
+        private var original: PourStages?
+        private var result: PourStages?
+
+        mutating func apply(_ count: Int, to stages: PourStages) -> PourStages {
+            let start = stages == result ? original ?? stages : stages
+            let changed = start.withPourCount(count)
+            original = start
+            result = changed
+            return changed
+        }
+    }
+
     /// `count` ratios from the bloom's up to the total, evenly spaced; for
     /// the starter's own bloom, total and count, the starter's.
     static func spread(from bloom: Double, to total: Double, count: Int) -> [Double] {

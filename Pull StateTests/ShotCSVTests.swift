@@ -157,6 +157,10 @@ struct ShotCSVTests {
         let row = ShotCSVRow(shot: shot)
         #expect(row.pourWeights == [125, 300])
         #expect(row.pourTimes == [80, nil])
+        // The last pour ends with the brew, unless it has a time of its own.
+        #expect(ShotCSVRow.pourTimes(shot.pours, brewTime: 195) == [80, 195])
+        #expect(ShotCSVRow.pourTimes([PourStep(weight: 125, endTime: 80), PourStep(weight: 300, endTime: 150)], brewTime: 195) == [80, 150])
+        #expect(ShotCSVRow.pourTimes([PourStep(weight: 125), PourStep(weight: 300)], brewTime: 195) == [nil, nil])
         #expect(row.strength == .thin)
         #expect(row.water == 300)
         #expect(row.pourCount == 2)

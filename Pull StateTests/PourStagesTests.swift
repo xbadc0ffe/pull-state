@@ -90,6 +90,22 @@ struct PourStagesTests {
         #expect(strong.withPourCount(4).withPourCount(3).pours.map(\.ratio) == [6, 10, 14])
     }
 
+    /// + then − (or − then +) gives a recipe's own ratios and times back.
+    @Test func goingBackToACountRestoresItsStages() {
+        let own = PourStages(bloom: 2, 45, [5, 9, 15], [40, 35, 30], drain: 45)
+        for counts in [[4, 3], [2, 3], [2, 1, 2, 3], [4, 5, 6, 6, 5, 4, 3]] {
+            var change = PourStages.CountChange()
+            #expect(counts.reduce(own) { change.apply($1, to: $0) } == own)
+        }
+        // An edit in between is the new starting point.
+        var change = PourStages.CountChange()
+        var edited = change.apply(4, to: own)
+        edited.setRatio(16, ofPour: 3)
+        let three = change.apply(3, to: edited)
+        #expect(three == edited.withPourCount(3))
+        #expect(three.totalRatio == 16)
+    }
+
     @Test func aPourAddedToAnUntimedRecipeIsUntimedToo() {
         var s = starter
         for i in s.pours.indices { s.setTime(nil, ofPour: i) }

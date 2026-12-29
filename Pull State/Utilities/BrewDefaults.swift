@@ -4,8 +4,9 @@
 // suggests when a bean's recipe says nothing, the ranges and steps of every
 // entry control (guided tiles, Review, Manual Log, brew edit, the pour
 // editor), the timer's tap debounce and the guided stopwatch's green
-// windows. Suggestions only: nothing here is ever written into a `Recipe` or
-// `PourOverRecipe` (nil there still means "unset"). Temperatures are
+// windows. Suggestions only: they reach a stored recipe only when the user
+// saves an editor or a prompt that shows them (nil there still means
+// "unset"). Temperatures are
 // Celsius; the UI converts at its edge (`TemperatureUnit.inputStep`,
 // `display(celsiusRange:)`).
 //

@@ -32,7 +32,7 @@ struct GuidedPlanSheet: View {
                     PSCard {
                         VStack(spacing: 0) {
                             if model.method == .pourOver {
-                                PourStagesEditor(stages: $model.planStages, dose: model.draft.dose, last: true)
+                                PourStagesEditor(stages: $model.planStages, dose: model.draft.dose, setPourCount: model.setPourCount, last: true)
                             } else {
                                 StepperValueRow(
                                     label: "Target Yield",

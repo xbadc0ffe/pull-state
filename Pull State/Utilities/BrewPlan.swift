@@ -43,8 +43,10 @@ nonisolated struct PourOverPlan: Equatable, Sendable {
     static func suggested(recipe: PourOverRecipe, dose: Double? = nil, pourCount: Int? = nil) -> PourOverPlan {
         // Stages without a pour can't be brewed; none of ours are stored so.
         let stages = recipe.stages.flatMap { $0.pours.isEmpty ? nil : $0 } ?? .starter
+        // A recipe dose of 0 (older versions could store one) counts as unset.
+        let recipeDose = recipe.dose.flatMap { $0 > 0 ? $0 : nil }
         return PourOverPlan(
-            dose: max(0, dose ?? recipe.dose ?? BrewDefaults.PourOver.dose),
+            dose: max(0, dose ?? recipeDose ?? BrewDefaults.PourOver.dose),
             temp: recipe.temp ?? BrewDefaults.PourOver.temp,
             grind: nonEmpty(recipe.grind),
             stages: stages.withPourCount(pourCount ?? stages.pours.count)

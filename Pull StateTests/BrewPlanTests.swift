@@ -7,6 +7,13 @@ struct PourOverPlanTests {
     private func weights(_ plan: PourOverPlan) -> [Double] { plan.pours.map(\.weight) }
     private func times(_ plan: PourOverPlan) -> [Double?] { plan.pours.map(\.endTime) }
 
+    /// Older versions could store a recipe with dose 0.
+    @Test func aZeroRecipeDoseCountsAsUnset() {
+        let plan = PourOverPlan.suggested(recipe: PourOverRecipe(dose: 0, stages: .starter))
+        #expect(plan.dose == 20)
+        #expect(plan.pours.map(\.weight) == [125, 210, 300])
+    }
+
     @Test func emptyRecipeGivesTheStarter() {
         let plan = PourOverPlan.suggested(recipe: PourOverRecipe())
         #expect(plan == PourOverPlan(dose: 20, temp: 96, grind: nil, stages: .starter))

@@ -410,11 +410,15 @@ struct ManualLogSheet: View {
     /// times kept by position), with the bloom water kept as set. The plan
     /// spreads the pours from its own bloom water, so a hand-set bloom
     /// above pour 1 then lifts the pours below it (`setBloomWater`), and
-    /// the bloom stays at or below pour 1.
+    /// the bloom stays at or below pour 1. The last pour's time is the
+    /// brew's end (`brewTime`) and stays with whichever pour is last.
     static func changingPourCount(of draft: EntryDraft, to count: Int, recipe: PourOverRecipe) -> EntryDraft {
         var changed = draft
         let plan = PourOverPlan.suggested(recipe: recipe, dose: draft.dose, pourCount: count)
         changed.pours = pours(plan.pours, keepingTimesOf: draft.pours)
+        if let last = changed.pours.indices.last, changed.pours.count < draft.pours.count {
+            changed.pours[last].endTime = nil
+        }
         if let bloom = draft.bloomWater { changed.setBloomWater(bloom) }
         return changed
     }

@@ -15,6 +15,9 @@ struct PourStagesEditor: View {
     @Binding var stages: PourStages
     /// For the weights; nil or 0 shows none.
     var dose: Double?
+    /// Changes the pour count when the owner of `stages` does that itself
+    /// (the guided plan, shared with Dial In); otherwise this editor does.
+    var setPourCount: ((Int) -> Void)?
     /// Horizontal padding inside each row, as in `PourEditor`.
     var inset: CGFloat = 14
     var last = false
@@ -22,6 +25,7 @@ struct PourStagesEditor: View {
     @Environment(\.psPalette) private var palette
     /// Rows count the bloom as 0, pour 1 as 1, and the drain after the last
     /// pour.
+    @State private var countChange = PourStages.CountChange()
     @State private var typingRatio: Int?
     @State private var typingWeight: Int?
     @State private var typingTime: Int?
@@ -37,8 +41,8 @@ struct PourStagesEditor: View {
                 count: stages.pours.count,
                 inset: inset,
                 trailing: PourEditor.valueWidth + PourEditor.spacing,
-                remove: { stages = stages.withPourCount(stages.pours.count - 1) },
-                add: { stages = stages.withPourCount(stages.pours.count + 1) }
+                remove: { changeCount(to: stages.pours.count - 1) },
+                add: { changeCount(to: stages.pours.count + 1) }
             )
             ForEach(0..<drainRow, id: \.self) { row in
                 stageRow(row)
@@ -82,6 +86,14 @@ struct PourStagesEditor: View {
             message: "How long it takes in minutes and seconds, e.g. 0:35.",
             set: { setTime(min(max($0, timeRange.lowerBound), timeRange.upperBound), $1) }
         )
+    }
+
+    private func changeCount(to count: Int) {
+        if let setPourCount {
+            setPourCount(count)
+        } else {
+            stages = countChange.apply(count, to: stages)
+        }
     }
 
     // MARK: - Rows

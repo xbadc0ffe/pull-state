@@ -209,6 +209,8 @@ enum PSFmt {
     /// with one decimal ("18.5"). Used for dose/yield/pressure/recipe values.
     static func number(_ d: Double) -> String {
         guard d.isFinite else { return "—" }
+        // Past what an Int holds (a mistyped value), without the crash.
+        guard abs(d) < 1e15 else { return String(format: "%.0f", d) }
         return d == d.rounded() ? "\(Int(d))" : String(format: "%.1f", d)
     }
 

@@ -85,9 +85,22 @@ extension ShotCSVRow {
             pourCount: shot.pourCount,
             brewTime: shot.brewTime,
             pourWeights: pours.map(\.weight),
-            pourTimes: pours.map(\.endTime),
+            pourTimes: Self.pourTimes(pours, brewTime: shot.brewTime),
             strength: shot.strength
         )
+    }
+}
+
+extension ShotCSVRow {
+    /// Each pour's end. The last pour ends with the brew, and only older
+    /// brews stored a time of its own. Empty places when no pour was timed.
+    static func pourTimes(_ pours: [PourStep], brewTime: Double?) -> [Double?] {
+        var times = pours.map(\.endTime)
+        if let last = times.indices.last, times[last] == nil,
+           last == 0 || times.contains(where: { $0 != nil }) {
+            times[last] = brewTime
+        }
+        return times
     }
 }
 

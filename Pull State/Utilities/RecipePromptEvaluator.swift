@@ -171,7 +171,8 @@ nonisolated struct PourOverPromptValues: Equatable, Sendable {
     /// the recipe leaves unused stays so. The brew measured its last pour and
     /// the drain as one length: the pour keeps the recipe's length (the
     /// starter's without one), at most what was measured, and the drain gets
-    /// the rest.
+    /// the rest. When only the brew's end is known, the drain takes what the
+    /// stages before it leave of it.
     func stages(updating recipe: PourStages?) -> PourStages? {
         guard let total = pours.last?.weight, total > 0,
               let first = pours.first.flatMap({ PourStages.ratio(weight: $0.weight, dose: dose) })
@@ -197,7 +198,7 @@ nonisolated struct PourOverPromptValues: Equatable, Sendable {
             return recipe.pours.allSatisfy { $0.time == nil } ? .some(nil) : nil
         }
 
-        return PourStages(
+        var stages = PourStages(
             bloomRatio: min(bloom, first),
             bloomTime: updated(measured[0], recipe.map(\.bloomTime)),
             pours: pours.enumerated().map { i, pour in
@@ -209,6 +210,11 @@ nonisolated struct PourOverPromptValues: Equatable, Sendable {
             },
             drainTime: updated(measured[last + 1].map { max(0, $0 - lastLength) }, recipe.map(\.drainTime))
         )
+        if measured[last + 1] == nil, stages.drainTime != nil,
+           let end = pours.last?.endTime, let drainStart = stages.start(ofPour: pours.count) {
+            stages.drainTime = max(0, end.rounded() - drainStart)
+        }
+        return stages
     }
 }
 
@@ -243,7 +249,8 @@ nonisolated enum PourOverPromptEvaluator {
         let differs = RecipePromptEvaluator.differs(v.temp, r.temp, tolerance: tempTolerance)
             || stagesDiffer(brewed, r.stages)
             || differs(v.bloomTime, r.stages?.bloomTime, by: bloomTolerance)
-            || differs(v.pours.last?.endTime, r.stages?.finishTime, by: finishTolerance)
+            // What an update would store, so that updating settles it.
+            || differs(brewed?.finishTime, r.stages?.finishTime, by: finishTolerance)
         return differs ? .adjust : nil
     }
 

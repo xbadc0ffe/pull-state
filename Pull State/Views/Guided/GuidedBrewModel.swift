@@ -47,6 +47,7 @@ final class GuidedBrewModel: Identifiable {
     /// (dose, pour count, ratios and times). The stopwatch's times follow it;
     /// the weights it guides by are the draft's.
     private(set) var pourOverPlan: PourOverPlan
+    private var countChange = PourStages.CountChange()
     /// Espresso: the dose and yield the target ratio comes from: the recipe
     /// plan's, or the target set in the plan editor. `targetYield` scales it
     /// to the dose.
@@ -241,9 +242,10 @@ final class GuidedBrewModel: Identifiable {
     }
 
     /// Pour over, before the clock starts: a new pour count
-    /// (`PourStages.withPourCount`).
+    /// (`PourStages.CountChange`).
     func setPourCount(_ count: Int) {
-        planStages = planStages.withPourCount(count)
+        guard method == .pourOver, !flow.timeline.started else { return }
+        planStages = countChange.apply(count, to: planStages)
     }
 
     /// Espresso, before the clock starts (the plan editor): the yield to aim
@@ -323,6 +325,20 @@ final class GuidedBrewModel: Identifiable {
     private func takePlanWeights() {
         draft.bloomWater = pourOverPlan.bloomWater
         draft.pours = pourOverPlan.pours.map { PourStep(weight: $0.weight) }
+    }
+
+    /// Back before the start: weights corrected while the clock ran become
+    /// the plan's, so a later change to the plan keeps them.
+    private func keepWeightsInPlan() {
+        guard method == .pourOver, draft.dose > 0 else { return }
+        if let bloom = draft.bloomWater, bloom != pourOverPlan.bloomWater, let ratio = planRatio(of: bloom) {
+            pourOverPlan.stages.setBloomRatio(ratio)
+        }
+        for (i, pour) in draft.pours.enumerated() {
+            let planned = pourOverPlan.stages.weights(dose: draft.dose)
+            guard planned.indices.contains(i), planned[i] != pour.weight else { continue }
+            if let ratio = planRatio(of: pour.weight) { pourOverPlan.stages.setRatio(ratio, ofPour: i) }
+        }
     }
 
     /// A tile started (true) or stopped (false) being slid (`psDragAdjust`).
@@ -406,7 +422,10 @@ final class GuidedBrewModel: Identifiable {
         guard flow.canUndo else { return }
         flow.undoTap()
         frozenElapsed = nil
-        if !flow.timeline.started { startDate = nil }
+        if !flow.timeline.started {
+            startDate = nil
+            keepWeightsInPlan()
+        }
         announce(cue(at: now).announcement)
     }
 

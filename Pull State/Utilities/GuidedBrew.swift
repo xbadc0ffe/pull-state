@@ -8,10 +8,10 @@ import Foundation
 
 /// One page of the guided flow, in the order `steps(for:pourCount:)` gives.
 ///
-/// Pour over: setup (gear and bean), rinse (rinse the paper filter), dial
-/// (grind, dose, water temperature), bloom, one page per pour (the last one
-/// lasts until the bed has drained), then
-/// review (all values, Save) and rate. Espresso: setup, dial, prep (puck
+/// Pour over: setup (gear and bean), dial (grind, water temperature, dose),
+/// rinse (rinse the paper filter, add the grounds), bloom, one page per pour
+/// (the last one lasts until the bed has drained), then review (all values,
+/// Save) and rate. Espresso: setup, dial, prep (puck
 /// prep), pull (the timed shot), result (yield out), review, rate.
 nonisolated enum GuidedStep: Hashable, Sendable {
     case setup

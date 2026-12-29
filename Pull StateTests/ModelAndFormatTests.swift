@@ -128,6 +128,8 @@ struct FormatterTests {
 
     @Test func numberFormatting() {
         #expect(PSFmt.number(18) == "18")
+        // Too big for an Int: shown, not a crash.
+        #expect(PSFmt.number(1.5e19) == "15000000000000000000")
         #expect(PSFmt.number(18.5) == "18.5")
         #expect(PSFmt.number(18.04) == "18.0")
         #expect(PSFmt.number(.infinity) == "—")

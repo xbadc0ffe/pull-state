@@ -45,6 +45,32 @@ struct GuidedBrewModelTests {
 
     private let blackGoldPourOver = PourOverRecipe(temp: 94, dose: 20, stages: PourStages(bloom: 2.25, 45, [6.75, 11.5, 16], [35, 35, 35], drain: 50))
 
+    // MARK: - Changes that must not be lost
+
+    @Test func plusThenMinusKeepsTheRecipesPours() throws {
+        let m = try model(.pourOver)
+        m.planStages = PourStages(bloom: 2, 45, [5, 9, 15], [35, 35, 35], drain: 45)
+        m.setPourCount(4)
+        m.setDose(18)
+        m.setPourCount(3)
+        m.setDose(20)
+        #expect(m.draft.pours.map(\.weight) == [100, 180, 300])
+        #expect(m.pourOverPlan.brewTime == 195)
+    }
+
+    @Test func aWeightCorrectedWhileBrewingSurvivesUndoingTheStart() throws {
+        let m = try model(.pourOver)
+        try toTimer(m)
+        m.tapTimer(now: at(0))
+        m.setPourWeight(140, at: 0)
+        m.undoTap(now: at(5))
+        try #require(!m.flow.timeline.started)
+        #expect(m.draft.pours.map(\.weight) == [140, 210, 300])
+        m.setBloomWater(50)
+        #expect(m.draft.bloomWater == 50)
+        #expect(m.draft.pours.map(\.weight) == [140, 210, 300])
+    }
+
     // MARK: - Suggestions
 
     @Test func starterSuggestionsWithoutABean() throws {

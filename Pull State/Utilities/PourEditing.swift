@@ -75,6 +75,41 @@ nonisolated enum PourEditing {
 
     // MARK: - Times
 
+    /// A brew's pours with the end times screens show: the last pour ends
+    /// when the bed has drained, so its time is the brew's end (`brewTime`).
+    /// Its own `endTime` only stands in where a brew has no end time.
+    static func shownTimes(_ pours: [PourStep], brewTime: Double?) -> [PourStep] {
+        guard let last = pours.indices.last, let brewTime else { return pours }
+        var out = pours
+        out[last].endTime = brewTime
+        return out
+    }
+
+    /// Brew edit: sets pour `index`'s end time, the last pour's as the
+    /// brew's end. Times stay between their neighbours, the brew's end
+    /// included; nil clears one.
+    static func settingTime(_ time: Double?, at index: Int, in pours: [PourStep], brewTime: Double?) -> (pours: [PourStep], brewTime: Double?) {
+        guard pours.indices.contains(index), let last = pours.indices.last else { return (pours, brewTime) }
+        var out = settingTime(time, at: index, in: shownTimes(pours, brewTime: brewTime))
+        let finish = index == last ? out[last].endTime : brewTime
+        // An older brew's own end time for the last pour stays as stored
+        // unless this edit cleared it or left it out of order.
+        let earliest = out[..<last].compactMap(\.endTime).last ?? timeRange.lowerBound
+        out[last].endTime = pours[last].endTime.flatMap { stored in
+            let cleared = index == last && time == nil
+            return !cleared && stored >= earliest && stored <= (finish ?? stored) ? stored : nil
+        }
+        return (out, finish)
+    }
+
+    /// − / + on a brew's pour time, the last pour's being the brew's end.
+    static func steppingTime(at index: Int, up: Bool, in pours: [PourStep], brewTime: Double?) -> (pours: [PourStep], brewTime: Double?) {
+        let shown = shownTimes(pours, brewTime: brewTime)
+        let stepped = steppingTime(at: index, up: up, in: shown)
+        guard stepped != shown else { return (pours, brewTime) }
+        return settingTime(stepped[index].endTime, at: index, in: pours, brewTime: brewTime)
+    }
+
     /// What pour `index` may end at: from the nearest recorded time before it
     /// to the nearest recorded time after it (unrecorded pours are skipped).
     static func timeBounds(at index: Int, in pours: [PourStep]) -> ClosedRange<Double> {
@@ -106,11 +141,13 @@ nonisolated enum PourEditing {
     /// The first value + gives an unrecorded pour: the default plan's end
     /// time for this pour (`PourOverPlan` with no recipe), but at least one
     /// step after the last recorded time before it, and never past the next
-    /// recorded one.
-    static func seedTime(at index: Int, in pours: [PourStep]) -> Double {
+    /// recorded one. With `finish` the last pour gets the default brew's end
+    /// (a brew's last pour ends once it has drained).
+    static func seedTime(at index: Int, in pours: [PourStep], finish: Bool = false) -> Double {
         guard pours.indices.contains(index) else { return timeRange.lowerBound }
-        let plan = PourOverPlan.suggested(recipe: PourOverRecipe(), pourCount: pours.count).pours
-        var seed = plan.indices.contains(index) ? (plan[index].endTime ?? 0) : 0
+        let plan = PourOverPlan.suggested(recipe: PourOverRecipe(), pourCount: pours.count)
+        var seed = plan.pours.indices.contains(index) ? (plan.pours[index].endTime ?? 0) : 0
+        if finish, index == pours.count - 1 { seed = plan.brewTime }
         if let before = pours[..<index].compactMap(\.endTime).last {
             seed = max(seed, before + timeStep)
         }
@@ -274,13 +311,6 @@ enum PourFormat {
         guard let water else { return "—" }
         guard let dose, dose > 0 else { return grams(water) }
         return "\(grams(water)) · \(PSFmt.ratio(BrewMethod.pourOver.ratio(dose: dose, yield: 0, water: water)))"
-    }
-
-    /// Seconds from the end of the last pour to the end of the drawdown;
-    /// nil unless both were recorded and the drawdown ends after the pour.
-    static func drawdown(pouringEnd: Double?, brewTime: Double?) -> Double? {
-        guard let pouringEnd, let brewTime, brewTime >= pouringEnd else { return nil }
-        return brewTime - pouringEnd
     }
 }
 

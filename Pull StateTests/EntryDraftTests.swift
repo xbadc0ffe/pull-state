@@ -24,7 +24,7 @@ struct EntryDraftTests {
     private func timedPourOverDraft() -> EntryDraft {
         var d = EntryDraft.from(plan: PourOverPlan.suggested(recipe: PourOverRecipe()))
         var t = BrewTimeline(method: .pourOver, pourCount: 3)
-        for time in [0, 45.04, 80.06, 115, 150.12, 201.56] { t.tap(elapsed: time) }
+        for time in [0, 45.04, 80.06, 115, 201.56] { t.tap(elapsed: time) }
         d.apply(timeline: t)
         return d
     }
@@ -107,7 +107,8 @@ struct EntryDraftTests {
     @Test func timelineTimesAreCopiedToATenth() {
         let d = timedPourOverDraft()
         #expect(d.bloomTime == 45.0)
-        #expect(d.pours.map(\.endTime) == [80.1, 115.0, 150.1])
+        #expect(d.pours.map(\.endTime) == [80.1, 115.0, nil])
+        #expect((0..<4).map(d.pourTime(at:)) == [80.1, 115, 201.6, nil])
         #expect(d.pours.map(\.weight) == [125, 210, 300])
         #expect(d.brewTime == 201.6)
     }
@@ -120,6 +121,28 @@ struct EntryDraftTests {
         #expect(d.bloomTime == 45)
         #expect(d.pours.map(\.endTime) == [80, nil, nil])
         #expect(d.brewTime == nil)
+    }
+
+    /// The last pour ends with the brew: its time is `brewTime`, never an
+    /// end time of its own, whichever way it was typed.
+    @Test func theLastPoursTimeIsTheBrewsEnd() {
+        var d = EntryDraft.from(plan: PourOverPlan.suggested(recipe: PourOverRecipe()))
+        d.setPourTime(115, at: 1)
+        d.setPourTime(200, at: 2)
+        #expect(d.pours.map(\.endTime) == [nil, 115, nil])
+        #expect(d.brewTime == 200)
+        d.setPourTime(nil, at: 2)
+        #expect(d.brewTime == nil)
+        d.setPourTime(50, at: 9)
+        #expect(d.pours.map(\.endTime) == [nil, 115, nil])
+
+        // Pour 3 removed: pour 2's typed time is now what the last row shows,
+        // and it is saved as the brew's end.
+        d.pours.removeLast()
+        #expect(d.pourTime(at: 1) == 115)
+        let shot = d.makeShot(bean: context.insertBean(), machine: nil, grinder: nil, brewer: nil)
+        #expect(shot.brewTime == 115)
+        #expect(shot.pours.map(\.endTime) == [nil, nil])
     }
 
     @Test func poursFollowTheTimelinesCount() {
@@ -138,7 +161,7 @@ struct EntryDraftTests {
     @Test func aTimelineOfTheOtherMethodIsIgnored() {
         var d = EntryDraft.from(plan: EspressoPlan.suggested(recipe: Recipe()))
         var t = BrewTimeline(method: .pourOver)
-        for time in [0.0, 45, 80, 115, 150, 200] { t.tap(elapsed: time) }
+        for time in [0.0, 45, 80, 115, 200] { t.tap(elapsed: time) }
         d.apply(timeline: t)
         #expect(d.preInfusion == nil)
         #expect(d.bloomTime == nil)
@@ -190,9 +213,8 @@ struct EntryDraftTests {
         #expect(s.pours == [
             PourStep(weight: 125, endTime: 80.1),
             PourStep(weight: 210, endTime: 115),
-            PourStep(weight: 300, endTime: 150.1),
+            PourStep(weight: 300, endTime: nil),
         ])
-        #expect(s.pouringEndTime == 150.1)
         #expect(s.brewTime == 201.6)
         #expect(s.yield == 0)
         #expect(s.pressure == 0)
@@ -315,13 +337,13 @@ struct EntryDraftTests {
         #expect(v.pours == 3)
         #expect(v.brewTime == 201.6)
         #expect(v.pourWeights == [125, 210, 300])
-        #expect(v.pourTimes == [80.1, 115, 150.1])
-        #expect(v.recordedPourTimes == [80.1, 115, 150.1])
+        #expect(v.pourTimes == [80.1, 115, 150])
+        #expect(v.recordedPourTimes == [80.1, 115, 150])
 
         // The default brew saved against an empty recipe fills it completely.
         let recipe = PourOverPromptEvaluator.fillingNil(PourOverRecipe(), with: v)
         #expect(recipe.pourWeights == [125, 210, 300])
-        #expect(recipe.pourTimes == [80.1, 115, 150.1])
+        #expect(recipe.pourTimes == [80.1, 115, 150])
         #expect(PourOverPlan.suggested(recipe: recipe).pours.map(\.weight) == [125, 210, 300])
     }
 

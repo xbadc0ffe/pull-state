@@ -62,7 +62,7 @@ nonisolated struct Recipe: Codable, Equatable, Sendable {
 /// grind and ratio have nothing in common between the two. Stored as JSON on
 /// `Bean.pourOverRecipeData`, with the same rules as `Recipe`: every field
 /// optional, nil means "unset", never a default; `temp` is Celsius. Times are
-/// seconds from the start of the brew (bloom done, end of drawdown).
+/// seconds from the start of the brew (bloom done, last pour drained).
 ///
 /// `pourWeights` / `pourTimes` are the per-pour targets the guided flow
 /// suggests: the cumulative scale reading at the end of each pour (bloom

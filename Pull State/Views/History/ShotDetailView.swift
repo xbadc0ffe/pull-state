@@ -358,9 +358,9 @@ struct ShotDetailView: View {
         }
     }
 
-    /// Brew edit: grind, dose and temperature, then the bloom, the pours
-    /// (`PourEditor`, which also shows the total water and ratio) and the
-    /// total time, in the order they happen.
+    /// Brew edit: grind, dose and temperature, then the bloom and the pours
+    /// (`PourEditor`, which also shows the total water and ratio; the last
+    /// pour's time is the brew's end), in the order they happen.
     @ViewBuilder
     private func pourOverEditableCard(_ draft: Binding<ShotEditDraft>) -> some View {
         PSSection("Settings") {
@@ -389,11 +389,8 @@ struct ShotDetailView: View {
                     PSOptionalStepperRow(label: "Bloom Time", value: draft.bloomTime, step: BrewDefaults.PourOver.timeStepperStep,
                                          range: BrewDefaults.PourOver.bloomTimeRange, clock: true,
                                          seed: { BrewDefaults.PourOver.bloomTime })
-                    PourEditor(pours: draft.pours, times: .recorded, dose: draft.wrappedValue.dose, bloomWater: draft.bloomWater)
-                    PSOptionalStepperRow(label: "Total Brew Time", value: draft.brewTime, step: BrewDefaults.PourOver.timeStepperStep,
-                                         range: BrewDefaults.PourOver.brewTimeRange, clock: true,
-                                         last: true,
-                                         seed: { PourOverPlan.defaultBrewTime(lastPourEnd: draft.wrappedValue.pours.last?.endTime) })
+                    PourEditor(pours: draft.pours, times: .recorded(brewTime: draft.brewTime),
+                               dose: draft.wrappedValue.dose, bloomWater: draft.bloomWater)
                 }
                 .padding(.horizontal, 14)
                 .padding(.vertical, 4)

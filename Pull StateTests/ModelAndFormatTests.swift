@@ -166,7 +166,6 @@ struct ShotPourDataTests {
         let s = Shot(method: .pourOver, dose: 15, yield: 0, water: 250, bloomWater: 30, bloomTime: 40, pourCount: 3, brewTime: 200)
         #expect(s.poursData == nil)
         #expect(s.pours.isEmpty)
-        #expect(s.pouringEndTime == nil)
         #expect(s.pourCount == 3)
         #expect(s.water == 250)
         #expect(s.strength == nil)
@@ -202,12 +201,10 @@ struct ShotPourDataTests {
         #expect(s.pours == pours)
         #expect(s.pourCount == 3)
         #expect(s.water == 300)
-        #expect(s.pouringEndTime == 150)
 
         s.pours = [PourStep(weight: 150), PourStep(weight: 320)]
         #expect(s.pourCount == 2)
         #expect(s.water == 320)
-        #expect(s.pouringEndTime == nil)
 
         // Clearing removes the per-pour data only.
         s.pours = []

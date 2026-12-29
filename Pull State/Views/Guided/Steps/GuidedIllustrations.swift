@@ -2,12 +2,11 @@ import SwiftUI
 
 /// The line drawings of the guided flow, in the style of the input tiles'
 /// outlines (thin rounded strokes in `lineStrong`, accent details): a
-/// dripper with its paper filter on a server, with water poured in for Rinse
-/// or dripping through for the drawdown, and a tamper over a portafilter
-/// above a cup on a scale for Prep. Decorative only, so hidden from
-/// VoiceOver.
+/// dripper with its paper filter on a server and water poured in for Rinse,
+/// and a tamper over a portafilter above a cup on a scale for Prep.
+/// Decorative only, so hidden from VoiceOver.
 struct GuidedIllustration: View {
-    enum Kind { case rinse, drain, puck }
+    enum Kind { case rinse, puck }
     let kind: Kind
 
     @Environment(\.psPalette) private var palette
@@ -31,8 +30,7 @@ struct GuidedIllustration: View {
         Canvas { ctx, size in
             let lineWidth = max(1.2, size.height * 0.011)
             switch kind {
-            case .rinse: drawDripper(ctx, size, lineWidth, draining: false)
-            case .drain: drawDripper(ctx, size, lineWidth, draining: true)
+            case .rinse: drawDripper(ctx, size, lineWidth)
             case .puck: drawPuck(ctx, size, lineWidth)
             }
         }
@@ -40,9 +38,8 @@ struct GuidedIllustration: View {
         .accessibilityHidden(true)
     }
 
-    /// Rinse: a stream poured in from above. Draining: drops falling
-    /// into the server instead, and more coffee in it.
-    private func drawDripper(_ ctx: GraphicsContext, _ size: CGSize, _ lineWidth: CGFloat, draining: Bool) {
+    /// Rinse: a stream poured in from above.
+    private func drawDripper(_ ctx: GraphicsContext, _ size: CGSize, _ lineWidth: CGFloat) {
         let w = size.width, h = size.height
         func p(_ x: CGFloat, _ y: CGFloat) -> CGPoint { CGPoint(x: w * x, y: h * y) }
         func rect(_ x0: CGFloat, _ y0: CGFloat, _ x1: CGFloat, _ y1: CGFloat) -> CGRect {
@@ -51,23 +48,15 @@ struct GuidedIllustration: View {
         let stroke = palette.lineStrong
         let style = StrokeStyle(lineWidth: lineWidth, lineCap: .round, lineJoin: .round)
 
-        if draining {
-            // Drops falling from the dripper into the server.
-            for (y, r) in [(0.64, 0.016), (0.72, 0.012)] as [(CGFloat, CGFloat)] {
-                ctx.fill(Path(ellipseIn: CGRect(x: w * 0.5 - h * r, y: h * y - h * r, width: h * r * 2, height: h * r * 2.4)),
-                         with: .color(palette.accent.opacity(0.75)))
-            }
-        } else {
-            // Water falling from above: the rinse.
-            var stream = Path()
-            stream.move(to: p(0.5, 0.0))
-            stream.addLine(to: p(0.5, 0.15))
-            ctx.stroke(stream, with: .color(palette.accent.opacity(0.75)), style: StrokeStyle(lineWidth: lineWidth * 1.6, lineCap: .round))
-            for (x, y) in [(0.44, 0.08), (0.56, 0.11)] as [(CGFloat, CGFloat)] {
-                let r = h * 0.012
-                ctx.fill(Path(ellipseIn: CGRect(x: w * x - r, y: h * y - r, width: r * 2, height: r * 2)),
-                         with: .color(palette.accent.opacity(0.55)))
-            }
+        // Water falling from above: the rinse.
+        var stream = Path()
+        stream.move(to: p(0.5, 0.0))
+        stream.addLine(to: p(0.5, 0.15))
+        ctx.stroke(stream, with: .color(palette.accent.opacity(0.75)), style: StrokeStyle(lineWidth: lineWidth * 1.6, lineCap: .round))
+        for (x, y) in [(0.44, 0.08), (0.56, 0.11)] as [(CGFloat, CGFloat)] {
+            let r = h * 0.012
+            ctx.fill(Path(ellipseIn: CGRect(x: w * x - r, y: h * y - r, width: r * 2, height: r * 2)),
+                     with: .color(palette.accent.opacity(0.55)))
         }
 
         // Dripper: rim, cone, base ring.
@@ -95,7 +84,7 @@ struct GuidedIllustration: View {
         handle.move(to: p(0.70, 0.66))
         handle.addQuadCurve(to: p(0.70, 0.86), control: p(0.82, 0.76))
         ctx.stroke(handle, with: .color(stroke), style: style)
-        let level: CGFloat = draining ? 0.80 : 0.86
+        let level: CGFloat = 0.86
         var water = Path()
         water.move(to: p(0.33, level))
         water.addQuadCurve(to: p(0.50, level), control: p(0.415, level - 0.03))

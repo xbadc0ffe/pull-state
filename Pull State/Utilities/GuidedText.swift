@@ -44,7 +44,6 @@ enum GuidedText {
         case .dial: return "Dial In"
         case .bloom: return "Bloom"
         case .pour(let i): return "Pour \(i + 1) of \(pourCount)"
-        case .drawdown: return "Drawdown"
         case .prep: return "Prep"
         case .pull: return "Pull"
         case .result: return "Result"
@@ -68,11 +67,6 @@ enum GuidedText {
     /// "9.0 bar".
     static func pressure(_ bar: Double) -> String {
         String(format: "%.1f bar", bar)
-    }
-
-    /// "3:00–3:30".
-    static func clockRange(_ range: ClosedRange<Double>) -> String {
-        "\(PSFmt.clock(range.lowerBound))–\(PSFmt.clock(range.upperBound))"
     }
 
     // MARK: - Hints and lines
@@ -152,16 +146,6 @@ enum GuidedText {
         }
     }
 
-    /// Above the drawdown's stopwatch: the water, the ratio and when the
-    /// bed should have drained.
-    static func drawdownStats(_ draft: EntryDraft, target: ClosedRange<Double>) -> [GuidedStat] {
-        [
-            GuidedStat(label: "Water", value: grams(draft.water, approximate: true)),
-            GuidedStat(label: "Ratio", value: PSFmt.ratio(draft.ratio)),
-            GuidedStat(label: "Done by", value: clockRange(target)),
-        ]
-    }
-
     /// Beside the timer's arrow while it runs: the time the last tap logged,
     /// so each tap shows it was recorded ("Bloom done 0:46", "Pour 1 done
     /// 1:21", "First drip 0:08"). Nil before the first mark and once done.
@@ -213,10 +197,9 @@ enum GuidedText {
                 pours.append(GuidedReviewRow(label: "Bloom", value: draft.bloomTime.map(PSFmt.clock) ?? "Not recorded"))
             }
             for (i, pour) in draft.pours.enumerated() {
-                pours.append(GuidedReviewRow(label: "Pour \(i + 1)", value: withTime(grams(pour.weight, approximate: true), pour.endTime)))
+                pours.append(GuidedReviewRow(label: "Pour \(i + 1)", value: withTime(grams(pour.weight, approximate: true), draft.pourTime(at: i))))
             }
             pours.append(GuidedReviewRow(label: "Total Water", value: "\(grams(draft.water, approximate: true)) · \(PSFmt.ratio(draft.ratio))"))
-            pours.append(GuidedReviewRow(label: "Total Brew Time", value: draft.brewTime.map(PSFmt.clock) ?? "Not recorded"))
             return [
                 GuidedReviewSection(title: "Source", rows: [
                     GuidedReviewRow(label: "Brewer", value: source.brewer ?? notSet),

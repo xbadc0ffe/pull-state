@@ -6,9 +6,9 @@ import SwiftUI
 /// Water Temp, both pressures and times, and a "Paper Filter: Yes" row only
 /// when one was used. A brew: Dose, Water (the ratio, "~250 g" as suffix),
 /// Grind, Water Temp, then Bloom ("~40 g · 0:45"), one row per pour
-/// ("~125 g · 1:20") and Drawdown (from the end of the last pour); a brew
-/// logged before per-pour data shows Bloom Water, Bloom Time and Pours
-/// instead. Total Brew Time last. Optional values read "—"; water weights
+/// ("~125 g · 1:20", the last pour's time being the brew's end); a brew
+/// logged before per-pour data shows Bloom Water, Bloom Time, Pours and
+/// Total Brew Time instead. Optional values read "—"; water weights
 /// carry "~" (`PourFormat`).
 struct ShotNumbersCard: View {
     let shot: Shot
@@ -44,7 +44,7 @@ struct ShotNumbersCard: View {
 
     @ViewBuilder
     private var pourOverRows: some View {
-        let pours = shot.pours
+        let pours = PourEditing.shownTimes(shot.pours, brewTime: shot.brewTime)
         row("Dose", String(format: "%.1fg", shot.dose))
         PSField(label: "Water", suffix: PourFormat.grams(shot.water)) { PSValueText(text: PSFmt.ratio(shot.ratio), fontSize: 13.5) }
         row("Grind", shot.grindSetting.isEmpty ? "—" : shot.grindSetting)
@@ -53,14 +53,13 @@ struct ShotNumbersCard: View {
             row("Bloom Water", shot.bloomWater.map(PourFormat.grams) ?? "—")
             row("Bloom Time", shot.bloomTime.map(PSFmt.clock) ?? "—")
             row("Pours", shot.pourCount.map(String.init) ?? "—")
+            row("Total Brew Time", shot.brewTime.map(PSFmt.clock) ?? "—", last: true)
         } else {
             row("Bloom", PourFormat.bloom(water: shot.bloomWater, time: shot.bloomTime))
             ForEach(Array(pours.enumerated()), id: \.offset) { i, pour in
-                row("Pour \(i + 1)", PourFormat.pour(pour))
+                row("Pour \(i + 1)", PourFormat.pour(pour), last: i == pours.count - 1)
             }
-            row("Drawdown", PourFormat.drawdown(pouringEnd: shot.pouringEndTime, brewTime: shot.brewTime).map(PSFmt.clock) ?? "—")
         }
-        row("Total Brew Time", shot.brewTime.map(PSFmt.clock) ?? "—", last: true)
     }
 
     private func row(_ label: String, _ value: String, last: Bool = false) -> some View {

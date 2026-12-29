@@ -31,8 +31,10 @@ struct EntryDraft: Equatable {
     // Pour over
     var bloomWater: Double?
     var bloomTime: Double?
-    /// Cumulative weights (bloom included) and end times, one per pour.
+    /// Cumulative weights (bloom included) and end times, one per pour. The
+    /// last pour's end is `brewTime`, and its own `endTime` isn't saved.
     var pours: [PourStep]
+    /// When the last pour had drained: the end of the brew.
     var brewTime: Double?
 
     // Rating
@@ -115,6 +117,25 @@ struct EntryDraft: Equatable {
         if let grams { pours = PourWeights.setting(bloomWater: grams, pours: pours) }
     }
 
+    /// Pour over: when pour `index` ended, seconds from the start; the last
+    /// one ends with the brew (`PourEditing.shownTimes`).
+    func pourTime(at index: Int) -> Double? {
+        let shown = PourEditing.shownTimes(pours, brewTime: brewTime)
+        return shown.indices.contains(index) ? shown[index].endTime : nil
+    }
+
+    /// Pour over: a typed end time for pour `index`; the last pour's is the
+    /// brew's end.
+    mutating func setPourTime(_ time: Double?, at index: Int) {
+        guard pours.indices.contains(index) else { return }
+        if index == pours.count - 1 {
+            brewTime = time
+            pours[index].endTime = nil
+        } else {
+            pours[index].endTime = time
+        }
+    }
+
     /// Yield / dose for espresso, water / dose for pour over
     /// (`BrewMethod.ratio`); 0 with no dose.
     var ratio: Double { method.ratio(dose: dose, yield: yield, water: water) }
@@ -149,7 +170,8 @@ struct EntryDraft: Equatable {
     /// The `Shot` this entry saves as; not inserted or saved. Espresso stores
     /// 0 in the pour over fields and has no brewer or strength; pour over
     /// stores 0 in yield, the pressures and the espresso times and has no
-    /// machine or paper filter. The grind is trimmed and times are kept to
+    /// machine or paper filter, and its last pour has no end time of its own
+    /// (it ends at `brewTime`). The grind is trimmed and times are kept to
     /// 0.1 s.
     func makeShot(bean: Bean, machine: Equipment?, grinder: Equipment?, brewer: Equipment?) -> Shot {
         let orderedTags = TastingTag.allCases.filter(tags.contains)
@@ -200,8 +222,10 @@ struct EntryDraft: Equatable {
                 bloomWater: bloomWater,
                 bloomTime: bloomTime.map(Self.tenth),
                 pourCount: pours.isEmpty ? nil : pours.count,
-                pours: pours.map { PourStep(weight: $0.weight, endTime: $0.endTime.map(Self.tenth)) },
-                brewTime: brewTime.map(Self.tenth),
+                pours: pours.enumerated().map { i, pour in
+                    PourStep(weight: pour.weight, endTime: i < pours.count - 1 ? pour.endTime.map(Self.tenth) : nil)
+                },
+                brewTime: finishTime,
                 photoData: photoData
             )
         }
@@ -244,11 +268,28 @@ struct EntryDraft: Equatable {
                 bloomWater: bloomWater,
                 bloomTime: bloomTime.map(Self.tenth),
                 pours: pours.isEmpty ? nil : pours.count,
-                brewTime: brewTime.map(Self.tenth),
+                brewTime: finishTime,
                 pourWeights: pours.map(\.weight),
-                pourTimes: pours.map { $0.endTime.map(Self.tenth) }
+                pourTimes: promptPourTimes
             ))
         }
+    }
+
+    /// The pour end times a recipe can take. The brew doesn't know when the
+    /// last pour ended and its drain began, so that is one suggested pour
+    /// length after the pour before it, at most the brew's end.
+    private var promptPourTimes: [Double?] {
+        var times = pours.map { $0.endTime.map(Self.tenth) }
+        guard let last = times.indices.last, let finish = finishTime else { return times }
+        let before = last == 0 ? bloomTime.map(Self.tenth) : times[last - 1]
+        times[last] = before.map { min($0 + BrewDefaults.PourOver.pourLength, finish) }
+        return times
+    }
+
+    /// Pour over: when the last pour had drained, as saved. Also covers a
+    /// last pour whose time was typed while another pour came after it.
+    private var finishTime: Double? {
+        pours.isEmpty ? brewTime.map(Self.tenth) : pourTime(at: pours.count - 1).map(Self.tenth)
     }
 
     private var trimmedGrind: String {

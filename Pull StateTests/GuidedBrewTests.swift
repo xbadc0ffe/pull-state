@@ -6,20 +6,20 @@ import Testing
 struct GuidedStepTests {
     @Test func pourOverPagesFollowThePourCount() {
         #expect(GuidedStep.steps(for: .pourOver, pourCount: 3) == [
-            .setup, .rinse, .dial, .bloom, .pour(0), .pour(1), .pour(2), .drawdown, .review, .rate,
+            .setup, .rinse, .dial, .bloom, .pour(0), .pour(1), .pour(2), .review, .rate,
         ])
         #expect(GuidedStep.steps(for: .pourOver, pourCount: 1) == [
-            .setup, .rinse, .dial, .bloom, .pour(0), .drawdown, .review, .rate,
+            .setup, .rinse, .dial, .bloom, .pour(0), .review, .rate,
         ])
         let six = GuidedStep.steps(for: .pourOver, pourCount: 6)
-        #expect(six.count == 13)
+        #expect(six.count == 12)
         #expect(six.contains(.pour(5)))
         #expect(!six.contains(.pour(6)))
     }
 
     @Test func pourCountIsClamped() {
         #expect(GuidedStep.steps(for: .pourOver, pourCount: 0).filter { if case .pour = $0 { true } else { false } }.count == 1)
-        #expect(GuidedStep.steps(for: .pourOver, pourCount: 10).count == 13)
+        #expect(GuidedStep.steps(for: .pourOver, pourCount: 10).count == 12)
     }
 
     @Test func espressoPages() {
@@ -47,7 +47,9 @@ struct BrewTimelineTests {
         #expect(t.isRunning)
         #expect(t.phaseStart == 0)
 
-        #expect(taps.count == n + 2)
+        // With the start, n pours take n + 2 taps: the last pour lasts until
+        // the bed has drained, and the tap that ends it stops the clock.
+        #expect(taps.count == n + 1)
         for (k, time) in taps.enumerated() {
             let accepted2 = t.tap(elapsed: time)
             #expect(accepted2)
@@ -56,9 +58,6 @@ struct BrewTimelineTests {
             case 0..<n:
                 #expect(t.phase == .pour(k))
                 #expect(t.step == .pour(k))
-            case n:
-                #expect(t.phase == .drawdown)
-                #expect(t.step == .drawdown)
             default:
                 #expect(t.phase == .done)
                 #expect(t.step == nil)
@@ -70,28 +69,29 @@ struct BrewTimelineTests {
     }
 
     @Test func threePourRun() {
-        let t = runPourOver(pours: 3, taps: [45.2, 80, 115.5, 150, 201])
+        let t = runPourOver(pours: 3, taps: [45.2, 80, 115.5, 201])
         #expect(t.bloomTime == 45.2)
-        #expect(t.pourEndTimes == [80, 115.5, 150])
+        // The last pour's end is the brew's end, never a time of its own.
+        #expect(t.pourEndTimes == [80, 115.5, nil])
         #expect(t.brewTime == 201)
         #expect(t.finishTime == 201)
         #expect(t.preInfusion == nil)
         #expect(t.pullTime == nil)
-        #expect(t.marks == [45.2, 80, 115.5, 150, 201])
+        #expect(t.marks == [45.2, 80, 115.5, 201])
     }
 
     @Test func onePourRun() {
-        let t = runPourOver(pours: 1, taps: [45, 150, 200])
+        let t = runPourOver(pours: 1, taps: [45, 200])
         #expect(t.bloomTime == 45)
-        #expect(t.pourEndTimes == [150])
+        #expect(t.pourEndTimes == [nil])
         #expect(t.brewTime == 200)
     }
 
     @Test func sixPourRun() {
-        let taps: [Double] = [45, 63, 80, 98, 115, 133, 150, 195]
+        let taps: [Double] = [45, 63, 80, 98, 115, 133, 195]
         let t = runPourOver(pours: 6, taps: taps)
         #expect(t.bloomTime == 45)
-        #expect(t.pourEndTimes == [63, 80, 98, 115, 133, 150])
+        #expect(t.pourEndTimes == [63, 80, 98, 115, 133, nil])
         #expect(t.brewTime == 195)
     }
 
@@ -180,12 +180,12 @@ struct BrewTimelineTests {
         #expect(t.phase == .idle)
         #expect(!t.started)
 
-        // Undoing the final tap reopens the drawdown.
+        // Undoing the final tap reopens the last pour.
         var done = BrewTimeline(method: .pourOver, pourCount: 1)
-        for time in [0.0, 45, 150, 200] { done.tap(elapsed: time) }
+        for time in [0.0, 45, 200] { done.tap(elapsed: time) }
         #expect(done.isDone)
         done.undoLastTap()
-        #expect(done.phase == .drawdown)
+        #expect(done.phase == .pour(0))
         #expect(done.brewTime == nil)
         let accepted13 = done.tap(elapsed: 210)
         #expect(accepted13)

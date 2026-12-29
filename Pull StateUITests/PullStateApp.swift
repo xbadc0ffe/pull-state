@@ -71,6 +71,15 @@ enum PullStateApp {
         XCTAssertTrue(reached, "Tapping the timer did not reach \"\(title)\"", file: file, line: line)
     }
 
+    /// Taps the stopwatch exactly once and waits for the page `title`, for
+    /// tests that count taps. Waits out the app's one-second guard against
+    /// double taps first, so the tap can't be ignored.
+    static func tapTimerOnce(to title: String, in app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line) {
+        Thread.sleep(forTimeInterval: 1.1)
+        Touch.element("guided.stopwatch", in: app, file: file, line: line).tap()
+        waitForPage(title, in: app, file: file, line: line)
+    }
+
     /// Picks `option` in a picker row (the Source card, an entry's edit
     /// mode, bulk edit), `row` being its name ("Beans", "Grinder", …).
     static func pick(_ option: String, in row: String, app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line) {

@@ -187,10 +187,10 @@ nonisolated enum PourOverPromptEvaluator {
     /// the user is often a gram or two off and must not be nagged for that.
     static let percentTolerance = RecipePromptEvaluator.percentTolerance
     static let tempTolerance = RecipePromptEvaluator.tempTolerance
-    /// The guided stopwatch's windows (±5 s bloom, ±15 s total brew), as
-    /// for espresso.
+    /// The guided stopwatch's windows (±5 s bloom, ±15 s end of the brew),
+    /// as for espresso.
     static let bloomTolerance = BrewDefaults.PourOver.bloomTargetWindow
-    static let brewTolerance = BrewDefaults.PourOver.drawdownTargetWindow
+    static let brewTolerance = BrewDefaults.PourOver.finishTargetWindow
 
     /// `bestRating` is the highest rating across the bean's pour over brews
     /// *including* the one just saved. As for espresso, "Adjust recipe?"

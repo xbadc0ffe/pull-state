@@ -1,10 +1,10 @@
 import SwiftUI
 
-/// The timed pages: bloom, each pour and the drawdown (pour over), the pull
+/// The timed pages: bloom and each pour (pour over), the pull
 /// (espresso). One view for all of them, so the stopwatch stays put and keeps
 /// running while only the part above it changes: the bloom water or the pour
 /// target as a tile (correctable, approximate), or a strip of targets for the
-/// drawdown and the pull.
+/// pull.
 ///
 /// The stopwatch is the main tap target and moves the flow on
 /// (`GuidedBrewModel.tapTimer`); its title, subtitle, arcs and target line
@@ -56,7 +56,7 @@ struct GuidedTimedStep: View {
             let height = geo.size.height
             let width = min(geo.size.width - 2 * Self.sideMargin, PSContentColumn.maxWidth)
             // Pour over keeps one top height on every timed page, so the
-            // stopwatch doesn't move between bloom, pours and drawdown.
+            // stopwatch doesn't move between bloom and pours.
             let top = model.method == .pourOver
                 ? max(Self.tileMin, min(Self.tileMax, width * 0.5, height * Self.tileShare))
                 : Self.stripHeight
@@ -113,12 +113,6 @@ struct GuidedTimedStep: View {
                 )
                 .accessibilityIdentifier("guided.timed.pour")
                 .frame(width: tile, height: tile)
-            case .drawdown:
-                VStack(spacing: 10) {
-                    GuidedIllustration(kind: .drain)
-                        .frame(maxHeight: .infinity)
-                    GuidedStatStrip(stats: GuidedText.drawdownStats(model.draft, target: model.schedule.drawdownTarget))
-                }
             case .pull:
                 GuidedStatStrip(stats: GuidedText.pullStats(model.espressoTargets))
             default:

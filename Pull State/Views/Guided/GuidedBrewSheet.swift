@@ -110,7 +110,7 @@ struct GuidedBrewSheet: View {
             GuidedDialStep(model: model, nextTitle: nextTitle, onNext: next)
         case .prep:
             GuidedPrepStep(model: model, nextTitle: nextTitle, onNext: next)
-        case .bloom, .pour, .drawdown, .pull:
+        case .bloom, .pour, .pull:
             GuidedTimedStep(model: model, slideForward: slideForward, onTap: tapTimer, onUndo: undoTap)
         case .result:
             GuidedResultStep(model: model, nextTitle: nextTitle, onNext: next)

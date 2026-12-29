@@ -105,7 +105,6 @@ struct GuidedReviewStep: View {
                             )
                             TimeEntryRow(label: "Pour \(i + 1) done", seconds: $model[pourTime: i], clock: true)
                         }
-                        TimeEntryRow(label: "Total Brew Time", seconds: $model.draft.brewTime, clock: true)
                         readOnlyRow("Total Water", "\(GuidedText.grams(model.draft.water, approximate: true)) · \(PSFmt.ratio(model.draft.ratio))")
                     }
                     .padding(.horizontal, 14)

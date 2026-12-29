@@ -19,7 +19,7 @@ struct GuidedFlowTests {
     }
 
     private func starterSchedule() -> PourOverSchedule {
-        PourOverSchedule(plan: .suggested(recipe: PourOverRecipe()), recipeBrewTime: nil)
+        PourOverSchedule(plan: .suggested(recipe: PourOverRecipe()))
     }
 
     private let blackGoldPourOver = PourOverRecipe(dose: 20, water: 320, bloomWater: 45, bloomTime: 45, pours: 3, brewTime: 200)
@@ -75,8 +75,7 @@ struct GuidedFlowTests {
         #expect(f.step == .pour(1))
         #expect(f.tap(elapsed: 115) == .advanced)
         #expect(f.step == .pour(2))
-        #expect(f.tap(elapsed: 150) == .advanced)
-        #expect(f.step == .drawdown)
+        // The tap that ends the last pour stops the clock.
         #expect(f.tap(elapsed: 196) == .finished)
         #expect(f.step == .review)
         #expect(f.timeline.isDone)
@@ -175,7 +174,7 @@ struct GuidedFlowTests {
     @Test func pourCountChangesThePagesOnlyBeforeTheStart() throws {
         var f = GuidedFlow(method: .pourOver)
         f.setPourCount(5)
-        #expect(f.steps.count == 4 + 5 + 3)
+        #expect(f.steps.count == 4 + 5 + 2)
         #expect(f.steps.contains(.pour(4)))
         f.setPourCount(9)
         #expect(f.pourCount == BrewDefaults.PourOver.pourCountRange.upperBound)
@@ -185,7 +184,7 @@ struct GuidedFlowTests {
         f.tap(elapsed: 0)
         f.setPourCount(4)
         #expect(f.pourCount == 2)
-        #expect(f.steps.count == 4 + 2 + 3)
+        #expect(f.steps.count == 4 + 2 + 2)
     }
 
     @Test func markSavedOnlyFromReview() throws {
@@ -247,13 +246,22 @@ struct GuidedFlowTests {
         #expect(GuidedCues.pourOver(s, timeline: p2, elapsed: 100).subtitle == "wait")
         #expect(GuidedCues.pourOver(s, timeline: p2, elapsed: 111).subtitle == "tap for pour 3")
 
-        // The last pour ends at 2:30 and leads to the drawdown.
+    }
+
+    /// The last pour's page follows the pour into its drain by itself: pour
+    /// until 2:15, drain, and done around 3:15.
+    @Test func theLastPourDrainsAndEndsTheBrew() {
+        let s = starterSchedule()
         let p3 = started(.pourOver, taps: [45, 80, 115])
-        #expect(GuidedCues.pourOver(s, timeline: p3, elapsed: 120).subtitle == "pour slowly to ~300 g")
-        #expect(GuidedCues.pourOver(s, timeline: p3, elapsed: 140).subtitle == "wait")
-        let last = GuidedCues.pourOver(s, timeline: p3, elapsed: 146)
-        #expect(last.subtitle == "tap for drawdown")
-        #expect(last.target == 145...155)
+        let pouring = GuidedCues.pourOver(s, timeline: p3, elapsed: 120)
+        #expect(pouring.title == "Pour 3")
+        #expect(pouring.subtitle == "pour slowly to ~300 g")
+        #expect(pouring.pourUntil == 135)
+        #expect(pouring.target == 180...210)
+        #expect(pouring.announcement == "Pour 3 of 3. Pour slowly to about 300 grams, then let it drain and tap the timer.")
+        #expect(GuidedCues.pourOver(s, timeline: p3, elapsed: 136).subtitle == "let it drain")
+        #expect(GuidedCues.pourOver(s, timeline: p3, elapsed: 170).subtitle == "let it drain")
+        #expect(GuidedCues.pourOver(s, timeline: p3, elapsed: 181).subtitle == "tap when drained")
     }
 
     @Test func pourOverScheduleStaysAbsoluteWhenATapIsLate() {
@@ -263,18 +271,8 @@ struct GuidedFlowTests {
         #expect(cue.target == 110...120)
     }
 
-    @Test func pourOverDrawdownAndDoneCues() {
-        let s = starterSchedule()
-        let d = started(.pourOver, taps: [45, 80, 115, 150])
-        let drawdown = GuidedCues.pourOver(s, timeline: d, elapsed: 170)
-        #expect(drawdown.title == "Drawdown")
-        #expect(drawdown.subtitle == "let it drain")
-        #expect(drawdown.targetText == "drained by 3:00–3:30")
-        #expect(drawdown.target == BrewDefaults.PourOver.brewTimeWindow)
-        #expect(drawdown.pourUntil == nil)
-        #expect(GuidedCues.pourOver(s, timeline: d, elapsed: 181).subtitle == "tap once it has drained")
-
-        let done = GuidedCues.pourOver(s, timeline: started(.pourOver, taps: [45, 80, 115, 150, 196]), elapsed: 196)
+    @Test func pourOverDoneCue() {
+        let done = GuidedCues.pourOver(starterSchedule(), timeline: started(.pourOver, taps: [45, 80, 115, 196]), elapsed: 196)
         #expect(done.title == "Done")
         #expect(done.subtitle == "tap to continue")
         #expect(done.target == nil)
@@ -283,30 +281,30 @@ struct GuidedFlowTests {
     // MARK: - Pour over cues (recipe values)
 
     @Test func pourOverCuesFollowTheRecipe() {
-        let s = PourOverSchedule(plan: .suggested(recipe: blackGoldPourOver), recipeBrewTime: blackGoldPourOver.brewTime)
+        let s = PourOverSchedule(plan: .suggested(recipe: blackGoldPourOver))
         #expect(s.bloomWater == 45)
         #expect(s.pours.map(\.weight) == [135, 230, 320])
         #expect(s.pours.map(\.endTime) == [80, 115, 150])
-        #expect(s.drawdownTarget == 185...215)
+        #expect(s.finishTime == 200)
 
         #expect(GuidedCues.pourOver(s, timeline: BrewTimeline(method: .pourOver), elapsed: 0).subtitle == "then pour ~45 g")
         #expect(GuidedCues.pourOver(s, timeline: started(.pourOver, taps: [45]), elapsed: 50).subtitle == "pour slowly to ~135 g")
-        #expect(GuidedCues.pourOver(s, timeline: started(.pourOver, taps: [45, 80, 115, 150]), elapsed: 160).target == 185...215)
+        #expect(GuidedCues.pourOver(s, timeline: started(.pourOver, taps: [45, 80, 115]), elapsed: 160).target == 185...215)
     }
 
     @Test func scheduleTakesTheWeightsAsCorrected() {
-        let s = PourOverSchedule(plan: .suggested(recipe: PourOverRecipe()), recipeBrewTime: nil, bloomWater: 50, weights: [130, 220, 310])
+        let s = PourOverSchedule(plan: .suggested(recipe: PourOverRecipe()), bloomWater: 50, weights: [130, 220, 310])
         #expect(s.bloomWater == 50)
         #expect(s.pours.map(\.weight) == [130, 220, 310])
         #expect(s.pours.map(\.endTime) == [80, 115, 150])
     }
 
-    @Test func lateScheduleMovesTheDrawdownTargetPastTheDefaultWindow() {
+    @Test func aLateScheduleMovesTheEndOfTheBrew() {
         // Six pours after a 2:00 bloom, 30 s each: the last ends at 5:00,
         // brew time 5:15.
         let plan = PourOverPlan.suggested(recipe: PourOverRecipe(bloomTime: 120), pourCount: 6)
         #expect(plan.brewTime == 315)
-        #expect(PourOverSchedule(plan: plan, recipeBrewTime: nil).drawdownTarget == 300...330)
+        #expect(PourOverSchedule(plan: plan).finishTime == 315)
     }
 
     // MARK: - Espresso cues
@@ -388,7 +386,6 @@ struct GuidedFlowTests {
         #expect(GuidedText.temperature(TemperatureUnit.fahrenheit.toCelsius(200), unit: .fahrenheit) == "200 °F")
         #expect(GuidedText.temperature(95.96, unit: .celsius) == "96 °C")
         #expect(GuidedText.pressure(9) == "9.0 bar")
-        #expect(GuidedText.clockRange(180...210) == "3:00–3:30")
     }
 
     @Test func hintsAndLines() {
@@ -413,8 +410,8 @@ struct GuidedFlowTests {
         let pour1 = GuidedText.lastSplit(started(.pourOver, taps: [45.6, 81.2]))
         #expect(pour1?.text == "Pour 1 done 1:21")
         #expect(pour1?.spoken == "Pour 1 done at 1 minute 21 seconds")
-        #expect(GuidedText.lastSplit(started(.pourOver, taps: [45, 81, 117, 151]))?.text == "Pour 3 done 2:31")
-        #expect(GuidedText.lastSplit(started(.pourOver, taps: [45, 81, 117, 151, 204])) == nil)
+        #expect(GuidedText.lastSplit(started(.pourOver, taps: [45, 81, 117]))?.text == "Pour 2 done 1:57")
+        #expect(GuidedText.lastSplit(started(.pourOver, taps: [45, 81, 117, 204])) == nil)
         #expect(GuidedText.lastSplit(started(.espresso, taps: [8.4]))?.text == "First drip 0:08")
         #expect(GuidedText.lastSplit(started(.espresso, taps: [8.4, 36])) == nil)
     }
@@ -422,7 +419,7 @@ struct GuidedFlowTests {
     @Test func pourOverReviewShowsEveryValue() throws {
         var draft = EntryDraft.from(plan: PourOverPlan.suggested(recipe: PourOverRecipe()))
         draft.grind = "2.1.0"
-        draft.apply(timeline: started(.pourOver, taps: [44.6, 81.2, 116.9, 151.4, 203.7]))
+        draft.apply(timeline: started(.pourOver, taps: [44.6, 81.2, 116.9, 203.7]))
         let sections = GuidedText.reviewSections(
             draft,
             source: GuidedSourceNames(brewer: "V60", grinder: nil, bean: "Black Gold"),
@@ -431,8 +428,8 @@ struct GuidedFlowTests {
         try #require(sections.map(\.title) == ["Source", "Brew", "Pours"])
         #expect(sections[0].rows.map(\.value) == ["V60", "Not set", "Black Gold"])
         #expect(sections[1].rows.map(\.value) == ["2.1.0", "20 g", "96 °C"])
-        #expect(sections[2].rows.map(\.label) == ["Bloom", "Pour 1", "Pour 2", "Pour 3", "Total Water", "Total Brew Time"])
-        #expect(sections[2].rows.map(\.value) == ["~40 g · 0:45", "~125 g · 1:21", "~210 g · 1:57", "~300 g · 2:31", "~300 g · 1:15.0", "3:24"])
+        #expect(sections[2].rows.map(\.label) == ["Bloom", "Pour 1", "Pour 2", "Pour 3", "Total Water"])
+        #expect(sections[2].rows.map(\.value) == ["~40 g · 0:45", "~125 g · 1:21", "~210 g · 1:57", "~300 g · 3:24", "~300 g · 1:15.0"])
     }
 
     @Test func espressoReviewShowsThePaperFilterOnlyWhenUsed() throws {

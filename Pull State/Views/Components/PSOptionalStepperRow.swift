@@ -1,8 +1,8 @@
 import SwiftUI
 
 /// A Settings-card row for a value that is often not recorded: pour over
-/// bloom water in Manual Log; bloom water, bloom time and total brew time
-/// (m:ss with `clock`) in Shot edit. It reads "Not recorded" until the user
+/// bloom water in Manual Log; bloom water and bloom time (m:ss with
+/// `clock`) in Shot edit. It reads "Not recorded" until the user
 /// taps +, which seeds a sensible starting value; − / + on either side of the
 /// value then step it to the next multiple of `step` (as `StepperValueRow`
 /// does, so 37 g goes to 40 g), and ✕ in front clears it back to nil. A
@@ -13,9 +13,8 @@ import SwiftUI
 /// other screen shows it (see `PourFormat`). The row shares `PourEditor`'s
 /// spacing, value width and `PSStepButton`, as `StepperValueRow` does, so
 /// the rows of Shot edit's "Bloom and pours" card and Manual Log's pour over
-/// settings line up in one column, and "Total Brew Time" with its ✕ still
-/// fits a 375 pt screen (a longer label, or a large text size, wraps to a
-/// second line).
+/// settings line up in one column (a long label, or a large text size, wraps
+/// to a second line).
 struct PSOptionalStepperRow: View {
     let label: String
     @Binding var value: Double?

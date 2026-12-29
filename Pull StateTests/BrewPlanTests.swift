@@ -19,7 +19,6 @@ struct PourOverPlanTests {
             brewTime: 195
         ))
         #expect(plan.totalWater == 300)
-        #expect(BrewDefaults.PourOver.brewTimeWindow.contains(plan.brewTime))
     }
 
     @Test func everySetRecipeFieldWins() {
@@ -165,8 +164,6 @@ struct PourOverPlanTests {
 
     @Test func aRecipesBrewTimeWinsOverTheDefault() {
         #expect(PourOverPlan.suggested(recipe: PourOverRecipe(brewTime: 170), pourCount: 6).brewTime == 170)
-        #expect(PourOverPlan.defaultBrewTime(lastPourEnd: nil) == 195)
-        #expect(PourOverPlan.defaultBrewTime(lastPourEnd: 225) == 240)
     }
 }
 

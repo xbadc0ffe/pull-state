@@ -74,7 +74,8 @@ nonisolated final class ManualLogUITests: XCTestCase {
 
         Touch.assertFieldTakes(app.textFields["Bloom Time"], text: "0:40")
         Touch.assertFieldTakes(app.textFields["Pour 1 done"], text: "1:20")
-        Touch.assertFieldTakes(app.textFields["Total Brew Time"], text: "3:30")
+        Touch.assertFieldTakes(app.textFields["Pour 3 done"], text: "3:30")
+        XCTAssertFalse(app.textFields["Total Brew Time"].exists, "The last pour's time is the brew's end")
         Touch.assertFieldTakes(app.textFields["Grind Setting"], text: "2.1.0")
         Touch.assertSliderDrags("Water Temp", in: app)
         Touch.assertSliderDrags("Dose / Coffee", in: app)

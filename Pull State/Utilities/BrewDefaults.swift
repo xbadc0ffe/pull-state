@@ -44,7 +44,7 @@ nonisolated enum BrewDefaults {
     /// three pours to about 125 g, 210 g and 300 g, each poured slowly and
     /// followed by about 15 s of waiting; pouring is finished around 2:30
     /// (later for more pours or a long bloom, see `minPourTime`) and the bed
-    /// has drained by 3:00–3:30.
+    /// has drained at about 3:15.
     nonisolated enum PourOver {
         static let temp: Double = 96
         static let dose: Double = 20
@@ -77,20 +77,22 @@ nonisolated enum BrewDefaults {
         /// before its `pourWait`: a long bloom or many pours push the end of
         /// pouring past `pouringEndTime` rather than squeeze the pours.
         static let minPourTime: Double = 15
-        /// When the bed should have drained, seconds from the start.
-        static let brewTimeWindow: ClosedRange<Double> = 180...210
-        /// The suggested total brew time: the middle of `brewTimeWindow`.
+        /// When the bed should have drained, seconds from the start: the
+        /// suggested end of the brew.
         static let brewTime: Double = 195
+        /// A suggested pour's length, seconds: the pouring and the wait after
+        /// it.
+        static let pourLength: Double = 35
         /// Suggested pour weights that had to be computed are rounded to this,
         /// grams. Bloom water rounds to whole grams instead.
         static let weightRounding: Double = 5
 
         /// The guided stopwatch's green windows, ± seconds: around the end of
-        /// the bloom, around the end of each pour, and around a recipe's total
-        /// brew time (without one, `brewTimeWindow` is the target).
+        /// the bloom, around the end of each pour but the last, and around the
+        /// end of the brew, when the last pour has drained.
         static let bloomTargetWindow: Double = 5
         static let pourTargetWindow: Double = 5
-        static let drawdownTargetWindow: Double = 15
+        static let finishTargetWindow: Double = 15
 
         static let doseRange: ClosedRange<Double> = 0...60
         static let doseSliderRange: ClosedRange<Double> = 10...40
@@ -103,13 +105,13 @@ nonisolated enum BrewDefaults {
         static let weightStepperStep: Double = 5
         /// The timer pages' weight tiles move this much per drag step, grams.
         static let weightDragStep: Double = 1
-        /// − / + on a time row (bloom, each pour, total brew time), seconds;
-        /// values snap to this grid.
+        /// − / + on a time row (bloom, each pour), seconds; values snap to
+        /// this grid.
         static let timeStepperStep: Double = 5
-        /// Time rows, seconds from the start: up to 20 minutes.
+        /// Time rows, seconds from the start: up to 20 minutes. The last
+        /// pour's is the end of the brew.
         static let bloomTimeRange: ClosedRange<Double> = 5...300
         static let pourTimeRange: ClosedRange<Double> = 0...1200
-        static let brewTimeRange: ClosedRange<Double> = 30...1200
     }
 
     /// The default espresso recipe: 18 g in, 36 g out at 93 °C, 8 s

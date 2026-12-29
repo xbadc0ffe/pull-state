@@ -121,9 +121,8 @@ nonisolated struct PourOverPlan: Equatable, Sendable {
 
     /// The suggested total brew time when the recipe has none:
     /// `BrewDefaults.PourOver.brewTime` (3:15), but never before the last
-    /// pour has had its `pourWait` after it ends. Also the first value
-    /// brew edit's Total Brew Time + gives.
-    static func defaultBrewTime(lastPourEnd: Double?) -> Double {
+    /// pour has had its `pourWait` after it ends.
+    private static func defaultBrewTime(lastPourEnd: Double?) -> Double {
         max(BrewDefaults.PourOver.brewTime, (lastPourEnd ?? 0) + BrewDefaults.PourOver.pourWait)
     }
 

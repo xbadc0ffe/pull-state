@@ -147,9 +147,9 @@ struct ManualLogSheet: View {
                     case .pourOver:
                         TimeEntryRow(label: "Bloom Time", seconds: $draft.bloomTime, clock: true)
                         ForEach(draft.pours.indices, id: \.self) { i in
-                            TimeEntryRow(label: "Pour \(i + 1) done", seconds: pourTimeBinding(i), clock: true)
+                            TimeEntryRow(label: "Pour \(i + 1) done", seconds: pourTimeBinding(i), clock: true,
+                                         last: i == draft.pours.count - 1)
                         }
-                        TimeEntryRow(label: "Total Brew Time", seconds: $draft.brewTime, clock: true, last: true)
                     }
                 }
                 .padding(.horizontal, 14)
@@ -282,16 +282,9 @@ struct ManualLogSheet: View {
         )
     }
 
-    /// Bounds-checked, because a row for a removed pour can still be drawn
-    /// once while the count shrinks.
+    /// The last pour's time is the brew's end (`EntryDraft.setPourTime`).
     private func pourTimeBinding(_ index: Int) -> Binding<Double?> {
-        Binding(
-            get: { draft.pours.indices.contains(index) ? draft.pours[index].endTime : nil },
-            set: { newValue in
-                guard draft.pours.indices.contains(index) else { return }
-                draft.pours[index].endTime = newValue
-            }
-        )
+        Binding(get: { draft.pourTime(at: index) }, set: { draft.setPourTime($0, at: index) })
     }
 
     /// Scale readings stay in order, as in the guided flow

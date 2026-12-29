@@ -163,8 +163,9 @@ struct StopwatchCue: Equatable {
 /// absolute from the start, as in the recipe, and doesn't shift when a tap
 /// comes early or late) with the weights as the user has them now.
 nonisolated struct PourOverSchedule: Equatable, Sendable {
-    /// Cumulative weight to pour to, and when the pour's step should end
-    /// (seconds from the start).
+    /// Cumulative weight to pour to, and when the pour and its wait should
+    /// end (seconds from the start). The last pour goes on draining after
+    /// that, until `finishTime`.
     struct Pour: Equatable, Sendable {
         var weight: Double
         var endTime: Double
@@ -173,31 +174,19 @@ nonisolated struct PourOverSchedule: Equatable, Sendable {
     var bloomWater: Double
     var bloomTime: Double
     var pours: [Pour]
-    /// When the drawdown should be done.
-    var drawdownTarget: ClosedRange<Double>
+    /// When the last pour should have drained: the end of the brew.
+    var finishTime: Double
 
     /// `bloomWater` and `weights` override the plan's (the draft's values,
-    /// corrected on the way); end times always come from the plan. The
-    /// drawdown target is the recipe's brew time ± `drawdownTargetWindow`;
-    /// without one, `BrewDefaults.PourOver.brewTimeWindow`, unless the plan
-    /// had to move the brew time past it (many or late pours), then that
-    /// time ± the window.
-    init(plan: PourOverPlan, recipeBrewTime: Double?, bloomWater: Double? = nil, weights: [Double]? = nil) {
+    /// corrected on the way); times always come from the plan.
+    init(plan: PourOverPlan, bloomWater: Double? = nil, weights: [Double]? = nil) {
         self.bloomWater = bloomWater ?? plan.bloomWater
         self.bloomTime = plan.bloomTime
         self.pours = plan.pours.enumerated().map { i, step in
             let weight = weights.flatMap { $0.indices.contains(i) ? $0[i] : nil } ?? step.weight
             return Pour(weight: weight, endTime: step.endTime ?? plan.brewTime)
         }
-        let w = BrewDefaults.PourOver.drawdownTargetWindow
-        let defaultWindow = BrewDefaults.PourOver.brewTimeWindow
-        if let recipeBrewTime {
-            drawdownTarget = max(0, recipeBrewTime - w)...(recipeBrewTime + w)
-        } else if defaultWindow.contains(plan.brewTime) {
-            drawdownTarget = defaultWindow
-        } else {
-            drawdownTarget = max(0, plan.brewTime - w)...(plan.brewTime + w)
-        }
+        self.finishTime = plan.brewTime
     }
 }
 
@@ -213,8 +202,8 @@ nonisolated struct EspressoTargets: Equatable, Sendable {
 /// Pour over: the bloom aims at the bloom time ("bloom for about 0:45");
 /// each pour is poured slowly until `pourWait` before its end time (the
 /// accent arc), then waits, then aims at the end time (the green arc, "tap
-/// at about 1:20"); the drawdown aims at the brew time ("drained by
-/// 3:00–3:30"). Espresso: pre-infusion aims at its time from the start
+/// at about 1:20"). The last pour has no wait: once poured it drains, and it
+/// aims at the end of the brew. Espresso: pre-infusion aims at its time from the start
 /// ("first drip at about 0:08"); the pull aims at the pull time counted from
 /// the first-drip tap ("stop at about 0:36", on the stopwatch's own clock).
 enum GuidedCues {
@@ -244,35 +233,26 @@ enum GuidedCues {
             let count = max(s.pours.count, timeline.pourCount)
             let pour = s.pours.indices.contains(i)
                 ? s.pours[i]
-                : (s.pours.last ?? PourOverSchedule.Pour(weight: s.bloomWater, endTime: s.drawdownTarget.lowerBound))
-            let target = window(pour.endTime, BrewDefaults.PourOver.pourTargetWindow)
+                : (s.pours.last ?? PourOverSchedule.Pour(weight: s.bloomWater, endTime: s.finishTime))
+            let isLast = i + 1 == count
+            let end = isLast ? s.finishTime : pour.endTime
+            let target = window(end, isLast ? BrewDefaults.PourOver.finishTargetWindow : BrewDefaults.PourOver.pourTargetWindow)
             let pourUntil = max(0, pour.endTime - BrewDefaults.PourOver.pourWait)
             let subtitle: String
             if elapsed < pourUntil {
                 subtitle = "pour slowly to \(GuidedText.grams(pour.weight, approximate: true))"
             } else if elapsed < target.lowerBound {
-                subtitle = "wait"
+                subtitle = isLast ? "let it drain" : "wait"
             } else {
-                subtitle = i + 1 < count ? "tap for pour \(i + 2)" : "tap for drawdown"
+                subtitle = isLast ? "tap when drained" : "tap for pour \(i + 2)"
             }
             return StopwatchCue(
                 title: "Pour \(i + 1)",
                 subtitle: subtitle,
                 pourUntil: pourUntil,
                 target: target,
-                targetLine: targetLine("tap at about", at: pour.endTime),
-                announcement: "Pour \(i + 1) of \(count). Pour slowly to about \(spokenGrams(pour.weight)), then wait."
-            )
-        case .drawdown:
-            return StopwatchCue(
-                title: "Drawdown",
-                subtitle: elapsed >= s.drawdownTarget.lowerBound ? "tap once it has drained" : "let it drain",
-                target: s.drawdownTarget,
-                targetLine: (
-                    "drained by \(GuidedText.clockRange(s.drawdownTarget))",
-                    "drained between \(StopwatchGuide.spoken(s.drawdownTarget.lowerBound)) and \(StopwatchGuide.spoken(s.drawdownTarget.upperBound))"
-                ),
-                announcement: "Drawdown. Let it drain, then tap the timer."
+                targetLine: targetLine("tap at about", at: end),
+                announcement: "Pour \(i + 1) of \(count). Pour slowly to about \(spokenGrams(pour.weight)), then \(isLast ? "let it drain and tap the timer" : "wait")."
             )
         case .preInfusion, .pulling, .done:
             return done
@@ -309,7 +289,7 @@ enum GuidedCues {
                 targetLine: targetLine("stop at about", at: stop),
                 announcement: "Pulling. Stop at about \(spokenGrams(t.yield))."
             )
-        case .bloom, .pour, .drawdown, .done:
+        case .bloom, .pour, .done:
             return done
         }
     }

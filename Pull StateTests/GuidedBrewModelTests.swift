@@ -66,7 +66,7 @@ struct GuidedBrewModelTests {
         #expect(m.draft.temp == 94)
         #expect(m.draft.bloomWater == 45)
         #expect(m.draft.pours.map(\.weight) == [135, 230, 320])
-        #expect(m.schedule.drawdownTarget == 185...215)
+        #expect(m.schedule.finishTime == 200)
         #expect(m.suggestedDose == 20)
         #expect(m.suggestedTemp == 94)
     }
@@ -350,13 +350,13 @@ struct GuidedBrewModelTests {
     @Test func goingBackToAStoppedClockAndUndoingResumesIt() throws {
         let m = try model(.pourOver)
         try toTimer(m)
-        for s in [0, 45, 80, 115, 150, 200.0] { m.tapTimer(now: at(s)) }
+        for s in [0, 45, 80, 115, 200.0] { m.tapTimer(now: at(s)) }
         #expect(m.flow.step == .review)
         #expect(m.frozenElapsed == 200)
         #expect(m.elapsed(at: at(500)) == 200)
 
         m.back()
-        #expect(m.flow.step == .drawdown)
+        #expect(m.flow.step == .pour(2))
         m.undoTap(now: at(260))
         #expect(m.frozenElapsed == nil)
         #expect(abs(m.elapsed(at: at(260)) - 260) < 0.001)
@@ -368,28 +368,32 @@ struct GuidedBrewModelTests {
     @Test func aSecondStopKeepsTheTimesCorrectedOnReview() throws {
         let m = try model(.pourOver)
         try toTimer(m)
-        for s in [0, 45, 80, 115, 150, 200.0] { m.tapTimer(now: at(s)) }
-        // Corrected on Review: the bloom, pour 2 and the total.
+        for s in [0, 45, 80, 115, 200.0] { m.tapTimer(now: at(s)) }
+        // Corrected on Review: the bloom, pour 2 and the last pour, which is
+        // the brew's end.
         m.draft.bloomTime = 40
         m[pourTime: 1] = 110
-        m.draft.brewTime = 205
+        m[pourTime: 2] = 205
+        #expect(m.draft.brewTime == 205)
 
-        // Re-stop the clock: only the total is timed again.
+        // Re-stop the clock: only the end is timed again.
         m.back()
         m.undoTap(now: at(230))
         m.tapTimer(now: at(232))
         #expect(m.flow.step == .review)
         #expect(m.draft.bloomTime == 40)
-        #expect(m.draft.pours.map(\.endTime) == [80, 110, 150])
+        #expect(m.draft.pours.map(\.endTime) == [80, 110, nil])
         #expect(m.draft.brewTime == 232)
+        #expect(m[pourTime: 2] == 232)
 
-        // Undoing back to pour 3 times pour 3 again; pour 2 still keeps its correction.
+        // Undoing back to pour 2 times it again; pour 1 and the bloom stay.
+        m[pourTime: 0] = 78
         m.back()
         m.undoTap(now: at(240))
         m.undoTap(now: at(241))
         m.tapTimer(now: at(243))
         m.tapTimer(now: at(250))
-        #expect(m.draft.pours.map(\.endTime) == [80, 110, 243])
+        #expect(m.draft.pours.map(\.endTime) == [78, 243, nil])
         #expect(m.draft.brewTime == 250)
         #expect(m.draft.bloomTime == 40)
     }
@@ -459,7 +463,7 @@ struct GuidedBrewModelTests {
         let s = settings()
         let m = try model(method)
         try toTimer(m)
-        let taps: [Double] = method == .espresso ? [0, 8, 36] : [0, 45, 80, 115, 150, 200]
+        let taps: [Double] = method == .espresso ? [0, 8, 36] : [0, 45, 80, 115, 200]
         for x in taps { m.tapTimer(now: at(x)) }
         if method == .espresso { m.next() }
         m.save(context: context, settings: s)
@@ -528,8 +532,6 @@ struct GuidedBrewModelTests {
         m.tapTimer(now: at(81.2))
         m.tapTimer(now: at(116.94))
         #expect(m.flow.step == .pour(2))
-        m.tapTimer(now: at(151.4))
-        #expect(m.flow.step == .drawdown)
         m.tapTimer(now: at(203.66))
         #expect(m.flow.step == .review)
         #expect(abs((m.frozenElapsed ?? 0) - 203.66) < 0.001)
@@ -559,7 +561,7 @@ struct GuidedBrewModelTests {
         #expect(shot.bloomWater == 45)
         #expect(shot.bloomTime == 44.6)
         #expect(shot.pours.map(\.weight) == [140, 230, 320])
-        #expect(shot.pours.map(\.endTime) == [81.2, 116.9, 151.4])
+        #expect(shot.pours.map(\.endTime) == [81.2, 116.9, nil])
         #expect(shot.brewTime == 203.7)
         #expect(shot.water == 320)
         #expect(shot.rating == 4)

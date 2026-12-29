@@ -270,7 +270,7 @@ struct GuidedFootnote: View {
 }
 
 /// Two to four small label-over-value columns in a card: the plan at a
-/// glance, the drawdown's and the pull's targets, the recorded times.
+/// glance, the pull's targets, the recorded times.
 struct GuidedStatStrip: View {
     let stats: [GuidedStat]
     @Environment(\.psPalette) private var palette

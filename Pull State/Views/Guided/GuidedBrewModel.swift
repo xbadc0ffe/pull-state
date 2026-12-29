@@ -44,7 +44,7 @@ final class GuidedBrewModel: Identifiable {
     private(set) var pourOverRecipePlan: PourOverPlan
     private(set) var espressoRecipePlan: EspressoPlan
     /// Pour over: the recipe plan re-suggested for the dose and pour count
-    /// as set now. The stopwatch's schedule (pour end times, the drawdown)
+    /// as set now. The stopwatch's schedule (pour end times, the brew's end)
     /// follows it; the weights it guides by are the draft's.
     private(set) var pourOverPlan: PourOverPlan
     /// Espresso: the dose and yield the target ratio comes from: the recipe
@@ -284,13 +284,11 @@ final class GuidedBrewModel: Identifiable {
         set { setPourWeight(newValue, at: index) }
     }
 
-    /// Pour `index`'s recorded end time, typed on Review.
+    /// Pour `index`'s recorded end time, typed on Review; the last pour's
+    /// is the brew's end.
     subscript(pourTime index: Int) -> Double? {
-        get { draft.pours.indices.contains(index) ? draft.pours[index].endTime : nil }
-        set {
-            guard draft.pours.indices.contains(index) else { return }
-            draft.pours[index].endTime = newValue
-        }
+        get { draft.pourTime(at: index) }
+        set { draft.setPourTime(newValue, at: index) }
     }
 
     /// The pour count as a stepper value (Dial In, the plan editor).
@@ -410,7 +408,6 @@ final class GuidedBrewModel: Identifiable {
     var schedule: PourOverSchedule {
         PourOverSchedule(
             plan: pourOverPlan,
-            recipeBrewTime: pourOverRecipe.brewTime,
             bloomWater: draft.bloomWater,
             weights: draft.pours.map(\.weight)
         )

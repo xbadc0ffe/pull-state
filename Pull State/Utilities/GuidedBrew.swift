@@ -9,7 +9,8 @@ import Foundation
 /// One page of the guided flow, in the order `steps(for:pourCount:)` gives.
 ///
 /// Pour over: setup (gear and bean), rinse (rinse the paper filter), dial
-/// (grind, dose, water temperature), bloom, one page per pour, drawdown, then
+/// (grind, dose, water temperature), bloom, one page per pour (the last one
+/// lasts until the bed has drained), then
 /// review (all values, Save) and rate. Espresso: setup, dial, prep (puck
 /// prep), pull (the timed shot), result (yield out), review, rate.
 nonisolated enum GuidedStep: Hashable, Sendable {
@@ -19,7 +20,6 @@ nonisolated enum GuidedStep: Hashable, Sendable {
     case bloom
     /// 0-based pour index.
     case pour(Int)
-    case drawdown
     case prep
     case pull
     case result
@@ -34,7 +34,7 @@ nonisolated enum GuidedStep: Hashable, Sendable {
             let n = BrewDefaults.PourOver.clampedPourCount(pourCount)
             return [.setup, .rinse, .dial, .bloom]
                 + (0..<n).map { GuidedStep.pour($0) }
-                + [.drawdown, .review, .rate]
+                + [.review, .rate]
         case .espresso:
             return [.setup, .dial, .prep, .pull, .result, .review, .rate]
         }
@@ -42,11 +42,11 @@ nonisolated enum GuidedStep: Hashable, Sendable {
 }
 
 extension GuidedStep {
-    /// The pages that show the stopwatch: bloom, the pours and the drawdown
-    /// (pour over), the pull (espresso).
+    /// The pages that show the stopwatch: bloom and the pours (pour over),
+    /// the pull (espresso).
     nonisolated var isTimed: Bool {
         switch self {
-        case .bloom, .pour, .drawdown, .pull: return true
+        case .bloom, .pour, .pull: return true
         default: return false
         }
     }
@@ -57,7 +57,9 @@ extension GuidedStep {
 ///
 /// Pour over with n pours: tap 0 starts the clock (bloom); tap 1 ends the
 /// bloom (pour 1 begins); taps 2…n end pours 1…n-1; tap n+1 ends the last
-/// pour (drawdown begins); tap n+2 ends the drawdown (done). Espresso: tap 0
+/// pour, once the bed has drained (done). The final drain is the natural end
+/// of the last pour, not a phase: nobody can tell where one stops and the
+/// other starts. So n pours take n + 2 taps. Espresso: tap 0
 /// starts (pre-infusion), tap 1 is the first drip (pull), tap 2 stops (done).
 ///
 /// The caller (`GuidedBrewModel`, through `GuidedFlow`) owns the clock and
@@ -69,7 +71,6 @@ nonisolated struct BrewTimeline: Equatable, Sendable {
         case bloom
         /// 0-based pour index.
         case pour(Int)
-        case drawdown
         case preInfusion
         case pulling
         case done
@@ -101,7 +102,7 @@ nonisolated struct BrewTimeline: Equatable, Sendable {
     /// Taps after the start that finish the run.
     private var requiredMarks: Int {
         switch method {
-        case .pourOver: return pourCount + 2
+        case .pourOver: return pourCount + 1
         case .espresso: return 2
         }
     }
@@ -111,9 +112,7 @@ nonisolated struct BrewTimeline: Equatable, Sendable {
         if marks.count >= requiredMarks { return .done }
         switch method {
         case .pourOver:
-            if marks.isEmpty { return .bloom }
-            if marks.count <= pourCount { return .pour(marks.count - 1) }
-            return .drawdown
+            return marks.isEmpty ? .bloom : .pour(marks.count - 1)
         case .espresso:
             return marks.isEmpty ? .preInfusion : .pulling
         }
@@ -122,14 +121,13 @@ nonisolated struct BrewTimeline: Equatable, Sendable {
     var isRunning: Bool { started && !isDone }
     var isDone: Bool { started && marks.count >= requiredMarks }
 
-    /// The guided page for the running phase: bloom, a pour, drawdown or the
-    /// espresso pull; nil while idle or done.
+    /// The guided page for the running phase: bloom, a pour or the espresso
+    /// pull; nil while idle or done.
     var step: GuidedStep? {
         switch phase {
         case .idle, .done: return nil
         case .bloom: return .bloom
         case .pour(let i): return .pour(i)
-        case .drawdown: return .drawdown
         case .preInfusion, .pulling: return .pull
         }
     }
@@ -173,18 +171,19 @@ nonisolated struct BrewTimeline: Equatable, Sendable {
         method == .pourOver ? marks.first : nil
     }
 
-    /// Pour over: when each pour ended, one entry per pour. Empty for espresso.
+    /// Pour over: when each pour ended, one entry per pour. Empty for
+    /// espresso. Always nil for the last pour: it ends with the brew, and
+    /// that time has one home, `brewTime`.
     var pourEndTimes: [Double?] {
         guard method == .pourOver else { return [] }
         return (0..<pourCount).map { i in
-            marks.indices.contains(i + 1) ? marks[i + 1] : nil
+            i < pourCount - 1 && marks.indices.contains(i + 1) ? marks[i + 1] : nil
         }
     }
 
-    /// Pour over: when the drawdown ended (the whole brew).
+    /// Pour over: when the last pour had drained (the whole brew).
     var brewTime: Double? {
-        guard method == .pourOver, marks.indices.contains(pourCount + 1) else { return nil }
-        return marks[pourCount + 1]
+        method == .pourOver ? finishTime : nil
     }
 
     /// Espresso: start to first drip.

@@ -11,6 +11,10 @@ import Foundation
 /// total water. The numbers are approximate on purpose; the user is often a
 /// gram or two off and that is fine. `endTime` is seconds from the start of
 /// the brew; nil means "not recorded" (the timer wasn't used for this pour).
+/// The last pour ends when the bed has drained, which is the end of the brew:
+/// its time is `Shot.brewTime`, and new brews leave its `endTime` nil. Brews
+/// timed by a version with a separate drain tap have both; screens show
+/// `brewTime` there too (`PourEditing.shownTimes`).
 nonisolated struct PourStep: Codable, Equatable, Hashable, Sendable {
     var weight: Double
     var endTime: Double?

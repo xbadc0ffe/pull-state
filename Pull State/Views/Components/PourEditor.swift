@@ -13,16 +13,17 @@ import SwiftUI
 /// `times`:
 /// - `.recorded` (a brew): each pour has its own optional end time, "Not
 ///   recorded" until + is tapped, clearable with ✕; a new pour starts
-///   unrecorded, because a brew's times are measured, never invented.
+///   unrecorded, because a brew's times are measured, never invented. The
+///   last pour's time is `brewTime`, the end of the brew.
 /// - `.targets` (a recipe): a "Target times" switch sets or clears a time for
 ///   every pour at once, because a recipe keeps a target for every pour or
 ///   for none; a new pour continues the spacing.
 /// - `.hidden`: weights only.
 struct PourEditor: View {
-    enum Times { case hidden, recorded, targets }
+    enum Times { case hidden, recorded(brewTime: Binding<Double?>), targets }
 
     @Binding var pours: [PourStep]
-    var times: Times = .recorded
+    var times: Times
     /// For the Ratio row; nil or 0 shows "—".
     var dose: Double? = nil
     /// A brew's bloom water (brew edit): a pour set below it brings it down
@@ -48,6 +49,37 @@ struct PourEditor: View {
         !pours.isEmpty && pours.allSatisfy { $0.endTime != nil }
     }
 
+    private var isTargets: Bool {
+        if case .targets = times { true } else { false }
+    }
+
+    /// The pours with the times the rows show (`PourEditing.shownTimes`).
+    private var shown: [PourStep] {
+        guard case .recorded(let brewTime) = times else { return pours }
+        return PourEditing.shownTimes(pours, brewTime: brewTime.wrappedValue)
+    }
+
+    private func setTime(_ time: Double?, at i: Int) {
+        guard case .recorded(let brewTime) = times else {
+            pours = PourEditing.settingTime(time, at: i, in: pours)
+            return
+        }
+        applyTimes(PourEditing.settingTime(time, at: i, in: pours, brewTime: brewTime.wrappedValue), brewTime)
+    }
+
+    private func stepTime(at i: Int, up: Bool) {
+        guard case .recorded(let brewTime) = times else {
+            pours = PourEditing.steppingTime(at: i, up: up, in: pours)
+            return
+        }
+        applyTimes(PourEditing.steppingTime(at: i, up: up, in: pours, brewTime: brewTime.wrappedValue), brewTime)
+    }
+
+    private func applyTimes(_ result: (pours: [PourStep], brewTime: Double?), _ brewTime: Binding<Double?>) {
+        pours = result.pours
+        if brewTime.wrappedValue != result.brewTime { brewTime.wrappedValue = result.brewTime }
+    }
+
     private var showsTimeRows: Bool {
         switch times {
         case .hidden: return false
@@ -59,7 +91,7 @@ struct PourEditor: View {
     var body: some View {
         VStack(spacing: 0) {
             countRow
-            if times == .targets {
+            if isTargets {
                 targetTimesRow
             }
             ForEach(Array(pours.indices), id: \.self) { i in
@@ -81,7 +113,7 @@ struct PourEditor: View {
             range: PourEditing.weightRange,
             decimals: 0
         )
-        .modifier(PourTimeEntry(index: $typingTime, pours: $pours, target: times == .targets))
+        .modifier(PourTimeEntry(index: $typingTime, pours: shown, target: isTargets, set: setTime))
     }
 
     // MARK: - Rows
@@ -108,7 +140,7 @@ struct PourEditor: View {
                 .accessibilityIdentifier("Pours.value")
             PSStepButton("plus", label: "Add a pour",
                          enabled: pours.count < PourEditing.countRange.upperBound) {
-                pours = PourEditing.appendingPour(to: pours, continueTimes: times == .targets)
+                pours = PourEditing.appendingPour(to: pours, continueTimes: isTargets)
             }
             .accessibilityIdentifier("Pours.plus")
         }
@@ -131,7 +163,7 @@ struct PourEditor: View {
     }
 
     private func pourBlock(_ i: Int) -> some View {
-        let step = pours.indices.contains(i) ? pours[i] : PourStep(weight: 0)
+        let step = shown.indices.contains(i) ? shown[i] : PourStep(weight: 0)
         let bounds = PourEditing.weightRange
         return VStack(spacing: 0) {
             HStack(spacing: Self.spacing) {
@@ -166,22 +198,20 @@ struct PourEditor: View {
     }
 
     private func timeRow(_ i: Int, step: PourStep) -> some View {
-        let bounds = PourEditing.timeBounds(at: i, in: pours)
+        let bounds = PourEditing.timeBounds(at: i, in: shown)
         return HStack(spacing: Self.spacing) {
-            Text(times == .targets ? "Done by" : "Done at")
+            Text(isTargets ? "Done by" : "Done at")
                 .font(PSFont.body(12))
                 .foregroundStyle(palette.inkMuted)
                 .padding(.leading, 14)
             Spacer(minLength: 8)
             if let t = step.endTime {
-                if times == .recorded {
-                    PSStepButton("xmark", label: "Clear pour \(i + 1) time") {
-                        pours = PourEditing.settingTime(nil, at: i, in: pours)
-                    }
+                if !isTargets {
+                    PSStepButton("xmark", label: "Clear pour \(i + 1) time") { setTime(nil, at: i) }
                     .accessibilityIdentifier("Pour \(i + 1) time.clear")
                 }
                 PSStepButton("minus", label: "Earlier end for pour \(i + 1)", enabled: t > bounds.lowerBound) {
-                    pours = PourEditing.steppingTime(at: i, up: false, in: pours)
+                    stepTime(at: i, up: false)
                 }
                 .accessibilityIdentifier("Pour \(i + 1) time.minus")
                 Button { typingTime = i } label: {
@@ -193,7 +223,7 @@ struct PourEditor: View {
                 .accessibilityHint("Type an exact time")
                 .accessibilityIdentifier("Pour \(i + 1) time.value")
                 PSStepButton("plus", label: "Later end for pour \(i + 1)", enabled: t < bounds.upperBound) {
-                    pours = PourEditing.steppingTime(at: i, up: true, in: pours)
+                    stepTime(at: i, up: true)
                 }
                 .accessibilityIdentifier("Pour \(i + 1) time.plus")
             } else {
@@ -201,7 +231,7 @@ struct PourEditor: View {
                     .font(PSFont.body(12))
                     .foregroundStyle(palette.inkMuted)
                 PSStepButton("plus", label: "Add pour \(i + 1) time") {
-                    pours = PourEditing.settingTime(PourEditing.seedTime(at: i, in: pours), at: i, in: pours)
+                    setTime(PourEditing.seedTime(at: i, in: shown, finish: !isTargets), at: i)
                 }
                 .accessibilityIdentifier("Pour \(i + 1) time.plus")
             }
@@ -284,8 +314,9 @@ private struct PourRowChrome: ViewModifier {
 /// the draft is filled before it opens.
 private struct PourTimeEntry: ViewModifier {
     @Binding var index: Int?
-    @Binding var pours: [PourStep]
+    let pours: [PourStep]
     let target: Bool
+    let set: (Double?, Int) -> Void
 
     @State private var draft = ""
     @State private var showing = false
@@ -310,7 +341,7 @@ private struct PourTimeEntry: ViewModifier {
                     .keyboardType(.numbersAndPunctuation)
                 Button("Set") {
                     if let i = editing, let t = PSFmt.parseDuration(draft) {
-                        pours = PourEditing.settingTime(t, at: i, in: pours)
+                        set(t, i)
                     }
                 }
                 Button("Cancel", role: .cancel) {}

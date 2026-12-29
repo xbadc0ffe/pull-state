@@ -37,12 +37,6 @@ struct PourFormatTests {
         #expect(PourFormat.totalWater(nil, dose: 20) == "—")
     }
 
-    @Test func drawdownRunsFromTheLastPourToTheEnd() {
-        #expect(PourFormat.drawdown(pouringEnd: 150, brewTime: 195) == 45)
-        #expect(PourFormat.drawdown(pouringEnd: nil, brewTime: 195) == nil)
-        #expect(PourFormat.drawdown(pouringEnd: 150, brewTime: nil) == nil)
-        #expect(PourFormat.drawdown(pouringEnd: 200, brewTime: 195) == nil)
-    }
 }
 
 struct PourEditingWeightTests {
@@ -170,6 +164,40 @@ struct PourEditingTimeTests {
         #expect(PourEditing.seedTime(at: 2, in: none) == 150)
         #expect(PourEditing.seedTime(at: 1, in: steps([125, 210, 300], [120, nil, nil])) == 125)
         #expect(PourEditing.seedTime(at: 1, in: steps([125, 210, 300], [nil, nil, 100])) == 100)
+    }
+
+    /// The last pour ends when the bed has drained: its row shows and edits
+    /// the brew's end. A brew timed with the old drain tap keeps its stored
+    /// last end time.
+    @Test func aBrewsLastPourTimeIsTheBrewsEnd() {
+        let old = steps([125, 210, 300], [80, 115, 150])
+        #expect(PourEditing.shownTimes(old, brewTime: 200).map(\.endTime) == [80, 115, 200])
+        #expect(PourEditing.shownTimes(old, brewTime: nil) == old)
+        #expect(PourEditing.shownTimes([], brewTime: 200).isEmpty)
+
+        let moved = PourEditing.settingTime(210, at: 2, in: old, brewTime: 200)
+        #expect(moved.pours == old)
+        #expect(moved.brewTime == 210)
+        let stepped = PourEditing.steppingTime(at: 2, up: false, in: old, brewTime: 203)
+        #expect(stepped.pours == old)
+        #expect(stepped.brewTime == 200)
+
+        // The brew's end is pour 2's bound; an overtaken stored end goes.
+        let late = PourEditing.settingTime(400, at: 1, in: old, brewTime: 200)
+        #expect(late.pours.map(\.endTime) == [80, 200, nil])
+        #expect(late.brewTime == 200)
+        #expect(PourEditing.settingTime(130, at: 2, in: old, brewTime: 200).pours.map(\.endTime) == [80, 115, nil])
+
+        // Cleared means cleared, not back to the old drain tap's time.
+        let cleared = PourEditing.settingTime(nil, at: 2, in: old, brewTime: 200)
+        #expect(cleared.pours.map(\.endTime) == [80, 115, nil])
+        #expect(cleared.brewTime == nil)
+    }
+
+    @Test func aBrewsLastPourSeedsTheDefaultEnd() {
+        let none = steps([125, 210, 300])
+        #expect(PourEditing.seedTime(at: 2, in: none, finish: true) == 195)
+        #expect(PourEditing.seedTime(at: 1, in: none, finish: true) == 115)
     }
 
     @Test func recipeTargetTimesAreAllOrNothing() {

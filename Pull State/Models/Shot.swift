@@ -42,7 +42,8 @@ final class Shot {
     /// Pour over, optional: how many pours after the bloom. Equals `pours.count`
     /// when per-pour data was logged.
     var pourCount: Int? = nil
-    /// Pour over, optional: seconds from start to the end of drawdown.
+    /// Pour over, optional: seconds from the start until the last pour had
+    /// drained. The one home of the brew's finish.
     var brewTime: Double? = nil
     /// Pour over, optional: JSON `[PourStep]`, nil when no per-pour data was
     /// logged (every brew before the guided flow). Read through `pours`.
@@ -150,10 +151,6 @@ final class Shot {
         get { strengthRaw.flatMap(BrewStrength.init(rawValue:)) }
         set { strengthRaw = newValue?.rawValue }
     }
-
-    /// Pour over: seconds from the start to the end of the last pour, when
-    /// recorded; the drawdown runs from here to `brewTime`.
-    var pouringEndTime: Double? { pours.last?.endTime }
 
     var extraction: Extraction? {
         get { extractionRaw.flatMap(Extraction.init(rawValue:)) }

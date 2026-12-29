@@ -212,8 +212,8 @@ enum PSFmt {
         return d == d.rounded() ? "\(Int(d))" : String(format: "%.1f", d)
     }
 
-    /// A brew ratio's x as "1:15.0"; "—" without one (0, or no dose). The
-    /// one ratio format for both methods and every screen.
+    /// An espresso ratio's x as "1:2.0"; "—" without one (0, or no dose).
+    /// Pour over ratios go through `PourFormat.ratio`.
     static func ratio(_ r: Double) -> String {
         guard r.isFinite, r > 0 else { return "—" }
         return String(format: "1:%.1f", r)

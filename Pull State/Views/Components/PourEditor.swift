@@ -2,8 +2,9 @@ import SwiftUI
 
 /// Edits a pour over's pours: how many (1–6), each pour's cumulative scale
 /// weight ("~125 g", − / + in 5 g steps or tap to type) and, depending on
-/// `times`, when it ended, then the read-only Total Water (the last pour) and
-/// Ratio. Brew edit (Shot detail) and the pour over recipe editor
+/// `times`, when it ended. A brew's pours show their ratio to the dose under
+/// the label; a recipe's end with the read-only Total Water (the last pour)
+/// and Ratio. Brew edit (Shot detail) and the pour over recipe editor
 /// (`PourOverRecipeRows`) both use it, so pours are edited the same way
 /// everywhere. The rules (weights kept in order as in the guided flow, a
 /// brew's bloom water kept at or below pour 1, times clamped between
@@ -24,7 +25,7 @@ struct PourEditor: View {
 
     @Binding var pours: [PourStep]
     var times: Times
-    /// For the Ratio row; nil or 0 shows "—".
+    /// For the ratios; nil or 0 leaves them out.
     var dose: Double? = nil
     /// A brew's bloom water (brew edit): a pour set below it brings it down
     /// too, so it stays at or below pour 1 (`PourWeights`). Nil for a
@@ -97,8 +98,10 @@ struct PourEditor: View {
             ForEach(Array(pours.indices), id: \.self) { i in
                 pourBlock(i)
             }
-            readOnlyRow("Total Water", value: pours.last.map { PourFormat.grams($0.weight) } ?? "—", accent: false)
-            readOnlyRow("Ratio", value: pours.last.map { PSFmt.ratio(BrewMethod.pourOver.ratio(dose: dose ?? 0, yield: 0, water: $0.weight)) } ?? "—", accent: true)
+            if isTargets {
+                readOnlyRow("Total Water", value: pours.last.map { PourFormat.grams($0.weight) } ?? "—", accent: false)
+                readOnlyRow("Ratio", value: pours.last.map { PourFormat.ratio(BrewMethod.pourOver.ratio(dose: dose ?? 0, yield: 0, water: $0.weight)) } ?? "—", accent: true)
+            }
         }
         .psValueEntry(
             isPresented: Binding(get: { typingWeight != nil }, set: { if !$0 { typingWeight = nil } }),
@@ -167,7 +170,14 @@ struct PourEditor: View {
         let bounds = PourEditing.weightRange
         return VStack(spacing: 0) {
             HStack(spacing: Self.spacing) {
-                rowLabel("Pour \(i + 1)")
+                VStack(alignment: .leading, spacing: 1) {
+                    rowLabel("Pour \(i + 1)")
+                    if !isTargets {
+                        Text(PourFormat.readingNote(weight: step.weight, dose: dose ?? 0))
+                            .font(PSFont.body(11))
+                            .foregroundStyle(palette.inkMuted)
+                    }
+                }
                 Spacer(minLength: 8)
                 PSStepButton("minus", label: "Less water in pour \(i + 1)", enabled: step.weight > bounds.lowerBound) {
                     apply(PourEditing.steppingWeight(at: i, up: false, in: pours, bloomWater: bloomWater?.wrappedValue))
@@ -178,7 +188,8 @@ struct PourEditor: View {
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel("Pour \(i + 1) weight")
-                .accessibilityValue("about \(PSFmt.number(step.weight)) grams")
+                .accessibilityValue(GuidedText.spokenValue("about \(PSFmt.number(step.weight)) grams",
+                                                           hint: isTargets ? nil : PourFormat.readingNote(weight: step.weight, dose: dose ?? 0)))
                 .accessibilityHint("Type an exact weight")
                 .accessibilityIdentifier("Pour \(i + 1).value")
                 PSStepButton("plus", label: "More water in pour \(i + 1)", enabled: step.weight < bounds.upperBound) {
@@ -194,7 +205,7 @@ struct PourEditor: View {
                     .padding(.bottom, 6)
             }
         }
-        .modifier(PourRowChrome(inset: inset, vertical: 0))
+        .modifier(PourRowChrome(inset: inset, vertical: 0, last: !isTargets && i == pours.count - 1))
     }
 
     private func timeRow(_ i: Int, step: PourStep) -> some View {
@@ -291,10 +302,12 @@ struct PourEditor: View {
     }
 }
 
-/// Row padding plus the bottom divider, which runs the editor's full width.
+/// Row padding plus the bottom divider, which runs the editor's full width;
+/// none under the last row.
 private struct PourRowChrome: ViewModifier {
     let inset: CGFloat
     let vertical: CGFloat
+    var last = false
     @Environment(\.psPalette) private var palette
 
     func body(content: Content) -> some View {
@@ -302,7 +315,7 @@ private struct PourRowChrome: ViewModifier {
             .padding(.horizontal, inset)
             .padding(.vertical, vertical)
             .overlay(alignment: .bottom) {
-                Rectangle().fill(palette.line).frame(height: 0.5)
+                if !last { Rectangle().fill(palette.line).frame(height: 0.5) }
             }
     }
 }

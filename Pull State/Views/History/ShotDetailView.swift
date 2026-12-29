@@ -358,18 +358,19 @@ struct ShotDetailView: View {
         }
     }
 
-    /// Brew edit: grind, dose and temperature, then the bloom and the pours
-    /// (`PourEditor`, which also shows the total water and ratio; the last
-    /// pour's time is the brew's end), in the order they happen.
+    /// Brew edit: grind, temperature and dose, then the bloom and the pours
+    /// (`PourEditor`; the last pour's time is the brew's end), in the order
+    /// they happen.
     @ViewBuilder
     private func pourOverEditableCard(_ draft: Binding<ShotEditDraft>) -> some View {
         PSSection("Settings") {
             PSCard {
                 VStack(spacing: 0) {
                     GrindSettingField(text: draft.grind, method: .pourOver)
+                    TemperatureSliderField(celsius: draft.waterTemp)
                     SliderField(label: "Dose / Coffee", value: draft.dose, range: BrewDefaults.PourOver.doseSliderRange,
-                                step: BrewDefaults.PourOver.doseStep, unit: "g", decimals: 1, entryRange: BrewDefaults.PourOver.doseRange)
-                    TemperatureSliderField(celsius: draft.waterTemp, last: true)
+                                step: BrewDefaults.PourOver.doseStep, unit: "g", decimals: 1, last: true,
+                                entryRange: BrewDefaults.PourOver.doseRange)
                 }
                 .padding(.horizontal, 14)
                 .padding(.vertical, 4)
@@ -380,6 +381,7 @@ struct ShotDetailView: View {
                 VStack(spacing: 0) {
                     PSOptionalStepperRow(
                         label: "Bloom Water",
+                        sublabel: draft.wrappedValue.bloomWater.map { PourFormat.ratio(draft.wrappedValue.dose > 0 ? $0 / draft.wrappedValue.dose : 0) },
                         // Raising it lifts the pours below it, as in logging.
                         value: Binding(get: { draft.wrappedValue.bloomWater }, set: { draft.wrappedValue.setBloomWater($0) }),
                         step: BrewDefaults.PourOver.weightStepperStep,

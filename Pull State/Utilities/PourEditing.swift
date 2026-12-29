@@ -291,6 +291,41 @@ enum PourFormat {
     /// (`GuidedText.grams(_:approximate:)` uses it too).
     static func grams(_ g: Double) -> String { "~\(PSFmt.number(g.rounded())) g" }
 
+    /// A pour over ratio as "1:6.25": up to two decimals, trailing zeros
+    /// trimmed ("1:2", "1:10.5"). The one format for a pour's ratio (scale
+    /// reading / dose) and the brew's; "—" without one (0, or no dose).
+    static func ratio(_ r: Double) -> String {
+        r.isFinite && r > 0 ? "1:\(ratioNumber(r))" : "—"
+    }
+
+    /// The ratio's number alone, "6.25".
+    static func ratioNumber(_ r: Double) -> String {
+        guard r.isFinite else { return "—" }
+        var text = String(format: "%.2f", r)
+        while text.hasSuffix("0") { text.removeLast() }
+        if text.hasSuffix(".") { text.removeLast() }
+        return text
+    }
+
+    /// A bloom's or pour's values in the one order used everywhere: ratio,
+    /// weight, time ("1:6.25 · ~125 g · 1:20"). What isn't recorded, and the
+    /// ratio without a dose, is left out; `empty` when nothing is left.
+    static func stage(weight: Double?, dose: Double?, time: Double?, empty: String = "—") -> String {
+        var parts: [String] = []
+        if let weight {
+            if let dose, dose > 0, weight > 0 { parts.append(ratio(weight / dose)) }
+            parts.append(grams(weight))
+        }
+        if let time { parts.append(PSFmt.clock(time)) }
+        return parts.isEmpty ? empty : parts.joined(separator: " · ")
+    }
+
+    /// Under the label of an editable reading: "1:6.25 · scale reading", so
+    /// the ratio follows the weight and it is clear that readings add up.
+    static func readingNote(weight: Double, dose: Double) -> String {
+        dose > 0 && weight > 0 ? "\(ratio(weight / dose)) · scale reading" : "Scale reading"
+    }
+
     /// A pour row's value: "~125 g · 1:20"; a recipe target says "by 1:20";
     /// the time is left out when not recorded.
     static func pour(_ step: PourStep, target: Bool = false) -> String {

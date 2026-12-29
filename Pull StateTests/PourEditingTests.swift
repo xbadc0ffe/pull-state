@@ -29,6 +29,26 @@ struct PourFormatTests {
         #expect(PourFormat.bloom(water: nil, time: nil) == "—")
     }
 
+    @Test func ratiosTrimTheirTrailingZeros() {
+        #expect([2, 6.25, 10.5, 15, 16.666, 100].map(PourFormat.ratio) == ["1:2", "1:6.25", "1:10.5", "1:15", "1:16.67", "1:100"])
+        #expect(PourFormat.ratio(0) == "—")
+        #expect(PourFormat.ratio(.nan) == "—")
+        #expect(PourFormat.ratio(.infinity) == "—")
+    }
+
+    /// Ratio, weight, time, leaving out what isn't there.
+    @Test func aStageReadsRatioThenWeightThenTime() {
+        #expect(PourFormat.stage(weight: 125, dose: 20, time: 80) == "1:6.25 · ~125 g · 1:20")
+        #expect(PourFormat.stage(weight: 125, dose: 0, time: 80) == "~125 g · 1:20")
+        #expect(PourFormat.stage(weight: 125, dose: nil, time: nil) == "~125 g")
+        #expect(PourFormat.stage(weight: 125, dose: 20, time: nil) == "1:6.25 · ~125 g")
+        #expect(PourFormat.stage(weight: nil, dose: 20, time: 45) == "0:45")
+        #expect(PourFormat.stage(weight: nil, dose: 20, time: nil) == "—")
+        #expect(PourFormat.stage(weight: nil, dose: 20, time: nil, empty: "Not recorded") == "Not recorded")
+        #expect(PourFormat.readingNote(weight: 125, dose: 20) == "1:6.25 · scale reading")
+        #expect(PourFormat.readingNote(weight: 125, dose: 0) == "Scale reading")
+    }
+
     @Test func totalWaterAddsTheRatioOnlyWithADose() {
         #expect(PourFormat.totalWater(300, dose: 20) == "~300 g · 1:15.0")
         #expect(PourFormat.totalWater(250, dose: 15) == "~250 g · 1:16.7")

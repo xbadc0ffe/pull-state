@@ -121,7 +121,7 @@ nonisolated final class GuidedPourOverUITests: XCTestCase {
         PullStateApp.tapTimerOnce(to: "Review", in: app)
 
         // Every pour has its time on Review.
-        let timed = NSPredicate(format: "label MATCHES %@", #"^~\d+ g · \d+:\d\d$"#)
+        let timed = NSPredicate(format: "label MATCHES %@", #"^1:[\d.]+ · ~\d+ g · \d+:\d\d$"#)
         XCTAssertTrue(Touch.wait { app.staticTexts.matching(timed).count >= 4 }, "Review does not show a time for the bloom and every pour")
 
         app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "EDIT")).firstMatch.tap()
@@ -150,7 +150,7 @@ nonisolated final class GuidedPourOverUITests: XCTestCase {
         XCTAssertTrue(Touch.appears(app.staticTexts["Pour 3"]), "The brew's detail has no pour rows")
         // This brew's times are seconds into the brew; the seeded brew's
         // pours end after a minute, so these rows are the new brew's.
-        let quick = NSPredicate(format: "label MATCHES %@", #"^~\d+ g · 0:[0-5]\d$"#)
+        let quick = NSPredicate(format: "label MATCHES %@", #"^1:[\d.]+ · ~\d+ g · 0:[0-5]\d$"#)
         XCTAssertTrue(Touch.wait { app.staticTexts.matching(quick).count >= 4 }, "History does not show a time for the bloom and every pour")
     }
 }

@@ -70,8 +70,8 @@ struct GuidedReviewStep: View {
                 PSCard {
                     VStack(spacing: 0) {
                         GrindSettingField(text: $model.draft.grind, method: .pourOver)
-                        doseRow(step: BrewDefaults.PourOver.doseStep, range: BrewDefaults.PourOver.doseRange)
                         temperatureRow
+                        doseRow(step: BrewDefaults.PourOver.doseStep, range: BrewDefaults.PourOver.doseRange)
                     }
                     .padding(.horizontal, 14)
                 }
@@ -81,6 +81,7 @@ struct GuidedReviewStep: View {
                     VStack(spacing: 0) {
                         StepperValueRow(
                             label: "Bloom Water",
+                            sublabel: PourFormat.ratio(model.draft.dose > 0 ? model.bloomWaterValue / model.draft.dose : 0),
                             value: $model.bloomWaterValue,
                             step: BrewDefaults.PourOver.weightStepperStep,
                             range: BrewDefaults.PourOver.bloomWaterRange,
@@ -92,7 +93,7 @@ struct GuidedReviewStep: View {
                         ForEach(model.draft.pours.indices, id: \.self) { i in
                             StepperValueRow(
                                 label: "Pour \(i + 1)",
-                                sublabel: "Scale reading",
+                                sublabel: PourFormat.readingNote(weight: model[pourWeight: i], dose: model.draft.dose),
                                 value: $model[pourWeight: i],
                                 step: BrewDefaults.PourOver.weightStepperStep,
                                 range: BrewDefaults.PourOver.pourWeightRange,
@@ -102,7 +103,6 @@ struct GuidedReviewStep: View {
                             )
                             TimeEntryRow(label: "Pour \(i + 1) done", seconds: $model[pourTime: i], clock: true)
                         }
-                        readOnlyRow("Total Water", "\(GuidedText.grams(model.draft.water, approximate: true)) · \(PSFmt.ratio(model.draft.ratio))")
                     }
                     .padding(.horizontal, 14)
                 }
@@ -190,18 +190,4 @@ struct GuidedReviewStep: View {
         )
     }
 
-    private func readOnlyRow(_ label: String, _ value: String) -> some View {
-        HStack {
-            Text(label)
-                .font(PSFont.body(13, weight: .medium))
-                .foregroundStyle(palette.inkSoft)
-            Spacer()
-            Text(value)
-                .font(PSFont.mono(15, weight: .semibold))
-                .foregroundStyle(palette.accentDeep)
-                .monospacedDigit()
-        }
-        .padding(.vertical, 12)
-        .accessibilityElement(children: .combine)
-    }
 }

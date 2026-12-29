@@ -17,6 +17,9 @@ import SwiftUI
 /// to a second line).
 struct PSOptionalStepperRow: View {
     let label: String
+    /// Small text under the label (a bloom water's ratio); VoiceOver reads it
+    /// after the value.
+    var sublabel: String? = nil
     @Binding var value: Double?
     let step: Double
     let range: ClosedRange<Double>
@@ -41,13 +44,20 @@ struct PSOptionalStepperRow: View {
 
     var body: some View {
         HStack(spacing: PourEditor.spacing) {
-            Text(label)
-                .font(PSFont.body(13, weight: .medium))
-                .foregroundStyle(palette.inkSoft)
-                .lineLimit(2)
-                .minimumScaleFactor(0.85)
-                // The value element says it.
-                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 1) {
+                Text(label)
+                    .font(PSFont.body(13, weight: .medium))
+                    .foregroundStyle(palette.inkSoft)
+                    .lineLimit(2)
+                    .minimumScaleFactor(0.85)
+                if let sublabel {
+                    Text(sublabel)
+                        .font(PSFont.body(11))
+                        .foregroundStyle(palette.inkMuted)
+                }
+            }
+            // The value element says both.
+            .accessibilityHidden(true)
             Spacer(minLength: 8)
             if let current = value {
                 PSStepButton("xmark", label: "Clear \(label)") { value = nil }
@@ -65,7 +75,7 @@ struct PSOptionalStepperRow: View {
                 .padding(.horizontal, 4)
                 .frame(minWidth: PourEditor.valueWidth)
                 .accessibilityLabel(label)
-                .accessibilityValue(value == nil ? "Not recorded" : GuidedText.spoken(valueText))
+                .accessibilityValue(value == nil ? "Not recorded" : GuidedText.spokenValue(GuidedText.spoken(valueText), hint: sublabel))
                 .accessibilityIdentifier("\(label).value")
             PSStepButton(
                 "plus",

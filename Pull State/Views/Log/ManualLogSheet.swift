@@ -198,16 +198,25 @@ struct ManualLogSheet: View {
         )
     }
 
-    /// Grind, dose, temperature, bloom water, the pour count and one scale
-    /// weight per pour, then the total water and ratio they add up to.
+    /// Grind, temperature, dose, the pour count, the bloom water and one
+    /// scale weight per pour, each with its ratio to the dose.
     private var pourOverSettings: some View {
         VStack(spacing: 0) {
             GrindSettingField(text: $draft.grind, method: .pourOver)
+            TemperatureSliderField(celsius: $draft.temp)
             SliderField(label: "Dose / Coffee", value: $draft.dose, range: BrewDefaults.PourOver.doseSliderRange,
                         step: BrewDefaults.PourOver.doseStep, unit: "g", decimals: 1, entryRange: BrewDefaults.PourOver.doseRange)
-            TemperatureSliderField(celsius: $draft.temp)
+            StepperValueRow(
+                label: "Pours",
+                value: pourCountBinding,
+                step: 1,
+                range: BrewDefaults.PourOver.pourCountStepperRange,
+                spokenUnit: draft.pours.count == 1 ? "pour" : "pours",
+                typeable: false
+            )
             PSOptionalStepperRow(
                 label: "Bloom Water",
+                sublabel: draft.bloomWater.map { PourFormat.ratio(draft.dose > 0 ? $0 / draft.dose : 0) },
                 value: Binding(
                     get: { draft.bloomWater },
                     set: { newValue in
@@ -222,51 +231,22 @@ struct ManualLogSheet: View {
                 approximate: true,
                 seed: { PourEditing.seedBloomWater(dose: draft.dose) }
             )
-            StepperValueRow(
-                label: "Pours",
-                value: pourCountBinding,
-                step: 1,
-                range: BrewDefaults.PourOver.pourCountStepperRange,
-                spokenUnit: draft.pours.count == 1 ? "pour" : "pours",
-                typeable: false
-            )
             ForEach(draft.pours.indices, id: \.self) { i in
                 StepperValueRow(
                     label: "Pour \(i + 1)",
-                    sublabel: "Scale reading",
+                    sublabel: PourFormat.readingNote(weight: draft.pours[i].weight, dose: draft.dose),
                     value: pourWeightBinding(i),
                     step: BrewDefaults.PourOver.weightStepperStep,
                     range: BrewDefaults.PourOver.pourWeightRange,
                     unit: "g",
                     spokenUnit: "grams",
-                    approximate: true
+                    approximate: true,
+                    last: i == draft.pours.count - 1
                 )
             }
-            readOnlyRow("Total Water", value: PourFormat.grams(draft.water))
-            readOnlyRow("Ratio", value: PSFmt.ratio(draft.ratio), accent: true, last: true)
         }
         .padding(.horizontal, 14)
         .padding(.vertical, 4)
-    }
-
-    private func readOnlyRow(_ label: String, value: String, accent: Bool = false, last: Bool = false) -> some View {
-        HStack {
-            Text(label)
-                .font(PSFont.body(13, weight: .medium))
-                .foregroundStyle(palette.inkSoft)
-            Spacer()
-            Text(value)
-                .font(PSFont.mono(15, weight: .semibold))
-                .foregroundStyle(accent ? palette.accentDeep : palette.ink)
-                .monospacedDigit()
-        }
-        .padding(.vertical, 12)
-        .overlay(alignment: .bottom) {
-            if !last {
-                Rectangle().fill(palette.line).frame(height: 0.5)
-            }
-        }
-        .accessibilityElement(children: .combine)
     }
 
     private var pourCountBinding: Binding<Double> {

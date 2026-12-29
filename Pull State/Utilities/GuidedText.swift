@@ -78,15 +78,15 @@ enum GuidedText {
     }
 
     /// The bloom tile's hint: "1:2 · twice the dose", "1:3 · three times
-    /// the dose", otherwise "1:2.3 to the dose". Without a dose or bloom
+    /// the dose", otherwise "1:2.25 to the dose". Without a dose or bloom
     /// water, the starter ratio in words ("about twice the dose").
     static func bloomHint(bloomWater: Double, dose: Double) -> String {
         guard dose > 0, bloomWater > 0 else {
-            return "about \(timesTheDose(BrewDefaults.PourOver.bloomRatio) ?? "1:\(PSFmt.number(BrewDefaults.PourOver.bloomRatio)) to") the dose"
+            return "about \(timesTheDose(BrewDefaults.PourOver.bloomRatio) ?? "\(PourFormat.ratio(BrewDefaults.PourOver.bloomRatio)) to") the dose"
         }
-        let r = (bloomWater / dose * 10).rounded() / 10
-        if let words = timesTheDose(r) { return "1:\(PSFmt.number(r)) · \(words) the dose" }
-        return "1:\(PSFmt.number(r)) to the dose"
+        let r = (bloomWater / dose * 100).rounded() / 100
+        if let words = timesTheDose(r) { return "\(PourFormat.ratio(r)) · \(words) the dose" }
+        return "\(PourFormat.ratio(r)) to the dose"
     }
 
     /// "twice" / "three times" for a ratio of exactly 2 or 3.
@@ -190,16 +190,16 @@ enum GuidedText {
         let grind = draft.grind.trimmingCharacters(in: .whitespacesAndNewlines)
         switch draft.method {
         case .pourOver:
-            var pours: [GuidedReviewRow] = []
-            if let bloom = draft.bloomWater {
-                pours.append(GuidedReviewRow(label: "Bloom", value: withTime(grams(bloom, approximate: true), draft.bloomTime)))
-            } else {
-                pours.append(GuidedReviewRow(label: "Bloom", value: draft.bloomTime.map(PSFmt.clock) ?? "Not recorded"))
-            }
+            var pours = [GuidedReviewRow(
+                label: "Bloom",
+                value: PourFormat.stage(weight: draft.bloomWater, dose: draft.dose, time: draft.bloomTime, empty: "Not recorded")
+            )]
             for (i, pour) in draft.pours.enumerated() {
-                pours.append(GuidedReviewRow(label: "Pour \(i + 1)", value: withTime(grams(pour.weight, approximate: true), draft.pourTime(at: i))))
+                pours.append(GuidedReviewRow(
+                    label: "Pour \(i + 1)",
+                    value: PourFormat.stage(weight: pour.weight, dose: draft.dose, time: draft.pourTime(at: i))
+                ))
             }
-            pours.append(GuidedReviewRow(label: "Total Water", value: "\(grams(draft.water, approximate: true)) · \(PSFmt.ratio(draft.ratio))"))
             return [
                 GuidedReviewSection(title: "Source", rows: [
                     GuidedReviewRow(label: "Brewer", value: source.brewer ?? notSet),
@@ -208,8 +208,8 @@ enum GuidedText {
                 ]),
                 GuidedReviewSection(title: "Brew", rows: [
                     GuidedReviewRow(label: "Grind", value: grind.isEmpty ? notSet : grind),
-                    GuidedReviewRow(label: "Dose", value: grams(draft.dose)),
                     GuidedReviewRow(label: "Water Temp", value: temperature(draft.temp, unit: unit)),
+                    GuidedReviewRow(label: "Dose", value: grams(draft.dose)),
                 ]),
                 GuidedReviewSection(title: "Pours", rows: pours),
             ]
@@ -236,11 +236,6 @@ enum GuidedText {
                 GuidedReviewSection(title: "Pull", rows: pull),
             ]
         }
-    }
-
-    /// "~125 g · 1:20", or the weight alone when no time was recorded.
-    private static func withTime(_ weight: String, _ seconds: Double?) -> String {
-        seconds.map { "\(weight) · \(PSFmt.clock($0))" } ?? weight
     }
 }
 

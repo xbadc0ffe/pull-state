@@ -207,7 +207,7 @@ struct SpokenSummaryTests {
     @Test func anUnratedBrewWithoutABeanSaysSo() {
         let brew = Shot(method: .pourOver, dose: 15, rating: 0, water: 250)
         let text = ShotCard.spokenSummary(brew)
-        #expect(text.hasPrefix("Unknown, pour over, not rated, no brew time, 15 grams of coffee, about 250 grams of water, ratio 1 to 16.7"))
+        #expect(text.hasPrefix("Unknown, pour over, not rated, no brew time, 15 grams of coffee, about 250 grams of water, ratio 1 to 16.67"))
     }
 
     @Test func theChartSummaryCountsAveragesAndNamesTheLatest() {

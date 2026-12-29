@@ -67,7 +67,7 @@ struct ShotCard: View {
                         if shot.method == .pourOver {
                             Text(shot.brewTime.map(PSFmt.clock) ?? "—")
                             Text("-")
-                            Text(PSFmt.ratio(shot.ratio))
+                            Text(PourFormat.ratio(shot.ratio))
                             Text("-")
                             Text("\(PSFmt.number(shot.dose))g → ~\(PSFmt.number(shot.water))g")
                         } else {
@@ -124,7 +124,7 @@ struct ShotCard: View {
             parts.append("pull \(String(format: "%.1f", shot.pull)) seconds")
             parts.append("\(PSFmt.number(shot.dose)) grams in, \(PSFmt.number(shot.yield)) grams out")
         }
-        if shot.ratio.isFinite, shot.ratio > 0 { parts.append("ratio 1 to \(String(format: "%.1f", shot.ratio))") }
+        if shot.ratio.isFinite, shot.ratio > 0 { parts.append("ratio 1 to \(pourOver ? PourFormat.ratioNumber(shot.ratio) : String(format: "%.1f", shot.ratio))") }
         // The card's date without its "·", which VoiceOver would read out.
         parts.append(PSFmt.cardDate(shot.date).replacingOccurrences(of: " · ", with: ", "))
         return parts.joined(separator: ", ")

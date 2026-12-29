@@ -407,7 +407,7 @@ struct GuidedFlowTests {
         #expect(GuidedText.bloomHint(bloomWater: 40, dose: 20) == "1:2 · twice the dose")
         #expect(GuidedText.bloomHint(bloomWater: 60, dose: 20) == "1:3 · three times the dose")
         #expect(GuidedText.bloomHint(bloomWater: 0, dose: 20) == "about twice the dose")
-        #expect(GuidedText.bloomHint(bloomWater: 45, dose: 20) == "1:2.3 to the dose")
+        #expect(GuidedText.bloomHint(bloomWater: 45, dose: 20) == "1:2.25 to the dose")
         #expect(GuidedText.pourHint(index: 0, bloomWater: 40, weights: [125, 210, 300]) == "+85 g this pour")
         #expect(GuidedText.pourHint(index: 2, bloomWater: 40, weights: [125, 210, 300]) == "+90 g this pour")
         #expect(GuidedText.yieldHint(target: 36, yield: 37.4, dose: 18) == "target ~36 g · 1:2.1")
@@ -442,9 +442,13 @@ struct GuidedFlowTests {
         )
         try #require(sections.map(\.title) == ["Source", "Brew", "Pours"])
         #expect(sections[0].rows.map(\.value) == ["V60", "Not set", "Black Gold"])
-        #expect(sections[1].rows.map(\.value) == ["2.1.0", "20 g", "96 °C"])
-        #expect(sections[2].rows.map(\.label) == ["Bloom", "Pour 1", "Pour 2", "Pour 3", "Total Water"])
-        #expect(sections[2].rows.map(\.value) == ["~40 g · 0:45", "~125 g · 1:21", "~210 g · 1:57", "~300 g · 3:24", "~300 g · 1:15.0"])
+        #expect(sections[1].rows.map(\.label) == ["Grind", "Water Temp", "Dose"])
+        #expect(sections[1].rows.map(\.value) == ["2.1.0", "96 °C", "20 g"])
+        // No totals: the last pour is the total water and the brew's end.
+        #expect(sections[2].rows.map(\.label) == ["Bloom", "Pour 1", "Pour 2", "Pour 3"])
+        #expect(sections[2].rows.map(\.value) == [
+            "1:2 · ~40 g · 0:45", "1:6.25 · ~125 g · 1:21", "1:10.5 · ~210 g · 1:57", "1:15 · ~300 g · 3:24",
+        ])
     }
 
     @Test func espressoReviewShowsThePaperFilterOnlyWhenUsed() throws {

@@ -4,10 +4,10 @@ import SwiftUI
 ///
 /// Espresso: Dose, Yield (the ratio, with the grams as its suffix), Grind,
 /// Water Temp, both pressures and times, and a "Paper Filter: Yes" row only
-/// when one was used. A brew: Dose, Water (the ratio, "~250 g" as suffix),
-/// Grind, Water Temp, then Bloom ("~40 g · 0:45"), one row per pour
-/// ("~125 g · 1:20", the last pour's time being the brew's end); a brew
-/// logged before per-pour data shows Bloom Water, Bloom Time, Pours and
+/// when one was used. A brew: Grind, Water Temp, Dose, then the same Bloom
+/// and pour rows as Review ("1:6.25 · ~125 g · 1:20", the last pour's time
+/// being the brew's end); a brew logged before per-pour data shows Water
+/// (the ratio, "~250 g" as suffix), Bloom Water, Bloom Time, Pours and
 /// Total Brew Time instead. Optional values read "—"; water weights
 /// carry "~" (`PourFormat`).
 struct ShotNumbersCard: View {
@@ -45,19 +45,19 @@ struct ShotNumbersCard: View {
     @ViewBuilder
     private var pourOverRows: some View {
         let pours = PourEditing.shownTimes(shot.pours, brewTime: shot.brewTime)
-        row("Dose", String(format: "%.1fg", shot.dose))
-        PSField(label: "Water", suffix: PourFormat.grams(shot.water)) { PSValueText(text: PSFmt.ratio(shot.ratio), fontSize: 13.5) }
         row("Grind", shot.grindSetting.isEmpty ? "—" : shot.grindSetting)
         row("Water Temp", formattedTemp(shot.waterTemp))
+        row("Dose", String(format: "%.1fg", shot.dose))
         if pours.isEmpty {
+            PSField(label: "Water", suffix: PourFormat.grams(shot.water)) { PSValueText(text: PourFormat.ratio(shot.ratio), fontSize: 13.5) }
             row("Bloom Water", shot.bloomWater.map(PourFormat.grams) ?? "—")
             row("Bloom Time", shot.bloomTime.map(PSFmt.clock) ?? "—")
             row("Pours", shot.pourCount.map(String.init) ?? "—")
             row("Total Brew Time", shot.brewTime.map(PSFmt.clock) ?? "—", last: true)
         } else {
-            row("Bloom", PourFormat.bloom(water: shot.bloomWater, time: shot.bloomTime))
+            row("Bloom", PourFormat.stage(weight: shot.bloomWater, dose: shot.dose, time: shot.bloomTime))
             ForEach(Array(pours.enumerated()), id: \.offset) { i, pour in
-                row("Pour \(i + 1)", PourFormat.pour(pour), last: i == pours.count - 1)
+                row("Pour \(i + 1)", PourFormat.stage(weight: pour.weight, dose: shot.dose, time: pour.endTime), last: i == pours.count - 1)
             }
         }
     }

@@ -4,7 +4,7 @@ iOS and iPadOS logbook for espresso shots and pour over brews. SwiftUI and Swift
 
 - `docs/DESIGN.md` — the behaviour spec and the source of truth for scope and behaviour. When it and the code disagree, fix one of them in the same change.
 - `docs/WIKI.md` — how the project is laid out, built, tested and shipped, and every code convention (WIKI.md §4). Read it first.
-- `docs/TODO.md` — the TODO list.
+- `TODO.md` — the project's one TODO list: pending work and future items.
 
 ## Working here
 - Gate before every commit: `scripts/gate` passes (WIKI.md §5). Also run `scripts/test` before an upload and when a change touches logic the unit tests cover. The UI tests are not part of the gate; WIKI.md §5.3 says when to run them.

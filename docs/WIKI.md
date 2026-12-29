@@ -25,6 +25,7 @@ How the project is organised, built, tested and shipped. What the app does is in
 pull-state/
 ├── CLAUDE.md                 rules and pointers for coding agents
 ├── README.md                 what the app is and how to build it
+├── TODO.md                   pending work, the project's one TODO list
 ├── SECURITY.md               how to report a security issue
 ├── LICENSE                   MIT
 ├── .editorconfig             indentation, line endings and final newlines for every editor
@@ -38,7 +39,6 @@ pull-state/
 └── docs/
     ├── DESIGN.md             the behaviour spec
     ├── WIKI.md               this file
-    ├── TODO.md               pending work, the project's one TODO list
     ├── privacy.html          the privacy policy, published by GitHub Pages
     └── _config.yml           keeps the Markdown docs off GitHub Pages
 ```
@@ -403,4 +403,4 @@ What the app promises is in DESIGN.md §12; these settings and files keep the pr
 | Hardware autocomplete list | `Utilities/HardwareCatalog.swift` (DESIGN.md §10) |
 | Tip jar | `Utilities/StoreManager.swift`, `Views/About/TipJarSection.swift`, `Resources/PullState.storekit` (DESIGN.md §3.5.1; testing it locally: §5.4) |
 | Privacy and App Store compliance | §7, `docs/privacy.html` |
-| Pending work | `docs/TODO.md` |
+| Pending work | `TODO.md` |

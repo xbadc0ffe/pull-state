@@ -106,36 +106,73 @@ struct GuidedBrewModelTests {
         #expect(m.draft.yield == 36)
     }
 
-    /// As in Manual Log: once the bloom water or a pour weight was set by
-    /// hand, a dose change keeps them; a pour-count change still
-    /// re-suggests the pours but keeps the bloom water.
-    @Test func amountsSetByHandSurviveADoseChange() throws {
+    /// A weight set before the start is a ratio for this brew, so a later
+    /// dose or pour-count change moves it.
+    @Test func aWeightSetBeforeTheStartSetsTheRatio() throws {
         let m = try model(.pourOver)
         m.setBloomWater(50)
-        m.setDose(15)
-        #expect(m.draft.dose == 15)
-        #expect(m.draft.bloomWater == 50)
-        #expect(m.draft.pours.map(\.weight) == [125, 210, 300])
-
+        #expect(m.planStages.bloomRatio == 2.5)
+        m.setPourWeight(130, at: 0)
+        #expect(m.draft.pours.map(\.weight) == [130, 210, 300])
+        m.setDose(30)
+        #expect(m.draft.bloomWater == 75)
+        #expect(m.draft.pours.map(\.weight) == [195, 315, 450])
         m.setPourCount(4)
-        #expect(m.draft.bloomWater == 50)
+        #expect(m.draft.bloomWater == 75)
         #expect(m.draft.pours.count == 4)
-        #expect(m.draft.pours.allSatisfy { $0.weight >= 50 })
-
-        // A pour weight counts too.
-        let n = try model(.pourOver)
-        n.setPourWeight(130, at: 0)
-        n.setDose(25)
-        #expect(n.draft.pours.first?.weight == 130)
+        #expect(m.draft.pours.last?.weight == 450)
+        // Without a dose there is no ratio to set.
+        m.setDose(0)
+        m.setBloomWater(40)
+        #expect(m.planStages.bloomRatio == 2.5)
+        m.setDose(20)
+        #expect(m.draft.bloomWater == 50)
     }
 
-    @Test func aReloadedRecipeForgetsTheHandSetAmounts() throws {
+    /// Once the clock runs a weight is what the scale read.
+    @Test func nothingRescalesOnceTheClockRuns() throws {
+        let m = try model(.pourOver)
+        try toTimer(m)
+        m.tapTimer(now: t0)
+        m.setBloomWater(46)
+        m.setPourWeight(133, at: 0)
+        #expect(m.planStages == .starter)
+        m.setDose(15)
+        #expect(m.draft.bloomWater == 46)
+        #expect(m.draft.pours.map(\.weight) == [133, 210, 300])
+        var stages = m.planStages
+        stages.bloomTime = 10
+        m.planStages = stages
+        #expect(m.planStages == .starter)
+    }
+
+    /// Times set in the plan are the stopwatch's; one left unused shows no
+    /// clock time.
+    @Test func thePlansTimesDriveTheStopwatch() throws {
+        let b = context.insertBean(pourOver: blackGoldPourOver)
+        let m = try model(.pourOver)
+        m.planStages.bloomTime = 60
+        m.planStages.setTime(nil, ofPour: 1)
+        #expect(m.schedule.bloomTime == 60)
+        #expect(m.schedule.pours.map(\.endTime) == [95, nil, nil])
+        #expect(m.schedule.finishTime == nil)
+        try toTimer(m)
+        #expect(m.cue(at: t0).targetText == "tap for pour 1 at 1:00")
+        m.tapTimer(now: t0)
+        m.tapTimer(now: at(60))
+        #expect(m.cue(at: at(61)).targetText == "tap for pour 2 at 1:35")
+        m.tapTimer(now: at(95))
+        #expect(m.cue(at: at(96)).targetText == "tap for pour 3")
+        #expect(b.pourOverRecipe == blackGoldPourOver)
+    }
+
+    @Test func aReloadedRecipeReplacesThePlansChanges() throws {
         let b = context.insertBean(pourOver: blackGoldPourOver)
         let m = try model(.pourOver)
         m.setBloomWater(60)
         b.pourOverRecipe = PourOverRecipe(dose: 18, stages: .starter)
         m.beanChanged(b)
-        #expect(!m.amountsSetByHand)
+        #expect(m.planStages == .starter)
         m.setDose(20)
         #expect(m.draft.bloomWater == 40)
     }
@@ -183,7 +220,6 @@ struct GuidedBrewModelTests {
         m[pourWeight: 0] = 250
         // Kept in order: later readings rise with it.
         #expect(m.draft.pours.map(\.weight) == [250, 250, 300])
-        #expect(m.amountsSetByHand)
         m[pourTime: 1] = 95
         try #require(m.draft.pours.count == 3)
         #expect(m.draft.pours[1].endTime == 95)
@@ -224,10 +260,10 @@ struct GuidedBrewModelTests {
         #expect(m.flow.steps.contains(.pour(3)))
         #expect(m.draft.pours.count == 4)
         #expect(m.schedule.pours.count == 4)
-        #expect(m.schedule.bloomWater == 50)
-        #expect(m.draft.pours.last?.weight == 340)
-        // The bloom water was set by hand, so the dose kept the pours.
-        #expect(m.draft.bloomWater == 50)
+        #expect(m.schedule.bloomWater == 55)
+        #expect(m.draft.pours.last?.weight == 374)
+        // The weights set at 20 g follow the dose at their ratios.
+        #expect(m.draft.bloomWater == 55)
         #expect(m.draft.dose == 22)
         #expect(b.pourOverRecipe == blackGoldPourOver)
 
@@ -237,7 +273,7 @@ struct GuidedBrewModelTests {
         #expect(m.doseValue == 22)
         try toTimer(m)
         m.tapTimer(now: t0)
-        #expect(m.cue(at: at(1)).subtitle == "pour ~50 g, let it bloom")
+        #expect(m.cue(at: at(1)).subtitle == "pour ~55 g, let it bloom")
     }
 
     @Test func editingTheEspressoPlanSetsTheTarget() throws {

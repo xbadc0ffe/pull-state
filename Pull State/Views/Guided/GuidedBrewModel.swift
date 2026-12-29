@@ -15,13 +15,13 @@ import SwiftData
 /// Suggestions follow the effective bean and its recipe (also when the recipe
 /// is edited from View Recipe) until the clock starts: the recipe plan
 /// (`PourOverPlan` / `EspressoPlan`, `BrewDefaults` filling the gaps) and the
-/// draft's numbers are rebuilt from the recipe. Before the clock starts, a
-/// dose or pour-count change (Dial In or the Setup page's plan editor)
-/// re-suggests the bloom water and pour weights (pour over) until one of
-/// them has been set by hand, as in Manual Log; a pour-count change always
-/// re-suggests the pours. For espresso a dose change scales the target yield
-/// to its ratio. Recipes are never written here; only the recipe prompt at
-/// the end (`EntrySaver.finish`) changes one.
+/// draft's numbers are rebuilt from the recipe. Before the clock starts a
+/// pour over's weights are its plan's ratios at the dose: a weight set by
+/// hand (the plan editor, the Bloom page) sets the ratio, and a dose or
+/// pour-count change moves the weights with it. Once the clock runs, weights
+/// are what the scale read and nothing rescales them. For espresso a dose
+/// change scales the target yield to its ratio. Recipes are never written
+/// here; only the recipe prompt at the end (`EntrySaver.finish`) changes one.
 ///
 /// Saving has two stages (`EntrySaver`): Review's Save inserts the entry,
 /// then `finish` writes whatever the Rate page holds onto it (from Rate's
@@ -43,17 +43,14 @@ final class GuidedBrewModel: Identifiable {
     /// the "recipe …" / "starter …" hints come from these.
     private(set) var pourOverRecipePlan: PourOverPlan
     private(set) var espressoRecipePlan: EspressoPlan
-    /// Pour over: the recipe plan re-suggested for the dose and pour count
-    /// as set now. The stopwatch's schedule (pour end times, the brew's end)
-    /// follows it; the weights it guides by are the draft's.
+    /// Pour over: this brew's plan, the recipe's with the changes made to it
+    /// (dose, pour count, ratios and times). The stopwatch's times follow it;
+    /// the weights it guides by are the draft's.
     private(set) var pourOverPlan: PourOverPlan
     /// Espresso: the dose and yield the target ratio comes from: the recipe
     /// plan's, or the target set in the plan editor. `targetYield` scales it
     /// to the dose.
     private(set) var yieldTarget: (dose: Double, yield: Double)
-    /// Pour over: the bloom water or a pour weight was set by hand; from then
-    /// on a dose change no longer re-suggests them (as in Manual Log).
-    private(set) var amountsSetByHand = false
     /// When the clock started; nil while idle.
     private(set) var startDate: Date?
     /// The final time once the clock has stopped.
@@ -145,7 +142,6 @@ final class GuidedBrewModel: Identifiable {
             let plan = PourOverPlan.suggested(recipe: pourOverRecipe)
             pourOverRecipePlan = plan
             pourOverPlan = plan
-            amountsSetByHand = false
             flow.setPourCount(plan.pours.count)
             let fresh = EntryDraft.from(plan: plan)
             draft.grind = fresh.grind
@@ -219,24 +215,35 @@ final class GuidedBrewModel: Identifiable {
     // MARK: - Editing values
 
     /// The dose (Dial In, the plan editor, Review). Before the clock starts
-    /// it re-suggests what depends on it: bloom water and pour weights
-    /// unless one was set by hand, or the yield.
+    /// what depends on it follows at its ratio: the bloom water and pour
+    /// weights, or the yield.
     func setDose(_ dose: Double) {
         draft.dose = dose
         guard !flow.timeline.started else { return }
         switch method {
-        case .pourOver: resuggestPours(bloomToo: !amountsSetByHand, poursToo: !amountsSetByHand)
+        case .pourOver:
+            pourOverPlan.dose = dose
+            takePlanWeights()
         case .espresso: draft.yield = targetYield
         }
     }
 
-    /// Pour over, before the clock starts: a new pour count, with the pour
-    /// weights and end times re-suggested to match. A bloom water set by
-    /// hand stays.
+    /// Pour over: this brew's ratios and times (the plan editor). They can
+    /// change until the clock starts.
+    var planStages: PourStages {
+        get { pourOverPlan.stages }
+        set {
+            guard method == .pourOver, !flow.timeline.started else { return }
+            pourOverPlan.stages = newValue
+            flow.setPourCount(newValue.pours.count)
+            takePlanWeights()
+        }
+    }
+
+    /// Pour over, before the clock starts: a new pour count
+    /// (`PourStages.withPourCount`).
     func setPourCount(_ count: Int) {
-        guard method == .pourOver, !flow.timeline.started else { return }
-        flow.setPourCount(count)
-        resuggestPours(bloomToo: !amountsSetByHand, poursToo: true)
+        planStages = planStages.withPourCount(count)
     }
 
     /// Espresso, before the clock starts (the plan editor): the yield to aim
@@ -253,16 +260,31 @@ final class GuidedBrewModel: Identifiable {
         set { setTargetYield(newValue) }
     }
 
-    /// A corrected bloom water; later readings below it rise to it.
+    /// A changed bloom water. Before the clock starts it sets the plan's
+    /// ratio; after that it corrects a reading, and later ones below it rise
+    /// to it.
     func setBloomWater(_ grams: Double) {
-        draft.setBloomWater(grams)
-        amountsSetByHand = true
+        if let ratio = planRatio(of: grams) {
+            planStages.setBloomRatio(ratio)
+        } else {
+            draft.setBloomWater(grams)
+        }
     }
 
-    /// A corrected pour weight; the readings stay in order (`PourWeights`).
+    /// A changed pour weight, in the same two ways; the readings stay in
+    /// order (`PourWeights`).
     func setPourWeight(_ grams: Double, at index: Int) {
-        draft.setPourWeight(grams, at: index)
-        amountsSetByHand = true
+        if let ratio = planRatio(of: grams) {
+            planStages.setRatio(ratio, ofPour: index)
+        } else {
+            draft.setPourWeight(grams, at: index)
+        }
+    }
+
+    /// The ratio a weight set now stands for; nil once the clock runs or
+    /// without a dose.
+    private func planRatio(of grams: Double) -> Double? {
+        flow.timeline.started ? nil : PourStages.ratio(weight: grams, dose: draft.dose)
     }
 
     /// The dose as a tile or row value; setting it goes through `setDose`.
@@ -297,17 +319,10 @@ final class GuidedBrewModel: Identifiable {
         set { setPourCount(Int(newValue.rounded())) }
     }
 
-    /// Re-suggests from the recipe at the current dose and pour count: the
-    /// schedule always, the bloom water and pour weights as asked. Readings
-    /// stay in order around a kept bloom water.
-    private func resuggestPours(bloomToo: Bool, poursToo: Bool) {
-        let plan = PourOverPlan.suggested(recipe: pourOverRecipe, dose: draft.dose, pourCount: flow.pourCount)
-        pourOverPlan = plan
-        if bloomToo { draft.bloomWater = plan.bloomWater }
-        if poursToo {
-            let pours = plan.pours.map { PourStep(weight: $0.weight) }
-            draft.pours = draft.bloomWater.map { PourWeights.setting(bloomWater: $0, pours: pours) } ?? pours
-        }
+    /// The plan's weights at its dose, as the draft's.
+    private func takePlanWeights() {
+        draft.bloomWater = pourOverPlan.bloomWater
+        draft.pours = pourOverPlan.pours.map { PourStep(weight: $0.weight) }
     }
 
     /// A tile started (true) or stopped (false) being slid (`psDragAdjust`).

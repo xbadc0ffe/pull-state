@@ -3,19 +3,19 @@ import SwiftUI
 /// The Setup page's plan, opened by tapping it: the numbers this brew or
 /// shot will follow, changed for this entry only. It edits the same values
 /// as Dial In and the timed pages (through `GuidedBrewModel`'s setters), so
-/// what is set here is what they show, and the stopwatch's schedule follows
-/// the pour count. The bean's recipe is never written.
+/// what is set here is what they show and what the stopwatch guides by. The
+/// bean's recipe is never written.
 ///
-/// Pour over: Water temp and Coffee tiles, then Pours (1–6), Bloom Water and
-/// each pour's scale reading, with when each should be done. Espresso: Dose
-/// and Water temp tiles, then the target yield, whose ratio a later dose
-/// change keeps. Changes apply at once; Done or a swipe down closes.
+/// Pour over: Water temp and Coffee tiles, then the ratio, weight and time of
+/// the bloom and each pour and the drain time, as in the recipe
+/// (`PourStagesEditor`). Espresso: Dose and Water temp tiles, then the target
+/// yield, whose ratio a later dose change keeps. Changes apply at once; Done
+/// or a swipe down closes.
 struct GuidedPlanSheet: View {
     @Bindable var model: GuidedBrewModel
     let onClose: () -> Void
 
     @Environment(\.psPalette) private var palette
-    private var isPourOver: Bool { model.method == .pourOver }
 
     var body: some View {
         VStack(spacing: 0) {
@@ -31,8 +31,8 @@ struct GuidedPlanSheet: View {
                     GuidedDoseAndTempTiles(model: model, idPrefix: "plan")
                     PSCard {
                         VStack(spacing: 0) {
-                            if isPourOver {
-                                pourRows
+                            if model.method == .pourOver {
+                                PourStagesEditor(stages: $model.planStages, dose: model.draft.dose, last: true)
                             } else {
                                 StepperValueRow(
                                     label: "Target Yield",
@@ -46,9 +46,9 @@ struct GuidedPlanSheet: View {
                                     approximate: true,
                                     last: true
                                 )
+                                .padding(.horizontal, 14)
                             }
                         }
-                        .padding(.horizontal, 14)
                     }
                 }
                 .padding(.horizontal, 16)
@@ -61,43 +61,5 @@ struct GuidedPlanSheet: View {
         }
         .background(palette.page)
         .interactiveDismissDisabled(model.isAdjusting)
-    }
-
-    @ViewBuilder
-    private var pourRows: some View {
-        StepperValueRow(
-            label: "Pours",
-            sublabel: GuidedText.pourList(model.draft.pours.map(\.weight)),
-            value: $model.pourCountValue,
-            step: 1,
-            range: BrewDefaults.PourOver.pourCountStepperRange,
-            spokenUnit: model.draft.pours.count == 1 ? "pour" : "pours",
-            typeable: false
-        )
-        StepperValueRow(
-            label: "Bloom Water",
-            sublabel: model.schedule.bloomTime.map { "bloom for about \(PSFmt.clock($0))" },
-            value: $model.bloomWaterValue,
-            step: BrewDefaults.PourOver.weightStepperStep,
-            range: BrewDefaults.PourOver.bloomWaterRange,
-            unit: "g",
-            spokenUnit: "grams",
-            approximate: true
-        )
-        ForEach(model.draft.pours.indices, id: \.self) { i in
-            StepperValueRow(
-                label: "Pour \(i + 1)",
-                sublabel: model.schedule.pours.indices.contains(i)
-                    ? model.schedule.pours[i].endTime.map { "done by about \(PSFmt.clock($0))" }
-                    : "Scale reading",
-                value: $model[pourWeight: i],
-                step: BrewDefaults.PourOver.weightStepperStep,
-                range: BrewDefaults.PourOver.pourWeightRange,
-                unit: "g",
-                spokenUnit: "grams",
-                approximate: true,
-                last: i == model.draft.pours.count - 1
-            )
-        }
     }
 }

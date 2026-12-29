@@ -8,7 +8,7 @@ nonisolated final class GuidedPourOverUITests: XCTestCase {
     }
 
     /// Setup: the bean picker reloads the plan; tapping the plan opens its
-    /// editor, whose changes reach Dial In.
+    /// editor, whose changes reach Dial In and the stopwatch.
     @MainActor
     func testSetupPickerAndPlanEditor() {
         let app = PullStateApp.launch(pourOver: true)
@@ -27,11 +27,15 @@ nonisolated final class GuidedPourOverUITests: XCTestCase {
         Touch.assertTapOpensEntry(dose, alertTitle: "Coffee", in: app)
         Touch.assertHoldDragChanges(dose, direction: .up)
         Touch.assertTapOpensEntry(Touch.element("plan.temp", in: app), alertTitle: "Water temp", in: app)
-        Touch.assertStepperChanges(
-            minus: Touch.element("Bloom Water.minus", in: app),
-            plus: Touch.element("Bloom Water.plus", in: app),
-            value: Touch.element("Bloom Water.value", in: app)
-        )
+        Touch.assertTypedValue(dose, alertTitle: "Coffee", text: "20", expected: "20", in: app)
+        // A typed weight is a ratio, so the dose moves it.
+        let bloom = Touch.element("Bloom weight.value", in: app)
+        Touch.scrollToUpperHalf(bloom, in: app)
+        Touch.assertTypedValue(bloom, alertTitle: "Bloom weight", text: "60", expected: "60", in: app)
+        XCTAssertEqual(Touch.value(of: Touch.element("Bloom ratio.value", in: app)), "1 to 3")
+        // 0:45 and + is 0:50.
+        Touch.element("Bloom time.plus", in: app).tap()
+        XCTAssertTrue(Touch.wait { Touch.number(of: Touch.element("Bloom time.value", in: app)) == 50 }, "+ did not make the bloom longer")
         let pours = Touch.element("Pours.value", in: app)
         Touch.assertStepperChanges(
             minus: Touch.element("Pours.minus", in: app),
@@ -40,12 +44,17 @@ nonisolated final class GuidedPourOverUITests: XCTestCase {
         )
         Touch.element("Pours.plus", in: app).tap()
         XCTAssertEqual(Touch.number(of: pours), 4)
-        XCTAssertTrue(Touch.appears(app.descendants(matching: .any)["Pour 4.value"]), "No row for the fourth pour")
+        XCTAssertTrue(Touch.appears(app.descendants(matching: .any)["Pour 4 ratio.value"]), "No row for the fourth pour")
         app.buttons["plan.done"].tap()
 
         XCTAssertTrue(Touch.wait { Touch.value(of: plan).contains("Pours 4") }, "The plan strip did not follow the editor")
         PullStateApp.next(to: "Dial In", in: app)
         XCTAssertEqual(Touch.number(of: Touch.element("Pours.value", in: app)), 4)
+        PullStateApp.next(to: "Rinse", in: app)
+        PullStateApp.next(to: "Bloom", in: app)
+        XCTAssertEqual(Touch.number(of: Touch.element("guided.timed.bloom", in: app)), 60)
+        let face = Touch.element("guided.stopwatch", in: app)
+        XCTAssertTrue(Touch.value(of: face).contains("tap for pour 1 at 50 seconds"), "The stopwatch does not follow the plan's bloom time: \(Touch.value(of: face))")
     }
 
     /// Dial In's grind, Pours, Coffee and Water temp; the Bloom water and

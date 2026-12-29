@@ -129,8 +129,10 @@ nonisolated struct GuidedFlow: Equatable, Sendable {
 
 /// What the stopwatch shows at one moment: the title over the time, the
 /// subtitle under it, the guidance arcs (`PSStopwatch.pourUntil`,
-/// `target`) and, under the subtitle, the green arc's time in words
-/// (`targetText`, "tap at about 1:20"; `targetSpoken` for VoiceOver).
+/// `target`) and, under the subtitle, what the next tap does and when
+/// (`targetText`, "tap for pour 2 at 1:20"; `targetSpoken` for VoiceOver).
+/// Inside the green arc the subtitle only says "tap now", so the two lines
+/// never say the same thing.
 /// `announcement` is what VoiceOver says when the phase begins.
 struct StopwatchCue: Equatable {
     var title: String
@@ -199,17 +201,19 @@ nonisolated struct EspressoTargets: Equatable, Sendable {
 }
 
 /// The stopwatch's title, subtitle, arcs and target line for every phase.
-/// Pour over: the bloom aims at the bloom time ("bloom for about 0:45");
+/// Pour over: the line under the subtitle names the tap that comes next. The
+/// bloom aims at the bloom time ("tap for pour 1 at 0:45");
 /// each pour is poured slowly until `pourWait` before its end time (the
 /// accent arc), then waits, then aims at the end time (the green arc, "tap
-/// at about 1:20"). The last pour has no wait: once poured it drains, and it
-/// aims at the end of the brew. Espresso: pre-infusion aims at its time from the start
+/// for pour 2 at 1:20"). The last pour has no wait: once poured it drains,
+/// and it aims at the end of the brew ("tap when drained, about 3:15").
+/// Espresso: pre-infusion aims at its time from the start
 /// ("first drip at about 0:08"); the pull aims at the pull time counted from
 /// the first-drip tap ("stop at about 0:36", on the stopwatch's own clock).
 enum GuidedCues {
     static func pourOver(_ s: PourOverSchedule, timeline: BrewTimeline, elapsed: Double) -> StopwatchCue {
         let bloomTarget = window(s.bloomTime, BrewDefaults.PourOver.bloomTargetWindow)
-        let bloomLine = targetLine("bloom for about", at: s.bloomTime)
+        let bloomLine = targetLine("tap for pour 1 at", at: s.bloomTime)
         switch timeline.phase {
         case .idle:
             return StopwatchCue(
@@ -223,7 +227,7 @@ enum GuidedCues {
             return StopwatchCue(
                 title: "Bloom",
                 subtitle: elapsed >= bloomTarget.lowerBound
-                    ? "tap for pour 1"
+                    ? "tap now"
                     : "pour \(GuidedText.grams(s.bloomWater, approximate: true)), let it bloom",
                 target: bloomTarget,
                 targetLine: bloomLine,
@@ -244,14 +248,15 @@ enum GuidedCues {
             } else if elapsed < target.lowerBound {
                 subtitle = isLast ? "let it drain" : "wait"
             } else {
-                subtitle = isLast ? "tap when drained" : "tap for pour \(i + 2)"
+                // The bed may drain a little slower than planned.
+                subtitle = isLast ? "drained? tap now" : "tap now"
             }
             return StopwatchCue(
                 title: "Pour \(i + 1)",
                 subtitle: subtitle,
                 pourUntil: pourUntil,
                 target: target,
-                targetLine: targetLine("tap at about", at: end),
+                targetLine: targetLine(isLast ? "tap when drained, about" : "tap for pour \(i + 2) at", at: end),
                 announcement: "Pour \(i + 1) of \(count). Pour slowly to about \(spokenGrams(pour.weight)), then \(isLast ? "let it drain and tap the timer" : "wait")."
             )
         case .preInfusion, .pulling, .done:
@@ -297,8 +302,8 @@ enum GuidedCues {
     /// A stopped clock, seen again after going back from the page after it.
     private static let done = StopwatchCue(title: "Done", subtitle: "tap to continue", announcement: "Done.")
 
-    /// "tap at about 1:20" and its spoken form, "tap at about 1 minute 20
-    /// seconds".
+    /// "tap for pour 2 at 1:20" and its spoken form, "tap for pour 2 at 1
+    /// minute 20 seconds".
     private static func targetLine(_ words: String, at seconds: Double) -> (text: String, spoken: String) {
         ("\(words) \(PSFmt.clock(seconds))", "\(words) \(StopwatchGuide.spoken(seconds.rounded()))")
     }

@@ -41,7 +41,7 @@ nonisolated enum StopwatchGuide {
 /// face: 60 ticks, a sweeping seconds hand (one turn a minute) and a short
 /// minutes hand (one turn an hour), all faint, behind a prominent digital
 /// time with the cue's title above, its subtitle below and, under that, the
-/// green arc's time in words ("tap at about 1:20"). Tapping anywhere on the
+/// what the next tap does and when ("tap for pour 2 at 1:20"). Tapping anywhere on the
 /// circle calls `action`, which moves the flow to its next step.
 ///
 /// The clock belongs to the caller (`GuidedBrewModel`): `elapsed` gives the
@@ -142,7 +142,7 @@ private struct StopwatchFace: View {
                     Text(cue.subtitle ?? " ")
                         .font(PSFont.body(d * 0.052, weight: .medium))
                         .foregroundStyle(palette.inkSoft)
-                    // The green arc's time; a dot in its colour ties the two.
+                    // The next tap, at the green arc; a dot in its colour ties the two.
                     HStack(spacing: d * 0.016) {
                         Circle()
                             .fill(palette.good)

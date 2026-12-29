@@ -205,8 +205,8 @@ struct GuidedFlowTests {
         #expect(cue.subtitle == "then pour ~40 g")
         #expect(cue.target == 40...50)
         #expect(cue.pourUntil == nil)
-        // The bloom's length is said before the start.
-        #expect(cue.targetText == "bloom for about 0:45")
+        // What the next tap will be for is said before the start.
+        #expect(cue.targetText == "tap for pour 1 at 0:45")
     }
 
     @Test func pourOverBloomCue() {
@@ -217,9 +217,12 @@ struct GuidedFlowTests {
         #expect(early.subtitle == "pour ~40 g, let it bloom")
         #expect(early.target == 40...50)
         #expect(early.announcement == "Bloom. Pour about 40 grams and let it bloom for about 45 seconds.")
-        #expect(early.targetText == "bloom for about 0:45")
-        #expect(early.targetSpoken == "bloom for about 45 seconds")
-        #expect(GuidedCues.pourOver(s, timeline: t, elapsed: 40).subtitle == "tap for pour 1")
+        #expect(early.targetText == "tap for pour 1 at 0:45")
+        #expect(early.targetSpoken == "tap for pour 1 at 45 seconds")
+        // The window is open: the subtitle doesn't repeat the line.
+        let open = GuidedCues.pourOver(s, timeline: t, elapsed: 40)
+        #expect(open.subtitle == "tap now")
+        #expect(open.targetText == "tap for pour 1 at 0:45")
     }
 
     @Test func pourOverPourCuesPourThenWaitThenTap() {
@@ -232,7 +235,8 @@ struct GuidedFlowTests {
         #expect(pouring.pourUntil == 65)
         #expect(pouring.target == 75...85)
         #expect(GuidedCues.pourOver(s, timeline: p1, elapsed: 70).subtitle == "wait")
-        #expect(GuidedCues.pourOver(s, timeline: p1, elapsed: 76).subtitle == "tap for pour 2")
+        #expect(GuidedCues.pourOver(s, timeline: p1, elapsed: 76).subtitle == "tap now")
+        #expect(pouring.targetText == "tap for pour 2 at 1:20")
 
         // Pour 2 ends at 1:55.
         let p2 = started(.pourOver, taps: [45, 80])
@@ -241,10 +245,10 @@ struct GuidedFlowTests {
         #expect(second.pourUntil == 100)
         #expect(second.target == 110...120)
         #expect(second.announcement == "Pour 2 of 3. Pour slowly to about 210 grams, then wait.")
-        #expect(second.targetText == "tap at about 1:55")
-        #expect(second.targetSpoken == "tap at about 1 minute 55 seconds")
+        #expect(second.targetText == "tap for pour 3 at 1:55")
+        #expect(second.targetSpoken == "tap for pour 3 at 1 minute 55 seconds")
         #expect(GuidedCues.pourOver(s, timeline: p2, elapsed: 100).subtitle == "wait")
-        #expect(GuidedCues.pourOver(s, timeline: p2, elapsed: 111).subtitle == "tap for pour 3")
+        #expect(GuidedCues.pourOver(s, timeline: p2, elapsed: 111).subtitle == "tap now")
 
     }
 
@@ -261,7 +265,9 @@ struct GuidedFlowTests {
         #expect(pouring.announcement == "Pour 3 of 3. Pour slowly to about 300 grams, then let it drain and tap the timer.")
         #expect(GuidedCues.pourOver(s, timeline: p3, elapsed: 136).subtitle == "let it drain")
         #expect(GuidedCues.pourOver(s, timeline: p3, elapsed: 170).subtitle == "let it drain")
-        #expect(GuidedCues.pourOver(s, timeline: p3, elapsed: 181).subtitle == "tap when drained")
+        #expect(GuidedCues.pourOver(s, timeline: p3, elapsed: 181).subtitle == "drained? tap now")
+        #expect(pouring.targetText == "tap when drained, about 3:15")
+        #expect(pouring.targetSpoken == "tap when drained, about 3 minutes 15 seconds")
     }
 
     @Test func pourOverScheduleStaysAbsoluteWhenATapIsLate() {

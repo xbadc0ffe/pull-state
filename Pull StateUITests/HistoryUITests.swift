@@ -100,7 +100,8 @@ nonisolated final class HistoryUITests: XCTestCase {
 
         filter.tap()
         Touch.assertPillSelects(app.buttons["★4+"])
-        Touch.assertPillSelects(app.buttons["Pour Over"])
+        // The sheet's pill, not the Log page's method button behind it.
+        Touch.assertPillSelects(PullStateApp.hittable(app.buttons.matching(NSPredicate(format: "label == %@", "Pour Over"))))
         app.buttons["Apply"].tap()
         assertCount("1 / 3", in: app)
 

@@ -2,17 +2,18 @@ import SwiftUI
 import SwiftData
 
 /// The Log tab: the starting point for logging one espresso shot or one pour
-/// over brew, whichever `AppSettings.logMethod` says (switched from the menu
-/// on the LOG tab icon, see `MainTabView`). The page holds only two choices:
-/// the large round "Start Pull" / "Start Brew" button opens the guided,
-/// step-by-step flow (`GuidedBrewSheet`), and "Manual Log" opens the whole
-/// entry as one form (`ManualLogSheet`). Each sheet owns its entry, so
-/// nothing here outlives a save or a cancel. See DESIGN.md §3.1.
+/// over brew, whichever `AppSettings.logMethod` says. The large round
+/// "Start Pull" / "Start Brew" button opens the guided, step-by-step flow
+/// (`GuidedBrewSheet`), and "Manual Log" opens the whole entry as one form
+/// (`ManualLogSheet`). Each sheet owns its entry, so nothing here outlives a
+/// save or a cancel. The two buttons at the bottom, Espresso and Pour Over,
+/// only choose the method. See DESIGN.md §3.1.
 struct LogScreen: View {
     let onShowAbout: () -> Void
 
     @Environment(\.psPalette) private var palette
     @Environment(\.psTempUnit) private var tempUnit
+    @Environment(\.modelContext) private var context
     @Query private var settingsQuery: [AppSettings]
 
     /// The guided entry being logged, created once by Start (so a redraw of
@@ -23,7 +24,6 @@ struct LogScreen: View {
     @State private var manualMethod: BrewMethod? = nil
 
     private var method: BrewMethod { settingsQuery.first?.logMethod ?? .espresso }
-    private var otherMethod: BrewMethod { method == .espresso ? .pourOver : .espresso }
 
     /// The round button's diameter: 220 pt, less where the page is narrow or
     /// short (small phones, large text).
@@ -46,15 +46,19 @@ struct LogScreen: View {
                     Spacer().frame(height: max(24, diameter * 0.16))
                     manualButton
                     Spacer(minLength: 12)
-                    switchHint
-                        .padding(.bottom, 10)
                 }
                 .frame(width: proxy.size.width, height: proxy.size.height)
             }
             .padding(.horizontal, 16)
             .psContentColumn()
+
+            methodPicker
+                .padding(.horizontal, 16)
+                .padding(.bottom, 6)
+                .psContentColumn()
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .sensoryFeedback(.selection, trigger: method)
         .sheet(item: $guidedModel) { model in
             GuidedBrewSheet(model: model, onClose: { guidedModel = nil })
                 .psSheetEnvironment(palette, tempUnit)
@@ -117,17 +121,55 @@ struct LogScreen: View {
         .accessibilityHint("Enter every value of a \(method.entryNoun) in one form")
     }
 
-    private var switchHint: some View {
-        HStack(spacing: 6) {
-            Image(systemName: "hand.tap")
-                .font(.system(size: 11, weight: .regular))
-            Text("Hold or double-tap LOG to switch to \(otherMethod.label)")
-                .font(PSFont.body(11.5))
+    private var methodPicker: some View {
+        HStack(spacing: 10) {
+            ForEach(BrewMethod.allCases) { methodButton($0) }
         }
-        .foregroundStyle(palette.inkMuted)
-        .multilineTextAlignment(.center)
-        .frame(maxWidth: .infinity)
-        // VoiceOver users switch with the LOG tab's own action.
-        .accessibilityHidden(true)
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel("Brew method")
+    }
+
+    /// The chosen method wears the accent as a tint and an outline rather
+    /// than a solid fill, so Start stays the page's one filled button.
+    private func methodButton(_ option: BrewMethod) -> some View {
+        let chosen = option == method
+        let shape = RoundedRectangle(cornerRadius: 16, style: .continuous)
+        return Button { pick(option) } label: {
+            HStack(spacing: 9) {
+                Image(systemName: option.symbol)
+                    .font(.system(size: 17, weight: .semibold))
+                    .foregroundStyle(chosen ? palette.accent : palette.inkSoft)
+                Text(option.label)
+                    .font(PSFont.body(16, weight: .semibold))
+                    .foregroundStyle(chosen ? palette.ink : palette.inkSoft)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.7)
+            }
+            .padding(.horizontal, 10)
+            .frame(maxWidth: .infinity, minHeight: 56)
+            .background(chosen ? palette.accentSoft : .clear, in: shape)
+            .overlay(shape.strokeBorder(chosen ? palette.accent : palette.line, lineWidth: chosen ? 1.5 : 1))
+            .contentShape(shape)
+        }
+        .buttonStyle(PSPressStyle(pressedScale: 0.97))
+        .accessibilityLabel(option.label)
+        .accessibilityAddTraits(chosen ? .isSelected : [])
+        .accessibilityIdentifier("log.method.\(option.rawValue)")
+    }
+
+    /// Stores the method, so the app reopens on it.
+    private func pick(_ option: BrewMethod) {
+        guard let settings = settingsQuery.first, settings.logMethod != option else { return }
+        settings.logMethod = option
+        context.saveQuietly()
+    }
+}
+
+private extension BrewMethod {
+    var symbol: String {
+        switch self {
+        case .espresso: return "cup.and.saucer"
+        case .pourOver: return "drop"
+        }
     }
 }

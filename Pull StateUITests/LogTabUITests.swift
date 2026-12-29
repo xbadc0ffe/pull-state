@@ -1,43 +1,58 @@
 import XCTest
 
-/// The tab bar (each tab; LOG's single tap, double tap and long press and
-/// its method menu) and the Source card the logging sheets share (each
+/// The tab bar, the Log page's Espresso / Pour Over buttons, and the Source card the logging sheets share (each
 /// picker, its "+ New" forms, View Recipe).
 nonisolated final class LogTabUITests: XCTestCase {
     override func setUp() {
         continueAfterFailure = false
     }
 
-    /// Every tab opens its screen. A single tap on LOG only selects it; a
-    /// double tap and a long press open the method menu, and picking a
-    /// method switches the Start button.
+    /// Every tab opens its screen.
     @MainActor
-    func testTabsAndTheLogMethodMenu() {
+    func testTabs() {
         let app = PullStateApp.launch()
-        // LOG last on its own: a tap right after another LOG tap is a double tap.
-        for (tab, title) in [("History", "History"), ("Beans", "Beans"), ("Hardware", "Hardware")] {
+        for (tab, title) in [("History", "History"), ("Beans", "Beans"), ("Hardware", "Hardware"), ("Log", "Log a shot")] {
             PullStateApp.tab(tab, in: app)
             XCTAssertTrue(Touch.appears(app.staticTexts[title]), "The \(tab) tab did not show \(title)")
         }
+    }
 
-        let log = app.otherElements["Tabs"].buttons["Log"]
-        // The menu is modal, so XCUITest lists it as an alert.
-        let menu = app.alerts["Brew method"]
-        log.tap()
-        XCTAssertTrue(Touch.appears(app.staticTexts["Log a shot"]), "The Log tab did not show Log a shot")
-        XCTAssertFalse(Touch.appears(menu, timeout: 0.8), "A single tap on LOG opened the method menu")
+    /// The two buttons at the bottom of the Log page switch the method both
+    /// ways; the title and the Start button follow, and the choice is still
+    /// there after a visit to another tab.
+    @MainActor
+    func testMethodButtons() {
+        let app = PullStateApp.launch()
+        assertMethod(pourOver: false, in: app)
 
-        log.doubleTap()
-        XCTAssertTrue(Touch.appears(menu), "A double tap on LOG did not open the method menu")
-        menu.buttons["Pour Over"].tap()
-        XCTAssertTrue(Touch.appears(app.buttons["Start Brew"]), "Picking Pour Over did not switch the Start button")
-        XCTAssertTrue(Touch.disappears(menu), "Picking a method did not close the menu")
-        XCTAssertEqual(Touch.value(of: log), "Pour Over", "LOG does not report the new method")
+        let espresso = app.buttons["log.method.espresso"]
+        let pourOver = app.buttons["log.method.pourOver"]
+        XCTAssertGreaterThanOrEqual(espresso.frame.height, 52, "Espresso is too short to hit easily")
+        XCTAssertGreaterThanOrEqual(pourOver.frame.height, 52, "Pour Over is too short to hit easily")
 
-        log.press(forDuration: 0.8)
-        XCTAssertTrue(Touch.appears(menu), "A long press on LOG did not open the method menu")
-        menu.buttons["Espresso"].tap()
-        XCTAssertTrue(Touch.appears(app.buttons["Start Pull"]), "Picking Espresso did not switch the Start button")
+        pourOver.tap()
+        assertMethod(pourOver: true, in: app)
+        PullStateApp.tab("History", in: app)
+        PullStateApp.tab("Log", in: app)
+        assertMethod(pourOver: true, in: app)
+
+        espresso.tap()
+        assertMethod(pourOver: false, in: app)
+        PullStateApp.tab("Beans", in: app)
+        PullStateApp.tab("Log", in: app)
+        assertMethod(pourOver: false, in: app)
+    }
+
+    /// The Log page is set to one method: its button is selected and the
+    /// other isn't, and the title and the Start button name it.
+    @MainActor
+    private func assertMethod(pourOver: Bool, in app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line) {
+        let chosen = app.buttons[pourOver ? "log.method.pourOver" : "log.method.espresso"]
+        let other = app.buttons[pourOver ? "log.method.espresso" : "log.method.pourOver"]
+        XCTAssertTrue(Touch.appears(app.buttons[pourOver ? "Start Brew" : "Start Pull"]), "The Start button does not follow the method", file: file, line: line)
+        XCTAssertFalse(app.buttons[pourOver ? "Start Pull" : "Start Brew"].exists, "The other method's Start button is still there", file: file, line: line)
+        XCTAssertTrue(app.staticTexts[pourOver ? "Log a brew" : "Log a shot"].exists, "The title does not follow the method", file: file, line: line)
+        XCTAssertTrue(Touch.wait { chosen.isSelected && !other.isSelected }, "The wrong method button is selected", file: file, line: line)
     }
 
     /// The Source card in Manual Log: a bean picked from the list, a new

@@ -6,7 +6,7 @@ Screenshots are on the [App Store listing](https://apps.apple.com/app/id67659227
 
 ## What's in the app
 
-- **Log** — **Start Pull** or **Start Brew** walks through one shot or brew page by page, with a one-button stopwatch that shows when to tap; **Manual Log** takes a whole entry as one form. Hold or double-tap the LOG tab to switch between espresso and pour over. Starting values come from the bean's recipe, or from starter values where it has none.
+- **Log** — **Start Pull** or **Start Brew** walks through one shot or brew page by page, with a one-button stopwatch that shows when to tap; **Manual Log** takes a whole entry as one form. Two buttons at the bottom of the page switch between espresso and pour over. Starting values come from the bean's recipe, or from starter values where it has none.
 - **History** — every shot and brew, with filters (rating, method, extraction, strength, tasting notes, paper filter, bean, machine, brewer, grinder), four sorts, and bulk editing to re-file a group of entries.
 - **Beans** — each bag with its number, photo, roast and process, the tasting notes on its label, an espresso and a pour over recipe, and a rating trend chart.
 - **Hardware** — espresso machines, pour over brewers and grinders, with suggestions from a built-in catalogue and a count of the entries made with each.

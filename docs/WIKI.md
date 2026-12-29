@@ -99,7 +99,7 @@ Pull State/
 │   └── HoldSlideGesture.swift     UIKit: the guided tiles' tap or hold-and-slide recogniser (§6.6)
 └── Views/
     ├── RootView.swift             onboarding or the main screen, the colour scheme, the store notice
-    ├── MainTabView.swift          the NavigationStack and NavRoute, the four tabs, the About and Add sheets, the LOG tab menu
+    ├── MainTabView.swift          the NavigationStack and NavRoute, the four tabs, the About and Add sheets
     ├── Components/                views shared by more than one screen
     │   ├── PSCard, PSField (+ PSValueText, PSTextInput), PSSectionLabel (+ PSSection, PSDisplay),
     │   │   PSPill, PSRoastBadge, PSPlaceholder, PSPageBackground, PSContentColumn, PSFlowLayout,
@@ -114,11 +114,10 @@ Pull State/
     │   │                          the photo crop step and photo displays
     │   ├── EntryRatingFields, PSNotesEditor, PSOptionalStepperRow, PourEditor
     │   │                          the rating block and form rows shared by the entry forms
-    │   ├── LogMethodMenu          the LOG tab's Espresso / Pour Over menu and its tap timing
     │   ├── PSAttentionGlow        the pulse on something still to set up
     │   └── PSSheetEnvironment     .psSheetEnvironment, the environment every sheet re-applies
     ├── Log/
-    │   ├── LogScreen              the Log tab: Start and Manual Log
+    │   ├── LogScreen              the Log tab: Start, Manual Log and the Espresso / Pour Over buttons
     │   ├── ManualLogSheet         Manual Log and ManualLogSession (its close and save rules)
     │   ├── EntrySaver             the two-stage save and its alerts
     │   ├── SourcePickerCard       the Source card; SourceSelection (pre-selection)
@@ -162,7 +161,7 @@ The asset catalogue holds the only copies of the app's images.
 2. **Design system through the environment.** `\.psPalette` (resolved from `colorScheme`) and `\.psTempUnit` are injected once in `MainTabView`. A sheet does not inherit them, so every sheet re-applies both (§4).
 3. **SwiftData, local only.** Four models (`Shot`, `Bean`, `Equipment`, `AppSettings`). The relationships from a bean or a piece of hardware to its entries are nullify, and deleting a bean files its entries under "Unknown" (`ShotReassignment.deleteBean`). Photos use `@Attribute(.externalStorage)`. `AppSettings` is one row, created by `SettingsRow`.
 4. **`Recipe` and `PourOverRecipe` are Codable values** stored as JSON on `Bean`, one of each per bag. Every field is optional and nil means "not specified". Temperatures are stored in Celsius and converted only at the UI edge.
-5. **Rules as plain values.** The logging rules (plans, the one-button timeline, page order, stopwatch cues, pour editing, recipe-prompt decisions, the drag maths, the LOG tab's tap timing, History's filters) are plain types in `Utilities/` or beside their view, with no SwiftUI state, so the unit tests cover them directly.
+5. **Rules as plain values.** The logging rules (plans, the one-button timeline, page order, stopwatch cues, pour editing, recipe-prompt decisions, the drag maths, History's filters) are plain types in `Utilities/` or beside their view, with no SwiftUI state, so the unit tests cover them directly.
 6. **Swift 6 language mode with `MainActor` as the default isolation**, so nothing repeats `@MainActor`. Pure value types that touch no model, view or UIKit object (the enums, `Recipe`, `PourOverRecipe`, `PourStep`, the plans, the prompt evaluators, `HardwareCatalog`, `PourEditing`, the guided schedule and targets) are `nonisolated`, and `Sendable` when they hold values, so tests and any actor can use them. Types that build or read models (`EntryDraft`, `ShotCSV`, `EntrySaving`) stay on the main actor.
 7. **A few small UIKit pieces** where SwiftUI has no equivalent (§6). Everything else is SwiftUI.
 
@@ -207,7 +206,7 @@ This is the one home of the code rules; CLAUDE.md repeats only the ones an agent
 - Strings are English only and written in the code.
 
 **Naming and files**
-- Shared design-system views in `Views/Components/` carry the `PS` prefix (`PSCard`, `PSLabeledField`, `PSFlowLayout`); shared pieces of one feature are named after it (`EntryRatingFields`, `PourEditor`, `LogMethodMenu`). Exceptions: `IconChip` and `StatCard`.
+- Shared design-system views in `Views/Components/` carry the `PS` prefix (`PSCard`, `PSLabeledField`, `PSFlowLayout`); shared pieces of one feature are named after it (`EntryRatingFields`, `PourEditor`). Exceptions: `IconChip` and `StatCard`.
 - A file is named after its main type; small companions (`PSNavMetrics`, `PSSection`) may share it. A view used by more than one screen folder lives in `Views/Components/`.
 - Every type has a short doc comment saying why it exists; keep it current when behaviour changes.
 
@@ -266,7 +265,6 @@ The unit tests (Swift Testing, `Pull StateTests/`) cover the rules, one file per
 | `PourEditingTests` | `PourFormat`, pour editor rules (bloom water in brew edit included), suggested pours for brews without pour data, Suggest pours |
 | `HistoryTests` | History's filters (paper never matches a brew, strength never a shot, tags AND, rating "at least", picking a method, badge count, Clear all, dropping missing items), the rating sorts (unrated last, ties newest first), the stat cards (average over rated entries only), what VoiceOver reads for a card and the rating chart |
 | `ShotEditTests` | "unsaved changes?" (`EditSession`); Shot edit's draft: an untouched load and save leaves every field exactly as stored (out-of-range values, a brew with 12 pours, tag order, the photo), a change writes only itself, gear and bean picks; a detail page's edit draft read after the edit ended (`UnwrappedBindingTests`) |
-| `LogTabTapDetectorTests` | the LOG tab's tap, double tap and hold timing |
 | `RecipePromptEvaluatorTests`, `PourOverPromptEvaluatorTests` | the Save / Adjust recipe rules and what they write |
 | `OnboardingSetupTests` | what finishing onboarding saves: trimmed names, hardware only for the picked methods, a bag number only for a saved bean, the Log method, nothing saved twice |
 | `PSFlowLayoutTests` | the tag-cloud layout: lines fill before wrapping, an oversized item gets its own line, the measured size is the drawn size |
@@ -301,7 +299,7 @@ Launch arguments (`Utilities/UITestSupport.swift`, compiled into Debug builds on
 | `HistoryUITests` | opening an entry, edit mode and a brew's pours, Cancel and the back swipe, the filter and sort sheets, Select with bulk edit and delete |
 | `BeansUITests` | adding a bean with both recipes, swipe down asking, the bean page's recipes and edit, deleting a bean keeps its entries under Unknown |
 | `HardwareUITests` | adding each kind (suggestion fills the brand), backfill, edit, delete |
-| `LogTabUITests` | the tabs, LOG's one and double tap, the Source card's pickers, "+ New" and View Recipe |
+| `LogTabUITests` | the tabs, the Log page's Espresso and Pour Over buttons (both ways, kept across a tab change), the Source card's pickers, "+ New" and View Recipe |
 | `AboutUITests` | appearance, temperature unit, recipe suggestions, Export, Wipe Data's two asks and full reset |
 | `OnboardingUITests` | fresh install through every step to the Log tab; Skip setup |
 
@@ -379,7 +377,7 @@ What the app promises is in DESIGN.md §12; these settings and files keep the pr
 | Hold-and-slide tiles, typed values | `Views/Guided/Inputs/DragAdjust.swift` (`DragAdjustTuning` for the feel), the touch itself in `Utilities/HoldSlideGesture.swift` (§6.6), `PSInputTileChrome` and the weight / kettle / gauge tiles, `ValueEntryPrompt.swift` (DESIGN.md §5.3; tests in `GuidedInputTests` and the UI tests) |
 | Starter values and suggested numbers | `Utilities/BrewDefaults.swift` (every tunable number), `Utilities/BrewPlan.swift` (how recipe and starter values combine; DESIGN.md §3.1.4; tests in `BrewPlanTests`) |
 | Manual Log | `Views/Log/ManualLogSheet.swift`, rows in `EntryValueRows.swift` and `SettingsRows.swift` (DESIGN.md §3.1.2) |
-| LOG tab menu (Espresso / Pour Over) | `Views/Components/LogMethodMenu.swift` (menu, layer, `LogTabTapDetector`), the LOG item in `PSTabBar.swift`, wiring in `MainTabView` (DESIGN.md §2.2; tests in `LogTabTapDetectorTests`) |
+| The Log page, choosing Espresso or Pour Over | `Views/Log/LogScreen.swift` (DESIGN.md §2.2, §3.1; tests in `LogTabUITests`) |
 | Source card, which gear and bean are pre-picked | `Views/Log/SourcePickerCard.swift` (`SourceSelection`; DESIGN.md §3.1.3; tests in `SourceSelectionTests`) |
 | Pour over (anything) | DESIGN.md §3.8; `Shot.method` / `pours`, `PourStep`, `PourOverRecipe` (pour targets), `PourOverPlan`, `PourOverPromptEvaluator` (in `RecipePromptEvaluator.swift`) |
 | Editing pours (brew edit, recipe targets) | `Views/Components/PourEditor.swift`; rules and display in `Utilities/PourEditing.swift` (`PourEditing`, `PourFormat`; tests in `PourEditingTests`; DESIGN.md §3.8); the ordering rule is `PourWeights`, in the same file (DESIGN.md §3.1.4) |

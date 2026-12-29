@@ -70,44 +70,24 @@ struct BeanIcon: View {
     }
 }
 
-/// The custom tab bar. A tap selects a tab. The LOG item also opens the
-/// Espresso / Pour Over menu on a double tap or a long press
-/// (`LogTabTapDetector` holds the timing); the first tap of a double tap
-/// still selects Log at once. LOG reports its frame through
-/// `LogTabAnchorKey` so `MainTabView` can show the menu above it, and offers
-/// "Switch to …" as a VoiceOver action.
+/// The custom tab bar: a tap selects a tab.
 struct PSTabBar: View {
     @Binding var selected: PSTab
-    /// What the Log tab currently logs.
-    var logMethod: BrewMethod = .espresso
-    /// Double tap or long press on LOG.
-    var onOpenLogMenu: () -> Void = {}
-    /// The VoiceOver "Switch to …" action on LOG.
-    var onPickLogMethod: (BrewMethod) -> Void = { _ in }
-
-    /// Space between the bar's edge and its items; the LOG menu lines up
-    /// its own items with it.
-    static let itemInset: CGFloat = 5
 
     @Environment(\.psPalette) private var palette
-    @State private var logTaps = LogTabTapDetector()
 
     var body: some View {
         HStack(spacing: 0) {
             ForEach(PSTab.allCases) { tab in
-                if tab == .log {
-                    logItem
-                } else {
-                    Button { select(tab) } label: {
-                        itemLabel(tab)
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel(tab.accessibilityLabel)
-                    .accessibilityAddTraits(tab == selected ? [.isSelected] : [])
+                Button { select(tab) } label: {
+                    itemLabel(tab)
                 }
+                .buttonStyle(.plain)
+                .accessibilityLabel(tab.accessibilityLabel)
+                .accessibilityAddTraits(tab == selected ? [.isSelected] : [])
             }
         }
-        .padding(Self.itemInset)
+        .padding(5)
         .psCardChrome(fill: palette.chrome, radius: 18)
         .psShadow(strong: true)
         .padding(.horizontal, 10)
@@ -115,34 +95,6 @@ struct PSTabBar: View {
         .padding(.bottom, 6)
         .accessibilityElement(children: .contain)
         .accessibilityLabel("Tabs")
-    }
-
-    /// LOG is not a `Button`: a button would also fire when a long press is
-    /// released, selecting the tab under the menu. A tap gesture placed
-    /// before the long press keeps the two apart.
-    private var logItem: some View {
-        let other: BrewMethod = logMethod == .espresso ? .pourOver : .espresso
-        return itemLabel(.log)
-            .contentShape(Rectangle())
-            .onTapGesture {
-                // The ordinary clock: the system uptime would need a
-                // privacy-manifest reason, and a clock change between two
-                // taps only costs one double tap (`LogTabTapDetector`).
-                switch logTaps.tap(at: Date.now.timeIntervalSinceReferenceDate) {
-                case .select: select(.log)
-                case .openMenu: onOpenLogMenu()
-                }
-            }
-            .onLongPressGesture(minimumDuration: LogTabTapDetector.longPressDuration) {
-                onOpenLogMenu()
-            }
-            .anchorPreference(key: LogTabAnchorKey.self, value: .bounds) { $0 }
-            .accessibilityElement(children: .ignore)
-            .accessibilityLabel(PSTab.log.accessibilityLabel)
-            .accessibilityValue(logMethod.label)
-            .accessibilityAddTraits(selected == .log ? [.isButton, .isSelected] : .isButton)
-            .accessibilityAction { select(.log) }
-            .accessibilityAction(named: "Switch to \(other.label)") { onPickLogMethod(other) }
     }
 
     private func select(_ tab: PSTab) {

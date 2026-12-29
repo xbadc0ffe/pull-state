@@ -1,9 +1,8 @@
 import SwiftUI
 import SwiftData
 
-/// App shell. Owns the single `NavigationStack`, the four-tab switcher, the
-/// Log tab's Espresso / Pour Over menu, and every modal sheet (About, Add
-/// Bean, Add Hardware). Pushes `\.psPalette` and `\.psTempUnit` into the
+/// App shell. Owns the single `NavigationStack`, the four-tab switcher, and
+/// every modal sheet (About, Add Bean, Add Hardware). Pushes `\.psPalette` and `\.psTempUnit` into the
 /// environment for the whole tree, including every sheet (sheets do not
 /// inherit environment automatically).
 ///
@@ -12,14 +11,8 @@ import SwiftData
 /// with it every `@State` it owns (scroll positions, History's selection,
 /// sheets in flight). Keeping them alive costs four live `@Query`s, which is
 /// negligible at this app's data size.
-///
-/// The method menu (`LogMethodMenu`) opens from a double tap or long press
-/// on LOG, sits just above that tab item (found through `LogTabAnchorKey`),
-/// and closes on a pick or a tap anywhere else. A pick stores
-/// `AppSettings.logMethod` and shows the Log tab.
 struct MainTabView: View {
     @Bindable var settings: AppSettings
-    @Environment(\.modelContext) private var context
     @Environment(\.colorScheme) private var scheme
     @Environment(\.dynamicTypeSize) private var typeSize
 
@@ -28,7 +21,6 @@ struct MainTabView: View {
     @State private var showAbout: Bool = false
     @State private var showAddBean: Bool = false
     @State private var addHardwareKind: EquipmentKind? = nil
-    @State private var showLogMenu = false
 
     private var palette: PSPalette { PSPalette.resolve(for: scheme, typeSize: typeSize) }
 
@@ -60,20 +52,10 @@ struct MainTabView: View {
                     }
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
 
-                    PSTabBar(
-                        selected: $selected,
-                        logMethod: settings.logMethod,
-                        onOpenLogMenu: { showLogMenu = true },
-                        onPickLogMethod: pickLogMethod
-                    )
-                    .psContentColumn()
+                    PSTabBar(selected: $selected)
+                        .psContentColumn()
                 }
             }
-            .overlayPreferenceValue(LogTabAnchorKey.self) { anchor in
-                logMenuLayer(anchor: anchor)
-            }
-            .sensoryFeedback(.selection, trigger: showLogMenu) { _, open in open }
-            .sensoryFeedback(.selection, trigger: settings.logMethod)
             .navigationDestination(for: NavRoute.self) { route in
                 Group {
                     switch route {
@@ -108,29 +90,6 @@ struct MainTabView: View {
                 .psSheetEnvironment(palette, settings.temperatureUnit)
                 .presentationBackground(palette.page)
         }
-    }
-
-    private func logMenuLayer(anchor: Anchor<CGRect>?) -> some View {
-        LogMethodMenuLayer(
-            isPresented: showLogMenu,
-            anchor: anchor,
-            current: settings.logMethod,
-            onPick: pickLogMethod,
-            onDismiss: closeLogMenu
-        )
-    }
-
-    private func pickLogMethod(_ method: BrewMethod) {
-        if settings.logMethod != method {
-            settings.logMethod = method
-            context.saveQuietly()
-        }
-        withAnimation(.easeOut(duration: 0.18)) { selected = .log }
-        closeLogMenu()
-    }
-
-    private func closeLogMenu() {
-        showLogMenu = false
     }
 
     /// One always-mounted tab surface. Inactive panes are invisible, ignore

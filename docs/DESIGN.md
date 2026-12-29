@@ -14,7 +14,7 @@ Pull State is built around a single user (no accounts, no sync) tracking espress
 
 Logging is guided: **Start Pull** walks through one shot page by page with a one-button stopwatch that says when to tap, and **Manual Log** takes a whole entry as one form (§3.1).
 
-The same loop covers **pour over** (manual drippers such as the Fellow Stagg [XF]): the method is picked from a menu on the LOG tab icon, a brewer is a kind of hardware, and each bag has a separate pour over recipe. Pour over entries are called **brews** in the UI; in code they are `Shot`s with `method == .pourOver`. See §3.8.
+The same loop covers **pour over** (manual drippers such as the Fellow Stagg [XF]): the method is picked with two buttons on the Log page, a brewer is a kind of hardware, and each bag has a separate pour over recipe. Pour over entries are called **brews** in the UI; in code they are `Shot`s with `method == .pourOver`. See §3.8.
 
 ---
 
@@ -29,16 +29,16 @@ The same loop covers **pour over** (manual drippers such as the Fellow Stagg [XF
 
 The tab bar is a custom rounded chrome at the bottom of the screen (`PSTabBar`), not the system `TabView`; the active tab gets an inset card background and an accent-coloured icon. The icons: LOG `doc.text`, HISTORY `clock.arrow.circlepath`, BEANS a Canvas-drawn three-bean cluster (`BeanIcon`: three rotated ovals with a seam in a loose triangle, each in its own `drawLayer` block), since SF Symbols has no coffee bean, and HARDWARE `cup.and.saucer.fill`, since it has no espresso machine either.
 
-### 2.2 LOG tab menu (Espresso / Pour Over)
+### 2.2 Choosing the method (Espresso / Pour Over)
 
-What the Log tab logs (`AppSettings.logMethod`) is picked from a small menu that opens just above the LOG tab item (`LogMethodMenu`, in `Views/Components/LogMethodMenu.swift`):
+What the Log tab logs (`AppSettings.logMethod`) is chosen with two buttons at the bottom of the Log page, just above the tab bar (`LogScreen`): **Espresso** (cup icon) and **Pour Over** (drop icon), side by side, each half the column wide and at least 56 pt tall.
 
-- A tap on LOG selects the tab at once; a **second tap within 0.35 s** (a double tap) or a **long press of 0.4 s** opens the menu (`LogTabTapDetector`, timed on the ordinary clock; a clock change between two taps just makes the second a plain tap). LOG is not a `Button`, so releasing a long press doesn't also select a tab under the menu.
-- The menu is a card with two rows, **Espresso** (cup icon) and **Pour Over** (drop icon), the current one ticked. Its bottom-left corner sits 8 pt above the tab bar, lined up with the LOG item (found through `LogTabAnchorKey`); it springs in (no scale under Reduce Motion).
-- Picking a row saves `AppSettings.logMethod`, shows the Log tab and closes the menu; a tap anywhere else closes it. A selection haptic plays when it opens and when the method changes.
-- VoiceOver: LOG reads "Log" with the method as its value and has a **Switch to Pour Over** / **Switch to Espresso** action; the open menu is a modal group that the escape gesture closes.
+- They only choose: the page's title, Start button and Manual Log follow the choice (§3.1), and nothing opens.
+- The chosen one has an accent outline, tint and icon; the other is a quiet outline. Neither is filled, so Start stays the page's one solid button.
+- A tap on the other method saves it at once, so the app reopens on it, with a selection haptic. A tap on the chosen one does nothing.
+- VoiceOver reads them as buttons in a "Brew method" group and marks the chosen one selected.
 
-The Log page shows the hint "Hold or double-tap LOG to switch to …" (§3.1). Onboarding sets the starting method (§3.6).
+Onboarding sets the starting method (§3.6).
 
 ### 2.3 Navigation model
 
@@ -70,7 +70,7 @@ The single-column iPhone design is preserved on iPad by capping content to **560
 2. `ScrollView { content.padding(...).psContentColumn() }` — full-width scroll view, content capped inside
 3. `PSTabBar(...).psContentColumn()` (on `MainTabView` only) — capped tab chrome
 
-This keeps the warm-wash gradient edge-to-edge **and** lets vertical drags on the blank sides of the column still scroll the page (the `ScrollView` itself runs full-width). The History, Beans and Hardware tabs, every detail view (Bean / Hardware / Shot detail), the add forms (Bean / Hardware), Manual Log, the guided flow's pages, the Filter sheet, and the Sort sheet follow this structure. The Log page doesn't scroll; its nav bar and its two buttons sit in the same capped column.
+This keeps the warm-wash gradient edge-to-edge **and** lets vertical drags on the blank sides of the column still scroll the page (the `ScrollView` itself runs full-width). The History, Beans and Hardware tabs, every detail view (Bean / Hardware / Shot detail), the add forms (Bean / Hardware), Manual Log, the guided flow's pages, the Filter sheet, and the Sort sheet follow this structure. The Log page doesn't scroll; its nav bar and its buttons sit in the same capped column.
 
 ### 2.6 Sheets and modals
 
@@ -91,12 +91,12 @@ This keeps the warm-wash gradient edge-to-edge **and** lets vertical drags on th
 
 ### 3.1 Log
 
-The Log tab logs one espresso shot or one pour over brew at a time, for the method in `AppSettings.logMethod` (picked from the LOG tab's menu, §2). The page holds only two buttons, and each opens a sheet that owns its entry, so nothing on the page outlives a save or a cancel (`Views/Log/LogScreen.swift`):
+The Log tab logs one espresso shot or one pour over brew at a time, for the method in `AppSettings.logMethod` (picked at the bottom of the page). Its two logging buttons each open a sheet that owns its entry, so nothing on the page outlives a save or a cancel (`Views/Log/LogScreen.swift`):
 
 - Title **Log a shot** / **Log a brew** (large `PSNavBar`; the `…` button opens About).
 - A large round **Start Pull** / **Start Brew** button: an accent disc lit from above with a soft halo, the method in small caps over the action in the display serif; 220 pt across, smaller on a narrow or short screen. It opens the guided flow (§3.1.1).
 - **Manual Log** under it opens the whole entry as one form (§3.1.2).
-- A hint at the bottom: "Hold or double-tap LOG to switch to Pour Over" (or Espresso); hidden from VoiceOver, which has the LOG tab's own action.
+- **Espresso** and **Pour Over**, side by side at the bottom, just above the tab bar, choose the method (§2.2). The Start button shrinks to the space that is left, so the page fits without scrolling on every supported device and text size.
 
 Both sheets share the Source card (§3.1.3), the suggested starting values (§3.1.4), the rating block (§7) and the save path with its prompts (§3.1.5). What is specific to pour over is in §3.8.
 
@@ -566,7 +566,7 @@ final class AppSettings {
     var hasTipped: Bool                             // set after IAP success
     var nextBagNumber: Int                          // monotonic, never decremented
     var autoRecipePromptEnabled: Bool = true        // post-save "Save/Adjust recipe?" prompts
-    var logMethodRaw: String = "espresso"           // BrewMethod the Log tab logs (the LOG tab menu, §2)
+    var logMethodRaw: String = "espresso"           // BrewMethod the Log tab logs (the Log page's method buttons, §2.2)
 }
 ```
 
@@ -660,7 +660,7 @@ If a fresh store can't be created after moving the old one aside, what that atte
 Every save of the SwiftData context goes through one of two helpers, never a bare `try? context.save()`:
 
 - **`saveOrRollBack()`** — for something the user did: saving a form, an entry, a recipe or a recipe-prompt answer, deleting, bulk editing, the backfill offer, finishing onboarding. If the save fails, every unsaved change is discarded (so the screens show what is stored and a second try can't store anything twice) and it returns false. Discarding goes through `discardUnsavedChanges()`, which also refreshes the models: on iOS 26 a bare `rollback()` leaves them as edited until they are fetched twice, so an entry that wasn't saved would still be listed, and one pointing at a discarded bean crashes when drawn (`FailedSaveTests`). The screen then stays where it is, with the user's input still in its form, and shows `psSaveFailedAlert`: *"Couldn't save — Your changes are still on screen. Please try again."* The alert opens `EntrySaver.alertSpacing` after the failure, so it never collides with the alert or dialog whose button started the save.
-- **`saveQuietly()`** — housekeeping nobody waits on: the settings row on first launch, deleting an emptied "Unknown" bean, the LOG tab's method, the tip-jar mirror, and each setting changed in About or on onboarding's Welcome page, saved as it changes so a later failed save's rollback can't undo it. A failure keeps the changes pending for the next save and shows nothing.
+- **`saveQuietly()`** — housekeeping nobody waits on: the settings row on first launch, deleting an emptied "Unknown" bean, the Log page's method, the tip-jar mirror, and each setting changed in About or on onboarding's Welcome page, saved as it changes so a later failed save's rollback can't undo it. A failure keeps the changes pending for the next save and shows nothing.
 
 
 ---
@@ -698,8 +698,7 @@ Defined in `Views/Components/` and used everywhere:
 - `PSPhotoThumb` — square thumbnail that decodes `Data?` into a `UIImage` and falls back to `PSPlaceholder` when the data is missing or undecodable; used by every photo display in the app (overview rows, Source pickers, detail-view hero photos, edit cards). Decoding goes through `Utilities/PSThumbnailCache.swift`: off the main actor, downsampled with ImageIO to 320 px (thumbnails) or 1700 px (`hero: true`), and cached by content hash (at most 400 images and 64 MB of decoded bitmaps), so list rows never decode full-size JPEGs on the main thread. The hash covers every byte, so each thumbnail makes its keys once per photo and keeps them in state rather than hashing on every redraw; a cache hit still paints in the first frame, and a decode that finishes after the photo was changed or removed is dropped. The image is rendered with `.scaledToFit()` so any non-square photo sits as a centred rectangle inside the square slot with transparent space around it — no overflow into adjacent text
 - `PSPhotoCropSheet` — full-screen square-crop UI shown after every photo pick or capture (see §11)
 - `PSNavBar` — top bar with leading and trailing slots. `large: true` is the tab-screen style (48 pt `PSIconBtn`s in a row, 32 pt serif title underneath; History's Select is a `PSNavTextButton`, so tab-screen controls match the sub-pages'). The default compact style is for sub-pages (detail pages, add forms) and is sized by `PSNavMetrics` so the back arrow is easy to hit and the title easy to read: 48 pt round buttons, 22 pt semibold title, 21 pt text actions. A small custom `Layout` centres the title on the bar, or between the controls when one side is too wide, so it never runs under a button (it shrinks to 70 % and then truncates as a last resort). Its controls are shared components: `PSNavBackButton` (round chevron), `PSNavCloseButton` (round ✕ for the About, Recipe and guided-brew sheets), `PSNavTextButton` (Edit / Cancel / Save / Close; accent, or `muted` grey; 44 pt tall hit area) and `PSNavSaveButton` (filled capsule used while editing; `title:` makes it the crop screen's Done). The Filter, Sort and bulk-edit sheet headers and the photo crop screen use the same sizes
-- `PSTabBar` — the custom rounded tab bar and its icons (§2.1); the LOG item is a tap-and-hold control rather than a `Button` (§2.2)
-- `LogMethodMenu`, `LogMethodMenuLayer`, `LogTabTapDetector`, `LogTabAnchorKey` (`LogMethodMenu.swift`) — the LOG tab's Espresso / Pour Over menu, the layer that places it above the tab bar and closes it on an outside tap, and the plain tap-timing rule (double tap within 0.35 s, hold 0.4 s; §2)
+- `PSTabBar` — the custom rounded tab bar and its icons (§2.1)
 - `PSRoundButton` — the round icon button (symbol on a filled circle with a hairline ring; `standard`, `close` and `remove` styles), behind `PSIconBtn`, `PSNavCloseButton` and both remove-photo ✕s; whatever the circle's size, its tap area is at least 44 pt (`psHitArea`). The steppers keep their own buttons
 - `PSIconBtn` (requires an accessibility `label`), `PSToggle` (accessibility-represented as a real `Toggle`; its `label` is required, and its tap area is 44 pt tall), `psHitArea` (grows a small control's tap area without changing its layout or look), `PSRoastBadge`, `IconChip`, `StatCard`, `PSSection` (section label + content, used by every detail/add screen)
 - `EntryRatingFields` — the rating block shared by Manual Log, the guided Rate page and Shot edit: Rating, Extraction, Strength (pour over only), Tasting notes (§7)

@@ -3,7 +3,7 @@
 # Runs the UI tests (Pull StateUITests) through scripts/test --ui. With no
 # argument it runs the smoke set below: one test per kind of touch control
 # (sliders, steppers, hold-and-slide tiles, the stopwatch, pickers, the back
-# swipe, the LOG menu), a few minutes. "all" runs every UI test; Suites or
+# swipe, the method buttons), a few minutes. "all" runs every UI test; Suites or
 # Suite/tests named run only those.
 smoke=(
     ManualLogUITests/testPourOverEveryControlThenSave
@@ -12,7 +12,7 @@ smoke=(
     GuidedPourOverUITests/testDialInAndTimedPageControls
     HistoryUITests/testCancelAndBackSwipe
     BeansUITests/testBeanPageRecipesAndEdit
-    LogTabUITests/testTabsAndTheLogMethodMenu
+    LogTabUITests/testMethodButtons
 )
 if [[ ${1:-} == all ]]; then
     exec "${0:A:h}/test" --ui

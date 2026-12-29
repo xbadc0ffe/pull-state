@@ -85,7 +85,7 @@ final class AppSettings {
     var hasTipped: Bool
     var nextBagNumber: Int
     var autoRecipePromptEnabled: Bool = true
-    /// What the Log tab logs, picked from the LOG tab's menu (`LogMethodMenu`);
+    /// What the Log tab logs, picked with the two buttons on the Log page;
     /// the app reopens on the last one.
     var logMethodRaw: String = "espresso"
 

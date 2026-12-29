@@ -1,8 +1,9 @@
 import XCTest
 
-/// Beans: the Add Bean form (every control, both "+ recipe" cards, Suggest
-/// pours, the swipe down that asks), the bean page (edit, the inline
-/// recipe edit with Cancel and Save, a cleared recipe bringing "+" back),
+/// Beans: the Add Bean form (every control, both "+ recipe" cards, the
+/// swipe down that asks), the bean page (edit, the inline recipe edit with
+/// Cancel and Save, a cleared recipe bringing "+" back, a pour over recipe's
+/// ratio, weight and time controls and Remove recipe),
 /// and deleting a bean whose entries move to "Unknown".
 nonisolated final class BeansUITests: XCTestCase {
     override func setUp() {
@@ -10,7 +11,8 @@ nonisolated final class BeansUITests: XCTestCase {
     }
 
     /// A new bean offers both recipes; each opens its card and takes typed
-    /// values; Suggest pours fills the pour targets; Save lists the bean.
+    /// values; the pour over card opens with the starter's pours; Save lists
+    /// the bean.
     @MainActor
     func testAddBeanWithBothRecipes() {
         let app = PullStateApp.launch()
@@ -40,9 +42,7 @@ nonisolated final class BeansUITests: XCTestCase {
         XCTAssertTrue(Touch.disappears(addPourOver), "\"+ Pour over recipe\" did not open its card")
         let fields = { (label: String) in PullStateApp.last(app.textFields.matching(NSPredicate(format: "label == %@", label))) }
         Touch.assertFieldTakes(fields("Dose"), text: "20")
-        Touch.assertFieldTakes(app.textFields["Water"], text: "320")
-        PullStateApp.tap(app.buttons["Suggest pours"], "Suggest pours")
-        XCTAssertTrue(Touch.appears(app.buttons["Pour 1.value"]), "Suggest pours did not add pour targets")
+        XCTAssertTrue(Touch.appears(app.buttons["Pour 3 ratio.value"]), "The pour over card has no starter pours")
 
         app.buttons["Save"].tap()
         XCTAssertTrue(Touch.disappears(app.staticTexts["Add Bean"]), "Save did not close the form")
@@ -110,6 +110,67 @@ nonisolated final class BeansUITests: XCTestCase {
         app.buttons["Save"].tap()
         XCTAssertTrue(Touch.appears(app.staticTexts["Bean"]), "Save did not end the bean edit")
         XCTAssertTrue(app.staticTexts["Renamed Bag"].exists, "Save did not rename the bean")
+    }
+
+    /// A pour over recipe opens with the starter's pours: Cancel drops them
+    /// without asking, Save keeps them. Every ratio, weight and time control
+    /// answers, and Remove recipe brings "+" back.
+    @MainActor
+    func testPourOverRecipeControls() {
+        let app = PullStateApp.launch(pourOver: true)
+        PullStateApp.tab("Beans", in: app)
+        PullStateApp.tap(PullStateApp.row("BEAN, Plain Bag", in: app), "Plain Bag row")
+        let add = app.buttons["Add pour over recipe"]
+        PullStateApp.tap(add, "\"+ Pour over recipe\"")
+        PullStateApp.tap(app.buttons["Cancel pour over recipe edit"], "Cancel")
+        XCTAssertTrue(Touch.appears(add), "Cancel with nothing touched kept the recipe or asked")
+        XCTAssertFalse(app.alerts.firstMatch.exists, "Cancel with nothing touched asked to discard")
+
+        add.tap()
+        let ratio = Touch.element("Pour 1 ratio.value", in: app)
+        let weight = Touch.element("Pour 1 weight.value", in: app)
+        let time = Touch.element("Pour 1 time.value", in: app)
+        Touch.scrollToUpperHalf(ratio, in: app)
+        XCTAssertEqual(Touch.value(of: ratio), "1 to 6.25")
+        Touch.element("Pour 1 ratio.plus", in: app).tap()
+        XCTAssertTrue(Touch.wait { Touch.value(of: ratio) == "1 to 6.5" }, "+ did not raise the ratio: \(Touch.value(of: ratio))")
+        XCTAssertEqual(Touch.number(of: weight), 130)
+        Touch.element("Pour 1 ratio.minus", in: app).tap()
+        XCTAssertTrue(Touch.wait { Touch.value(of: ratio) == "1 to 6.25" }, "− did not lower the ratio")
+        Touch.assertTypedValue(ratio, alertTitle: "Pour 1 ratio", text: "6", expected: "1 to 6", in: app)
+        XCTAssertEqual(Touch.number(of: weight), 120)
+        // A typed weight sets the ratio.
+        Touch.assertTypedValue(weight, alertTitle: "Pour 1 weight", text: "140", expected: "140", in: app)
+        XCTAssertEqual(Touch.value(of: ratio), "1 to 7")
+
+        // A length moves every later start.
+        let start = Touch.element("Pour 2 note", in: app)
+        XCTAssertEqual(start.label, "starts 1:20")
+        Touch.element("Pour 1 time.plus", in: app).tap()
+        XCTAssertTrue(Touch.wait { Touch.number(of: time) == 40 && start.label == "starts 1:25" }, "+ did not make pour 1 longer")
+        Touch.element("Pour 1 time.minus", in: app).tap()
+        XCTAssertTrue(Touch.wait { Touch.number(of: time) == 35 }, "− did not make pour 1 shorter")
+        Touch.assertTypedValue(time, alertTitle: "Pour 1 time", text: "0:50", expected: "50", in: app)
+        XCTAssertEqual(start.label, "starts 1:35")
+        Touch.element("Pour 1 time.clear", in: app).tap()
+        XCTAssertTrue(Touch.disappears(start), "Pour 2 still has a start after pour 1's time was cleared")
+        Touch.element("Pour 1 time.plus", in: app).tap()
+        XCTAssertTrue(Touch.wait { Touch.number(of: Touch.element("Pour 1 time.value", in: app)) == 35 }, "+ did not bring a time back")
+
+        app.buttons["Save pour over recipe"].tap()
+        let edit = app.buttons["Edit pour over recipe"]
+        XCTAssertTrue(Touch.appears(edit), "Save did not keep the recipe")
+        XCTAssertTrue(app.staticTexts["1:7 · ~140 g · 0:35"].exists, "The recipe does not show pour 1's ratio, weight and time")
+
+        edit.tap()
+        let remove = app.buttons["Remove recipe"]
+        XCTAssertTrue(Touch.appears(remove), "Edit has no Remove recipe")
+        Touch.scrollToUpperHalf(remove, in: app)
+        remove.tap()
+        let ask = app.alerts["Remove this recipe?"]
+        XCTAssertTrue(Touch.appears(ask), "Remove recipe did not ask")
+        ask.buttons["Remove"].tap()
+        XCTAssertTrue(Touch.appears(add), "Removing the recipe did not bring \"+ Pour over recipe\" back")
     }
 
     /// Deleting a bean with entries keeps them, under "Unknown".

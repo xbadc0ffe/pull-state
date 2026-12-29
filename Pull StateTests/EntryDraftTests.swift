@@ -329,21 +329,18 @@ struct EntryDraftTests {
         }
         #expect(d.promptPayload.method == .pourOver)
         #expect(v.dose == 20)
-        #expect(v.water == 300)
         #expect(v.temp == 96)
         #expect(v.grind == "2.0.0")
         #expect(v.bloomWater == 40)
         #expect(v.bloomTime == 45)
-        #expect(v.pours == 3)
-        #expect(v.brewTime == 201.6)
-        #expect(v.pourWeights == [125, 210, 300])
-        #expect(v.pourTimes == [80.1, 115, 150])
-        #expect(v.recordedPourTimes == [80.1, 115, 150])
+        // The last pour's time is the brew's end.
+        #expect(v.pours == [
+            PourStep(weight: 125, endTime: 80.1), PourStep(weight: 210, endTime: 115), PourStep(weight: 300, endTime: 201.6),
+        ])
 
         // The default brew saved against an empty recipe fills it completely.
         let recipe = PourOverPromptEvaluator.fillingNil(PourOverRecipe(), with: v)
-        #expect(recipe.pourWeights == [125, 210, 300])
-        #expect(recipe.pourTimes == [80.1, 115, 150])
+        #expect(recipe.stages == PourStages(bloom: 2, 45, [6.25, 10.5, 15], [35, 35, 35], drain: 52))
         #expect(PourOverPlan.suggested(recipe: recipe).pours.map(\.weight) == [125, 210, 300])
     }
 

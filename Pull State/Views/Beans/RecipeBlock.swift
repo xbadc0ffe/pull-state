@@ -18,9 +18,11 @@ struct RecipeBlock: View {
 struct PourOverRecipeBlock: View {
     @Binding var recipe: PourOverRecipe
     let editing: Bool
+    var asksToRemove = false
+    let onRemove: () -> Void
 
     var body: some View {
-        PSCard { PourOverRecipeRows(recipe: $recipe, editing: editing) }
+        PSCard { PourOverRecipeRows(recipe: $recipe, editing: editing, asksToRemove: asksToRemove, onRemove: onRemove) }
     }
 }
 
@@ -66,115 +68,93 @@ struct EspressoRecipeRows: View {
     }
 }
 
-/// The pour over recipe rows. Times are seconds from the start of the brew;
-/// read mode shows them as m:ss, and water weights with "~".
-///
-/// With per-pour targets (`pourWeights`) read mode shows Grind, Dose, Water
-/// Temp, Bloom ("~40 g · 0:45"), one row per pour ("~125 g · by 1:20"),
-/// Total Water ("~300 g · 1:15.0") and Total Brew Time, and edit mode edits
-/// the targets with `PourEditor` (written through `setPours`, which keeps the
-/// water and pour count in step). Without targets both modes keep the summary
-/// rows (Water, Bloom Water, Bloom Time, Pours), and edit mode offers
-/// "Suggest pours", which fills targets from `PourEditing.suggestingPours`.
-/// Nothing is written unless the user edits a row or taps a button, so a nil
-/// field stays nil.
+/// The pour over recipe rows: Grind, Water Temp, Dose, Pours, Bloom, each
+/// pour and Drain Time. A stage reads ratio, weight, length ("1:6.25 ·
+/// ~125 g · 0:35") with when it starts under its label; the weight needs a
+/// dose. Edit mode edits the stages with `PourStagesEditor` and ends with
+/// "Remove recipe", since a recipe can't be emptied row by row. Nothing is
+/// written unless the user edits a row or taps a button, so a nil field
+/// stays nil.
 struct PourOverRecipeRows: View {
     @Binding var recipe: PourOverRecipe
     let editing: Bool
+    /// "Remove recipe" asks first: a stored recipe would be lost.
+    var asksToRemove = false
+    /// Empties the recipe and leaves editing; the "+ Pour Over recipe"
+    /// button is back.
+    let onRemove: () -> Void
     @Environment(\.psPalette) private var palette
-
-    private var targets: [PourStep] {
-        PourEditing.pours(weights: recipe.pourWeights, times: recipe.pourTimes)
-    }
-
-    /// The editor works on pours; the recipe keeps two arrays.
-    private var targetsBinding: Binding<[PourStep]> {
-        Binding(
-            get: { PourEditing.pours(weights: recipe.pourWeights, times: recipe.pourTimes) },
-            set: { new in
-                let arrays = PourEditing.recipeArrays(new)
-                recipe.setPours(weights: arrays.weights, times: arrays.times)
-            }
-        )
-    }
+    @State private var askRemove = false
 
     var body: some View {
         VStack(spacing: 0) {
+            RecipeStringRow(label: "Grind", placeholder: GrindSettingField.placeholder(for: .pourOver), value: $recipe.grind, editing: editing)
+            RecipeTempRow(label: "Water Temp", value: $recipe.temp, editing: editing)
+            RecipeNumberRow(label: "Dose", unit: "g", value: $recipe.dose, editing: editing)
             if editing {
-                editRows
-            } else {
-                readRows
-            }
-        }
-    }
-
-    @ViewBuilder
-    private var readRows: some View {
-        let pours = targets
-        RecipeStringRow(label: "Grind", placeholder: GrindSettingField.placeholder(for: .pourOver), value: $recipe.grind, editing: false)
-        RecipeNumberRow(label: "Dose", unit: "g", value: $recipe.dose, editing: false)
-        if pours.isEmpty {
-            RecipeNumberRow(label: "Water", unit: "g", value: $recipe.water, editing: false, approximate: true)
-            RecipeTempRow(label: "Water Temp", value: $recipe.temp, editing: false)
-            RecipeNumberRow(label: "Bloom Water", unit: "g", value: $recipe.bloomWater, editing: false, approximate: true)
-            RecipeNumberRow(label: "Bloom Time", unit: "s", value: $recipe.bloomTime, editing: false, clock: true)
-            RecipeNumberRow(label: "Pours", unit: "", value: Binding(int: $recipe.pours), editing: false)
-        } else {
-            RecipeTempRow(label: "Water Temp", value: $recipe.temp, editing: false)
-            RecipeTextRow(label: "Bloom", text: PourFormat.bloom(water: recipe.bloomWater, time: recipe.bloomTime))
-            ForEach(Array(pours.enumerated()), id: \.offset) { i, pour in
-                RecipeTextRow(label: "Pour \(i + 1)", text: PourFormat.pour(pour, target: true))
-            }
-            RecipeTextRow(label: "Total Water", text: PourFormat.totalWater(pours.last?.weight, dose: recipe.dose))
-        }
-        RecipeNumberRow(label: "Total Brew Time", unit: "s", value: $recipe.brewTime, editing: false, last: true, clock: true)
-    }
-
-    @ViewBuilder
-    private var editRows: some View {
-        let hasTargets = !targets.isEmpty
-        RecipeStringRow(label: "Grind", placeholder: GrindSettingField.placeholder(for: .pourOver), value: $recipe.grind, editing: true)
-        RecipeNumberRow(label: "Dose", unit: "g", value: $recipe.dose, editing: true)
-        if !hasTargets {
-            RecipeNumberRow(label: "Water", unit: "g", value: $recipe.water, editing: true)
-        }
-        RecipeTempRow(label: "Water Temp", value: $recipe.temp, editing: true)
-        RecipeNumberRow(label: "Bloom Water", unit: "g", value: $recipe.bloomWater, editing: true)
-        RecipeNumberRow(label: "Bloom Time", unit: "s", value: $recipe.bloomTime, editing: true, clock: true)
-        if hasTargets {
-            PourEditor(pours: targetsBinding, times: .targets, dose: recipe.dose, inset: 14)
-        } else {
-            RecipeNumberRow(label: "Pours", unit: "", value: Binding(int: $recipe.pours), editing: true)
-        }
-        RecipeNumberRow(label: "Total Brew Time", unit: "s", value: $recipe.brewTime, editing: true, clock: true)
-        if hasTargets {
-            Button {
-                recipe.setPours(weights: [], times: nil)
-            } label: {
-                Text("Remove pour targets")
-                    .font(PSFont.body(12, weight: .semibold))
-                    .foregroundStyle(palette.inkSoft)
-                    .frame(maxWidth: .infinity, minHeight: 44)
-                    .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            .padding(.vertical, 3)
-        } else {
-            PSField(label: "Pour targets", last: true) {
-                Button {
-                    recipe = PourEditing.suggestingPours(for: recipe)
-                } label: {
-                    Text("Suggest pours")
-                        .font(PSFont.body(12, weight: .semibold))
-                        .foregroundStyle(palette.accent)
-                        .padding(.horizontal, 12)
-                        .padding(.vertical, 6)
-                        .background(palette.surface, in: Capsule())
-                        .overlay(Capsule().strokeBorder(palette.lineStrong, lineWidth: 0.5))
-                        .psHitArea(minHeight: 44)
+                if let stages = $recipe.stages.psUnwrapped() {
+                    PourStagesEditor(stages: stages, dose: recipe.dose)
+                } else {
+                    addPoursRow
                 }
-                .buttonStyle(.plain)
+                removeButton
+            } else if let stages = recipe.stages {
+                stageRows(stages)
+            } else {
+                RecipeTextRow(label: "Pours", text: "—", last: true)
             }
+        }
+    }
+
+    @ViewBuilder
+    private func stageRows(_ stages: PourStages) -> some View {
+        RecipeTextRow(label: "Pours", text: "\(stages.pours.count)")
+        RecipeTextRow(label: "Bloom", text: PourFormat.stage(ratio: stages.bloomRatio, dose: recipe.dose, time: stages.bloomTime))
+        ForEach(Array(stages.pours.enumerated()), id: \.offset) { i, pour in
+            RecipeTextRow(
+                label: "Pour \(i + 1)",
+                sublabel: PourFormat.starts(stages, stage: i + 1),
+                text: PourFormat.stage(ratio: pour.ratio, dose: recipe.dose, time: pour.time)
+            )
+        }
+        RecipeTextRow(
+            label: "Drain Time",
+            sublabel: PourFormat.done(stages.finishTime),
+            text: stages.drainTime.map(PSFmt.clock) ?? "Not used",
+            last: true
+        )
+    }
+
+    /// A recipe copied from an older bag can have a dose or temperature but
+    /// no pours yet; the starter's come in with this tap.
+    private var addPoursRow: some View {
+        HStack {
+            Text("Pours")
+                .font(PSFont.body(13, weight: .medium))
+                .foregroundStyle(palette.inkSoft)
+            Spacer()
+            PSStepButton("plus", label: "Add pours") { recipe = recipe.openedForEditing }
+        }
+        .modifier(PourRowChrome(inset: 14, vertical: 4))
+    }
+
+    private var removeButton: some View {
+        Button {
+            if asksToRemove { askRemove = true } else { onRemove() }
+        } label: {
+            Text("Remove recipe")
+                .font(PSFont.body(12, weight: .semibold))
+                .foregroundStyle(palette.inkSoft)
+                .frame(maxWidth: .infinity, minHeight: 44)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .padding(.vertical, 3)
+        .alert("Remove this recipe?", isPresented: $askRemove) {
+            Button("Remove", role: .destructive, action: onRemove)
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text("The bean's pour over recipe will be deleted. Logged brews stay as they are.")
         }
     }
 }

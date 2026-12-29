@@ -80,9 +80,7 @@ struct ShotEditDraft: Equatable, HardwarePicks {
                 forLegacyBrewWithDose: shot.dose,
                 water: shot.water,
                 bloomWater: shot.bloomWater,
-                bloomTime: shot.bloomTime,
-                pourCount: shot.pourCount,
-                brewTime: shot.brewTime
+                pourCount: shot.pourCount
             )
             pours = suggestedPours
         } else {

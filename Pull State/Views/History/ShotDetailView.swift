@@ -391,7 +391,7 @@ struct ShotDetailView: View {
                     PSOptionalStepperRow(label: "Bloom Time", value: draft.bloomTime, step: BrewDefaults.PourOver.timeStepperStep,
                                          range: BrewDefaults.PourOver.bloomTimeRange, clock: true,
                                          seed: { BrewDefaults.PourOver.bloomTime })
-                    PourEditor(pours: draft.pours, times: .recorded(brewTime: draft.brewTime),
+                    PourEditor(pours: draft.pours, brewTime: draft.brewTime,
                                dose: draft.wrappedValue.dose, bloomWater: draft.bloomWater)
                 }
                 .padding(.horizontal, 14)

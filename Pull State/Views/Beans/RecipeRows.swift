@@ -8,8 +8,7 @@ import SwiftUI
 /// everywhere while `Recipe.temp` stays Celsius on disk.
 ///
 /// Read mode renders "—" for nil. Edit mode binds a text field to the optional
-/// value; clearing the field writes nil back (never a default). Pour over
-/// water weights read with a leading "~" (`approximate`), as everywhere else.
+/// value; clearing the field writes nil back (never a default).
 
 /// A text row (the grind setting); nil while empty.
 struct RecipeStringRow: View {
@@ -41,33 +40,17 @@ struct RecipeStringRow: View {
     }
 }
 
-/// A number row with its unit ("18 g"); `approximate` adds the "~" of pour
-/// over water weights.
+/// A number row with its unit ("18 g").
 struct RecipeNumberRow: View {
     let label: String
     let unit: String
     @Binding var value: Double?
     let editing: Bool
     var last: Bool = false
-    /// Read mode shows seconds as m:ss (pour over times), with no unit.
-    var clock: Bool = false
-    /// Read mode puts "~" in front (pour over water weights).
-    var approximate: Bool = false
     @Environment(\.psPalette) private var palette
 
-    private var readSuffix: String? {
-        guard value != nil, !clock, !unit.isEmpty else { return nil }
-        return unit
-    }
-
-    private var readText: String {
-        guard let value else { return "—" }
-        if clock { return PSFmt.clock(value) }
-        return (approximate ? "~" : "") + PSFmt.number(value)
-    }
-
     var body: some View {
-        PSField(label: label, suffix: editing ? nil : readSuffix, last: last) {
+        PSField(label: label, suffix: editing || value == nil ? nil : unit, last: last) {
             if editing {
                 HStack(spacing: 4) {
                     RecipeDecimalField(label: label, value: $value)
@@ -76,31 +59,22 @@ struct RecipeNumberRow: View {
                         .foregroundStyle(palette.inkMuted)
                 }
             } else {
-                PSValueText(text: readText, fontSize: 13.5)
+                PSValueText(text: value.map(PSFmt.number) ?? "—", fontSize: 13.5)
             }
         }
     }
 }
 
-extension Binding where Value == Double? {
-    /// Bridges an optional Int (the pour over recipe's pour count) to
-    /// `RecipeNumberRow`; a typed value is rounded to a whole number.
-    init(int source: Binding<Int?>) {
-        self.init(
-            get: { source.wrappedValue.map(Double.init) },
-            set: { source.wrappedValue = $0.map { Int($0.rounded()) } }
-        )
-    }
-}
-
-/// A read-only row whose value is already formatted, for the pour over rows
-/// that combine numbers ("~40 g · 0:45", "~125 g · by 1:20").
+/// A read-only row whose value is already formatted, for the pour over
+/// stages ("1:6.25 · ~125 g · 0:35" with "starts 0:45" under the label).
 struct RecipeTextRow: View {
     let label: String
+    var sublabel: String? = nil
     let text: String
+    var last = false
 
     var body: some View {
-        PSField(label: label) {
+        PSField(label: label, sublabel: sublabel, last: last) {
             PSValueText(text: text, fontSize: 13.5)
         }
     }

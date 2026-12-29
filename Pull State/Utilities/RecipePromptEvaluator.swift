@@ -149,132 +149,140 @@ nonisolated enum RecipePromptEvaluator {
 
 // MARK: - Pour over
 
-/// What a saved pour over brew supplies to the recipe prompts. The optional
-/// fields are nil when the user didn't record them (no bloom water entered,
-/// pour count left blank, timer not used), so they never count as a
-/// difference and are never written over a recipe value.
-///
-/// `pourWeights` / `pourTimes` are the brew's per-pour data, one entry per
-/// pour (empty when the brew has none, as every brew before the guided flow);
-/// a nil time is a pour whose end wasn't recorded.
+/// What a saved pour over brew supplies to the recipe prompts, as weights
+/// and clock times. Nil is a value that wasn't recorded: it never counts as
+/// a difference and never replaces a recipe value. A pour's end time is
+/// seconds from the start, the last one's the end of the brew (drained).
 nonisolated struct PourOverPromptValues: Equatable, Sendable {
     let dose: Double
-    let water: Double
     let temp: Double
     let grind: String
     let bloomWater: Double?
     let bloomTime: Double?
-    let pours: Int?
-    let brewTime: Double?
-    var pourWeights: [Double] = []
-    var pourTimes: [Double?] = []
+    let pours: [PourStep]
 
     var grindUsed: Bool { !grind.isEmpty }
 
-    /// Every pour's end time, or nil unless each pour has one.
-    var recordedPourTimes: [Double]? {
-        guard !pourTimes.isEmpty, pourTimes.count == pourWeights.count else { return nil }
-        let times = pourTimes.compactMap { $0 }
-        return times.count == pourTimes.count ? times : nil
+    /// The brew as recipe stages, `recipe` being the ones it would update;
+    /// nil without a dose or water, which leave no ratio to work out.
+    ///
+    /// An unrecorded bloom water or time keeps the recipe's; without a recipe
+    /// the bloom ratio is the starter's and a time stays "not used". A time
+    /// the recipe leaves unused stays so. The brew measured its last pour and
+    /// the drain as one length: the pour keeps the recipe's length (the
+    /// starter's without one), at most what was measured, and the drain gets
+    /// the rest.
+    func stages(updating recipe: PourStages?) -> PourStages? {
+        guard let total = pours.last?.weight, total > 0,
+              let first = pours.first.flatMap({ PourStages.ratio(weight: $0.weight, dose: dose) })
+        else { return nil }
+        let measured = PourStages.lengths(endTimes: [bloomTime] + pours.map(\.endTime))
+        let bloom = bloomWater.flatMap { PourStages.ratio(weight: $0, dose: dose) }
+            ?? recipe?.bloomRatio ?? BrewDefaults.PourOver.bloomRatio
+        let last = pours.count - 1
+        let lastLength = recipe?.pours.last?.time ?? BrewDefaults.PourOver.pourLength
+
+        /// `measured`, unless the recipe leaves this time unused or the brew
+        /// didn't record it.
+        func updated(_ measured: Double?, _ current: Double??) -> Double? {
+            guard let current else { return measured }
+            guard let current else { return nil }
+            return measured ?? current
+        }
+        /// The recipe's time for pour `i`: nil when it has no such pour,
+        /// unless none of its pours is timed, which then holds for a new one.
+        func current(_ i: Int) -> Double?? {
+            guard let recipe else { return nil }
+            if recipe.pours.indices.contains(i) { return .some(recipe.pours[i].time) }
+            return recipe.pours.allSatisfy { $0.time == nil } ? .some(nil) : nil
+        }
+
+        return PourStages(
+            bloomRatio: min(bloom, first),
+            bloomTime: updated(measured[0], recipe.map(\.bloomTime)),
+            pours: pours.enumerated().map { i, pour in
+                let length = i == last ? measured[i + 1].map { min($0, lastLength) } : measured[i + 1]
+                return PourStages.Pour(
+                    ratio: PourStages.ratio(weight: pour.weight, dose: dose) ?? first,
+                    time: updated(length, current(i))
+                )
+            },
+            drainTime: updated(measured[last + 1].map { max(0, $0 - lastLength) }, recipe.map(\.drainTime))
+        )
     }
 }
 
 /// The pour over version of `RecipePromptEvaluator`: same two prompts and the
-/// same shape of rules (DESIGN.md §3.1.5), with pour over fields. Required
-/// fields are dose, water and temp; the rest only matter once set.
+/// same shape of rules (DESIGN.md §3.1.5). A recipe holds ratios, so it is
+/// compared by them: another dose alone is not a difference.
 nonisolated enum PourOverPromptEvaluator {
-    /// Dose, water, bloom water and each pour weight differ outside ±10 %;
-    /// the user is often a gram or two off and must not be nagged for that.
+    /// The bloom's and each pour's ratio differ outside ±10 %; the user is
+    /// often a gram or two off and must not be nagged for that.
     static let percentTolerance = RecipePromptEvaluator.percentTolerance
     static let tempTolerance = RecipePromptEvaluator.tempTolerance
     /// The guided stopwatch's windows (±5 s bloom, ±15 s end of the brew),
     /// as for espresso.
     static let bloomTolerance = BrewDefaults.PourOver.bloomTargetWindow
-    static let brewTolerance = BrewDefaults.PourOver.finishTargetWindow
+    static let finishTolerance = BrewDefaults.PourOver.finishTargetWindow
 
-    /// `bestRating` is the highest rating across the bean's pour over brews
-    /// *including* the one just saved. As for espresso, "Adjust recipe?"
-    /// needs a rated brew (`shotRating` > 0).
+    /// "Save recipe?" when the recipe lacks a dose, a temperature or its
+    /// stages and the brew has it. `bestRating` is the highest rating across
+    /// the bean's pour over brews *including* the one just saved. As for
+    /// espresso, "Adjust recipe?" needs a rated brew (`shotRating` > 0).
     static func evaluate(
         recipe r: PourOverRecipe,
         values v: PourOverPromptValues,
         shotRating: Int,
         bestRating: Int
     ) -> RecipePromptKind? {
-        if r.dose == nil || r.water == nil || r.temp == nil { return .save }
+        let brewed = v.stages(updating: r.stages)
+        if r.temp == nil || (r.dose == nil && v.dose > 0) || (r.stages == nil && brewed != nil) { return .save }
 
         guard shotRating > 0, shotRating >= bestRating else { return nil }
 
-        let differs = RecipePromptEvaluator.differsByPercent(v.dose, r.dose, percent: percentTolerance)
-            || RecipePromptEvaluator.differsByPercent(v.water, r.water, percent: percentTolerance)
-            || RecipePromptEvaluator.differs(v.temp, r.temp, tolerance: tempTolerance)
-            || optionalDiffers(v.bloomWater, r.bloomWater) { abs($0 - $1) > abs($1) * percentTolerance }
-            || optionalDiffers(v.bloomTime, r.bloomTime) { abs($0 - $1) > bloomTolerance }
-            || optionalDiffers(v.brewTime, r.brewTime) { abs($0 - $1) > brewTolerance }
-            || optionalDiffers(v.pours, r.pours) { $0 != $1 }
-            || pourWeightsDiffer(v.pourWeights, r.pourWeights)
-
+        let differs = RecipePromptEvaluator.differs(v.temp, r.temp, tolerance: tempTolerance)
+            || stagesDiffer(brewed, r.stages)
+            || differs(v.bloomTime, r.stages?.bloomTime, by: bloomTolerance)
+            || differs(v.pours.last?.endTime, r.stages?.finishTime, by: finishTolerance)
         return differs ? .adjust : nil
     }
 
-    /// True only when both the brew and the recipe have pour weights and
-    /// either the number of pours differs or any pour is outside ±10 %.
-    static func pourWeightsDiffer(_ brew: [Double], _ recipe: [Double]?) -> Bool {
-        guard !brew.isEmpty, let recipe, !recipe.isEmpty else { return false }
-        guard brew.count == recipe.count else { return true }
-        return zip(brew, recipe).contains { abs($0 - $1) > abs($1) * percentTolerance }
+    /// Another number of pours, or a ratio (the bloom's or a pour's) outside
+    /// ±10 % of the recipe's.
+    static func stagesDiffer(_ brew: PourStages?, _ recipe: PourStages?) -> Bool {
+        guard let brew, let recipe else { return false }
+        guard brew.pours.count == recipe.pours.count else { return true }
+        return zip([brew.bloomRatio] + brew.pours.map(\.ratio), [recipe.bloomRatio] + recipe.pours.map(\.ratio))
+            .contains { RecipePromptEvaluator.differsByPercent($0, $1, percent: percentTolerance) }
     }
 
-    /// "Save recipe?" — fills only nil fields; never overwrites a set one.
-    /// Pour weights (and times, when every pour's end was recorded) are only
-    /// added when the recipe has none and its pour count and water, once
-    /// filled, are the brew's: weights ending at another total would describe
-    /// a different recipe.
+    /// "Save recipe?" — fills only what is missing; never overwrites a set
+    /// value.
     static func fillingNil(_ recipe: PourOverRecipe, with v: PourOverPromptValues) -> PourOverRecipe {
         var r = recipe
-        if r.dose == nil { r.dose = v.dose }
-        if r.water == nil { r.water = v.water }
+        if r.dose == nil, v.dose > 0 { r.dose = v.dose }
         if r.temp == nil { r.temp = v.temp }
         if r.grind == nil, v.grindUsed { r.grind = v.grind }
-        if r.bloomWater == nil { r.bloomWater = v.bloomWater }
-        if r.bloomTime == nil { r.bloomTime = v.bloomTime }
-        if r.pours == nil { r.pours = v.pours }
-        if r.brewTime == nil { r.brewTime = v.brewTime }
-        if let last = v.pourWeights.last,
-           r.pours == v.pourWeights.count,
-           let water = r.water, abs(water - last) <= PourOverRecipe.weightMatchTolerance {
-            if r.pourWeights == nil { r.pourWeights = v.pourWeights }
-            if r.pourTimes == nil { r.pourTimes = v.recordedPourTimes }
-        }
+        if r.stages == nil { r.stages = v.stages(updating: nil) }
         return r
     }
 
-    /// "Adjust recipe?" — overwrites dose / water / temp, and the optional
-    /// fields only when the brew recorded them. A brew with pour weights
-    /// replaces the recipe's (count and water follow, via `setPours`); its
-    /// pour times replace the recipe's only when every pour's end was
-    /// recorded, otherwise the recipe keeps its times if the count still
-    /// matches.
+    /// "Adjust recipe?" — overwrites dose, temperature and stages, keeping
+    /// what the brew didn't record and the times the recipe leaves unused
+    /// (`PourOverPromptValues.stages(updating:)`).
     static func overwriting(_ recipe: PourOverRecipe, with v: PourOverPromptValues) -> PourOverRecipe {
         var r = recipe
-        r.dose = v.dose
-        r.water = v.water
+        if v.dose > 0 { r.dose = v.dose }
         r.temp = v.temp
         if v.grindUsed { r.grind = v.grind }
-        if let x = v.bloomWater { r.bloomWater = x }
-        if let x = v.bloomTime { r.bloomTime = x }
-        if let x = v.pours { r.pours = x }
-        if let x = v.brewTime { r.brewTime = x }
-        if !v.pourWeights.isEmpty {
-            r.setPours(weights: v.pourWeights, times: v.recordedPourTimes ?? recipe.pourTimes)
-        }
+        r.stages = v.stages(updating: recipe.stages) ?? recipe.stages
         return r
     }
 
-    /// True only when both the brew and the recipe have the value and they
-    /// differ: an unrecorded value or an unset recipe field never prompts.
-    private static func optionalDiffers<T>(_ value: T?, _ target: T?, _ differs: (T, T) -> Bool) -> Bool {
+    /// True only when both the brew and the recipe have the time and they
+    /// are further apart than `tolerance`.
+    private static func differs(_ value: Double?, _ target: Double?, by tolerance: Double) -> Bool {
         guard let value, let target else { return false }
-        return differs(value, target)
+        return abs(value - target) > tolerance
     }
 }

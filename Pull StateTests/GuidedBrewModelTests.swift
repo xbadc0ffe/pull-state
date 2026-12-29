@@ -43,7 +43,7 @@ struct GuidedBrewModelTests {
 
     private func at(_ seconds: Double) -> Date { t0.addingTimeInterval(seconds) }
 
-    private let blackGoldPourOver = PourOverRecipe(dose: 20, water: 320, temp: 94, bloomWater: 45, bloomTime: 45, pours: 3, brewTime: 200)
+    private let blackGoldPourOver = PourOverRecipe(temp: 94, dose: 20, stages: PourStages(bloom: 2.25, 45, [6.75, 11.5, 16], [35, 35, 35], drain: 50))
 
     // MARK: - Suggestions
 
@@ -75,10 +75,10 @@ struct GuidedBrewModelTests {
         context.insertBean(pourOver: blackGoldPourOver)
         let m = try model(.pourOver)
         m.setDose(15)
-        // Recipe weights scaled by 15 / 20, rounded to 5 g; bloom to 1 g.
+        // The recipe's ratios at 15 g, in whole grams.
         #expect(m.draft.dose == 15)
         #expect(m.draft.bloomWater == 34)
-        #expect(m.draft.pours.map(\.weight) == [105, 170, 240])
+        #expect(m.draft.pours.map(\.weight) == [101, 173, 240])
         #expect(m.schedule.pours.map(\.endTime) == [80, 115, 150])
     }
 
@@ -88,7 +88,7 @@ struct GuidedBrewModelTests {
         #expect(m.flow.pourCount == 4)
         #expect(m.flow.steps.contains(.pour(3)))
         #expect(m.draft.pours.map(\.weight) == [105, 170, 235, 300])
-        #expect(m.schedule.pours.map(\.endTime) == [75, 105, 135, 165])
+        #expect(m.schedule.pours.map(\.endTime) == [80, 115, 150, 180])
         // Pour weights stay with the user's dose.
         m.setDose(25)
         #expect(m.draft.pours.count == 4)
@@ -133,7 +133,7 @@ struct GuidedBrewModelTests {
         let b = context.insertBean(pourOver: blackGoldPourOver)
         let m = try model(.pourOver)
         m.setBloomWater(60)
-        b.pourOverRecipe = PourOverRecipe(dose: 18, bloomWater: 36)
+        b.pourOverRecipe = PourOverRecipe(dose: 18, stages: .starter)
         m.beanChanged(b)
         #expect(!m.amountsSetByHand)
         m.setDose(20)
@@ -287,13 +287,13 @@ struct GuidedBrewModelTests {
         m.draft.rating = 4
 
         // View Recipe → edit → close: the card reports the same bean again.
-        b.pourOverRecipe = PourOverRecipe(dose: 18, water: 290, temp: 92, bloomWater: 36, pours: 4)
+        b.pourOverRecipe = PourOverRecipe(temp: 92, dose: 18, stages: PourStages(bloom: 2, 45, [5, 9, 12, 16], [30, 30, 30, 30], drain: 45))
         m.beanChanged(b)
         #expect(m.draft.dose == 18)
         #expect(m.draft.temp == 92)
         #expect(m.draft.bloomWater == 36)
         #expect(m.draft.pours.count == 4)
-        #expect(m.draft.pours.last?.weight == 290)
+        #expect(m.draft.pours.last?.weight == 288)
         #expect(m.flow.pourCount == 4)
         #expect(m.recipeLine == "Using Black Gold's pour over recipe")
         // Never the rating part.

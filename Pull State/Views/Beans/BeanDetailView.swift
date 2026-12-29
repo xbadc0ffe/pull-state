@@ -119,12 +119,12 @@ struct BeanDetailView: View {
         form?.hasChanges == true || recipeHasChanges
     }
 
-    /// The inline recipe edit differs from the stored recipe.
+    /// The inline recipe edit differs from how it opened.
     private var recipeHasChanges: Bool {
         guard let bean else { return false }
         switch editingRecipe {
         case .espresso: return draft != bean.recipe
-        case .pourOver: return poDraft != bean.pourOverRecipe
+        case .pourOver: return poDraft != bean.pourOverRecipe.openedForEditing
         case nil: return false
         }
     }
@@ -245,7 +245,12 @@ struct BeanDetailView: View {
             case .pourOver:
                 PourOverRecipeBlock(
                     recipe: editingRecipe == .pourOver ? $poDraft : .constant(bean.pourOverRecipe),
-                    editing: editingRecipe == .pourOver
+                    editing: editingRecipe == .pourOver,
+                    asksToRemove: !bean.pourOverRecipe.isEmpty,
+                    onRemove: {
+                        poDraft = PourOverRecipe()
+                        saveRecipe(.pourOver, bean: bean)
+                    }
                 )
             }
         }
@@ -300,8 +305,16 @@ struct BeanDetailView: View {
 
     private func startRecipeEdit(_ method: BrewMethod, bean: Bean) {
         draft = bean.recipe
-        poDraft = bean.pourOverRecipe
+        poDraft = bean.pourOverRecipe.openedForEditing
         editingRecipe = method
+    }
+
+    private func saveRecipe(_ method: BrewMethod, bean: Bean) {
+        switch method {
+        case .espresso: bean.recipe = draft
+        case .pourOver: bean.pourOverRecipe = poDraft
+        }
+        if context.saveOrRollBack() { editingRecipe = nil } else { saveFailed = true }
     }
 
     @ViewBuilder
@@ -320,11 +333,7 @@ struct BeanDetailView: View {
                 .buttonStyle(.plain)
                 .accessibilityLabel("Cancel \(method.label.lowercased()) recipe edit")
                 Button {
-                    switch method {
-                    case .espresso: bean.recipe = draft
-                    case .pourOver: bean.pourOverRecipe = poDraft
-                    }
-                    if context.saveOrRollBack() { editingRecipe = nil } else { saveFailed = true }
+                    saveRecipe(method, bean: bean)
                 } label: {
                     Text("Save")
                         .font(PSFont.body(11, weight: .bold))

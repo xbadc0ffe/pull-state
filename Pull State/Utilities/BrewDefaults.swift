@@ -40,11 +40,9 @@ nonisolated enum BrewDefaults {
     static let pressureRange: ClosedRange<Double> = 0...15
     static let pressureStep: Double = 0.1
 
-    /// The default pour over recipe: 20 g at 96 °C, 1:2 bloom for 45 s, then
-    /// three pours to about 125 g, 210 g and 300 g, each poured slowly and
-    /// followed by about 15 s of waiting; pouring is finished around 2:30
-    /// (later for more pours or a long bloom, see `minPourTime`) and the bed
-    /// has drained at about 3:15.
+    /// The starter pour over: 20 g at 96 °C, a 1:2 bloom for 45 s, three
+    /// pours to 1:6.25, 1:10.5 and 1:15 (about 125, 210 and 300 g) of 35 s
+    /// each, then 45 s to drain: done at about 3:15.
     nonisolated enum PourOver {
         static let temp: Double = 96
         static let dose: Double = 20
@@ -53,9 +51,9 @@ nonisolated enum BrewDefaults {
         /// Bloom water = dose × this (1:2), in whole grams.
         static let bloomRatio: Double = 2.0
         static let bloomTime: Double = 45
-        /// Total water = dose × this (300 g for 20 g).
-        static let waterRatio: Double = 15
-        static let pourCount = 3
+        /// Each pour's scale reading / dose; the last is the brew's ratio.
+        static let pourRatios: [Double] = [6.25, 10.5, 15]
+        static let pourCount = pourRatios.count
         static let pourCountRange: ClosedRange<Int> = 1...6
         /// `pourCountRange` as a stepper row's range (rows step Doubles).
         static let pourCountStepperRange: ClosedRange<Double> =
@@ -65,27 +63,16 @@ nonisolated enum BrewDefaults {
         static func clampedPourCount(_ n: Int) -> Int {
             min(max(n, pourCountRange.lowerBound), pourCountRange.upperBound)
         }
-        /// The dose `referencePourWeights` were written for.
-        static let referenceDose: Double = 20
-        /// Cumulative scale readings for three pours at `referenceDose`.
-        static let referencePourWeights: [Double] = [125, 210, 300]
-        /// When the last pour should end, seconds from the start.
-        static let pouringEndTime: Double = 150
-        /// How long to wait after each pour before tapping on.
-        static let pourWait: Double = 15
-        /// The shortest time a suggested pour gets for the pouring itself,
-        /// before its `pourWait`: a long bloom or many pours push the end of
-        /// pouring past `pouringEndTime` rather than squeeze the pours.
-        static let minPourTime: Double = 15
-        /// When the bed should have drained, seconds from the start: the
-        /// suggested end of the brew.
-        static let brewTime: Double = 195
-        /// A suggested pour's length, seconds: the pouring and the wait after
-        /// it.
+        /// A pour's length, seconds: the pouring and the wait after it.
         static let pourLength: Double = 35
-        /// Suggested pour weights that had to be computed are rounded to this,
-        /// grams. Bloom water rounds to whole grams instead.
-        static let weightRounding: Double = 5
+        /// How much of that is the wait before tapping on.
+        static let pourWait: Double = 15
+        /// The shortest time a pour gets for the pouring itself.
+        static let minPourTime: Double = 15
+        /// The length of a pour added to a plan or recipe: the shortest slot.
+        static let addedPourLength: Double = minPourTime + pourWait
+        /// From the end of the last pour until the bed has drained, seconds.
+        static let drainTime: Double = 45
 
         /// The guided stopwatch's green windows, ± seconds: around the end of
         /// the bloom, around the end of each pour but the last, and around the
@@ -105,6 +92,13 @@ nonisolated enum BrewDefaults {
         static let weightStepperStep: Double = 5
         /// The timer pages' weight tiles move this much per drag step, grams.
         static let weightDragStep: Double = 1
+        /// A recipe's or plan's ratios (scale reading / dose): what can be
+        /// set, and one − / + step.
+        static let ratioRange: ClosedRange<Double> = 0.5...40
+        static let ratioStep: Double = 0.25
+        /// The length of a bloom, pour or drain, seconds; steps by
+        /// `timeStepperStep`.
+        static let stageTimeRange: ClosedRange<Double> = 0...600
         /// − / + on a time row (bloom, each pour), seconds; values snap to
         /// this grid.
         static let timeStepperStep: Double = 5

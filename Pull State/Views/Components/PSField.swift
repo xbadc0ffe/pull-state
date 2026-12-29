@@ -5,6 +5,8 @@ import SwiftUI
 /// for unit hints and computed indicators like "1:2.10").
 struct PSField<Content: View>: View {
     let label: String
+    /// Small text under the label ("starts 0:45").
+    var sublabel: String? = nil
     var suffix: String? = nil
     var last: Bool = false
     @ViewBuilder var content: () -> Content
@@ -13,11 +15,18 @@ struct PSField<Content: View>: View {
     var body: some View {
         VStack(spacing: 0) {
             HStack(alignment: .center, spacing: 12) {
-                Text(label)
-                    .font(PSFont.body(13, weight: .medium))
-                    .foregroundStyle(palette.inkSoft)
-                    .lineLimit(1)
-                    .fixedSize(horizontal: true, vertical: false)
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(label)
+                        .font(PSFont.body(13, weight: .medium))
+                        .foregroundStyle(palette.inkSoft)
+                    if let sublabel {
+                        Text(sublabel)
+                            .font(PSFont.body(11))
+                            .foregroundStyle(palette.inkMuted)
+                    }
+                }
+                .lineLimit(1)
+                .fixedSize(horizontal: true, vertical: false)
 
                 Spacer(minLength: 8)
 
@@ -46,7 +55,8 @@ struct PSField<Content: View>: View {
 }
 
 /// A read-only value in a form row: ink, semibold, monospaced unless
-/// `mono` is off.
+/// `mono` is off. A long one ("1:6.25 · ~125 g · 0:35" at large text sizes)
+/// shrinks before it is cut off.
 struct PSValueText: View {
     let text: String
     var mono: Bool = true
@@ -58,6 +68,7 @@ struct PSValueText: View {
         Text(text)
             .font(mono ? PSFont.mono(fontSize, weight: weight) : PSFont.body(fontSize, weight: weight))
             .foregroundStyle(palette.ink)
+            .minimumScaleFactor(0.6)
     }
 }
 

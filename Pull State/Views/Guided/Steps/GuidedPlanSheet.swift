@@ -76,7 +76,7 @@ struct GuidedPlanSheet: View {
         )
         StepperValueRow(
             label: "Bloom Water",
-            sublabel: "bloom for about \(PSFmt.clock(model.schedule.bloomTime))",
+            sublabel: model.schedule.bloomTime.map { "bloom for about \(PSFmt.clock($0))" },
             value: $model.bloomWaterValue,
             step: BrewDefaults.PourOver.weightStepperStep,
             range: BrewDefaults.PourOver.bloomWaterRange,
@@ -88,7 +88,7 @@ struct GuidedPlanSheet: View {
             StepperValueRow(
                 label: "Pour \(i + 1)",
                 sublabel: model.schedule.pours.indices.contains(i)
-                    ? "done by about \(PSFmt.clock(model.schedule.pours[i].endTime))"
+                    ? model.schedule.pours[i].endTime.map { "done by about \(PSFmt.clock($0))" }
                     : "Scale reading",
                 value: $model[pourWeight: i],
                 step: BrewDefaults.PourOver.weightStepperStep,

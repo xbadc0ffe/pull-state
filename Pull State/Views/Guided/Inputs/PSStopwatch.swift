@@ -144,9 +144,11 @@ private struct StopwatchFace: View {
                         .foregroundStyle(palette.inkSoft)
                     // The next tap, at the green arc; a dot in its colour ties the two.
                     HStack(spacing: d * 0.016) {
-                        Circle()
-                            .fill(palette.good)
-                            .frame(width: d * 0.022, height: d * 0.022)
+                        if target != nil {
+                            Circle()
+                                .fill(palette.good)
+                                .frame(width: d * 0.022, height: d * 0.022)
+                        }
                         Text(cue.targetText ?? " ")
                             .font(PSFont.mono(d * 0.04, weight: .medium))
                             .monospacedDigit()

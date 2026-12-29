@@ -55,10 +55,7 @@ enum UITestSupport {
             process: .washed,
             roast: .medium,
             recipe: Recipe(grind: "12", dose: 18, yield: 36, temp: 93, preInfTime: 8, preInfPressure: 2, pullTime: 28, pullPressure: 9),
-            pourOverRecipe: PourOverRecipe(
-                grind: "2.0.0", dose: 20, water: 300, temp: 96, bloomWater: 40, bloomTime: 45,
-                pours: 3, brewTime: 195, pourWeights: [125, 210, 300], pourTimes: [80, 115, 150]
-            ),
+            pourOverRecipe: PourOverRecipe(grind: "2.0.0", temp: 96, dose: 20, stages: .starter),
             createdAt: now - 10 * day
         )
         let plainBag = Bean(

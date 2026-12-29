@@ -76,3 +76,15 @@ enum TestWindow {
         }
     }
 }
+
+extension PourStages {
+    /// Stages in one line; one time per ratio, nil for "not used".
+    init(bloom: Double, _ bloomTime: Double?, _ ratios: [Double], _ times: [Double?], drain: Double?) {
+        self.init(
+            bloomRatio: bloom,
+            bloomTime: bloomTime,
+            pours: zip(ratios, times).map { Pour(ratio: $0, time: $1) },
+            drainTime: drain
+        )
+    }
+}

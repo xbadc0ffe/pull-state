@@ -10,7 +10,8 @@ import SwiftData
 /// the same combination doesn't clobber in-progress recipe edits. Recipes
 /// start as "+ Espresso recipe" / "+ Pour Over recipe" buttons, the method
 /// Log is on first; a button opens its card, and a preloaded recipe with
-/// values shows its card straight away (`RecipeCards`).
+/// values shows its card straight away (`RecipeCards`). The pour over card
+/// opens with the starter's pours, stored if the bean is saved.
 ///
 /// With anything entered, Cancel and swipe-down ask "Discard changes?"
 /// first (`psConfirmsDiscard`).
@@ -104,12 +105,19 @@ struct BeanAddForm: View {
                             PSSection("\(m.label) recipe · optional") {
                                 switch m {
                                 case .espresso: RecipeBlock(recipe: $recipe, editing: true)
-                                case .pourOver: PourOverRecipeBlock(recipe: $pourOverRecipe, editing: true)
+                                case .pourOver: 
+                                    PourOverRecipeBlock(recipe: $pourOverRecipe, editing: true) {
+                                        pourOverRecipe = PourOverRecipe()
+                                        openedRecipes.remove(.pourOver)
+                                    }
                                 }
                             }
                         }
                         ForEach(cards.addable) { m in
-                            RecipeAddButton(method: m) { openedRecipes.insert(m) }
+                            RecipeAddButton(method: m) {
+                                openedRecipes.insert(m)
+                                if m == .pourOver { pourOverRecipe = pourOverRecipe.openedForEditing }
+                            }
                         }
                     }
                     .padding(.horizontal, 16)
@@ -130,9 +138,11 @@ struct BeanAddForm: View {
         )
     }
 
-    /// Anything entered (a recipe preloaded from a matching bag counts).
+    /// Anything entered (a recipe preloaded from a matching bag counts; the
+    /// starter values a pour over card opens with don't).
     private var hasChanges: Bool {
-        form.hasChanges || !recipe.isEmpty || !pourOverRecipe.isEmpty
+        form.hasChanges || !recipe.isEmpty
+            || !(pourOverRecipe.isEmpty || pourOverRecipe == PourOverRecipe().openedForEditing)
     }
 
     private func save() {

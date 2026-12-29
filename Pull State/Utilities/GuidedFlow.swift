@@ -167,17 +167,27 @@ struct StopwatchCue: Equatable {
 nonisolated struct PourOverSchedule: Equatable, Sendable {
     /// Cumulative weight to pour to, and when the pour and its wait should
     /// end (seconds from the start). The last pour goes on draining after
-    /// that, until `finishTime`.
+    /// that, until `finishTime`. Times are nil where the plan doesn't use
+    /// them, and everywhere after that.
     struct Pour: Equatable, Sendable {
         var weight: Double
-        var endTime: Double
+        /// How long it should take, the wait included.
+        var length: Double? = nil
+        var endTime: Double? = nil
+
+        /// When to stop pouring and wait: `pourWait` before the end, but no
+        /// earlier than half way through a short pour.
+        var pourUntil: Double? {
+            guard let endTime, let length else { return nil }
+            return max(0, endTime - min(BrewDefaults.PourOver.pourWait, length / 2))
+        }
     }
 
     var bloomWater: Double
-    var bloomTime: Double
+    var bloomTime: Double?
     var pours: [Pour]
     /// When the last pour should have drained: the end of the brew.
-    var finishTime: Double
+    var finishTime: Double?
 
     /// `bloomWater` and `weights` override the plan's (the draft's values,
     /// corrected on the way); times always come from the plan.
@@ -186,7 +196,7 @@ nonisolated struct PourOverSchedule: Equatable, Sendable {
         self.bloomTime = plan.bloomTime
         self.pours = plan.pours.enumerated().map { i, step in
             let weight = weights.flatMap { $0.indices.contains(i) ? $0[i] : nil } ?? step.weight
-            return Pour(weight: weight, endTime: step.endTime ?? plan.brewTime)
+            return Pour(weight: weight, length: plan.stages.pours[i].time, endTime: step.endTime)
         }
         self.finishTime = plan.brewTime
     }
@@ -207,13 +217,15 @@ nonisolated struct EspressoTargets: Equatable, Sendable {
 /// accent arc), then waits, then aims at the end time (the green arc, "tap
 /// for pour 2 at 1:20"). The last pour has no wait: once poured it drains,
 /// and it aims at the end of the brew ("tap when drained, about 3:15").
+/// A time the plan doesn't use shows no arc, no window and no clock time
+/// ("tap for pour 2", "tap when drained").
 /// Espresso: pre-infusion aims at its time from the start
 /// ("first drip at about 0:08"); the pull aims at the pull time counted from
 /// the first-drip tap ("stop at about 0:36", on the stopwatch's own clock).
 enum GuidedCues {
     static func pourOver(_ s: PourOverSchedule, timeline: BrewTimeline, elapsed: Double) -> StopwatchCue {
-        let bloomTarget = window(s.bloomTime, BrewDefaults.PourOver.bloomTargetWindow)
-        let bloomLine = targetLine("tap for pour 1 at", at: s.bloomTime)
+        let bloomTarget = s.bloomTime.map { window($0, BrewDefaults.PourOver.bloomTargetWindow) }
+        let bloomLine = targetLine("tap for pour 1", " at", at: s.bloomTime)
         switch timeline.phase {
         case .idle:
             return StopwatchCue(
@@ -226,26 +238,27 @@ enum GuidedCues {
         case .bloom:
             return StopwatchCue(
                 title: "Bloom",
-                subtitle: elapsed >= bloomTarget.lowerBound
+                subtitle: elapsed >= bloomTarget?.lowerBound ?? .infinity
                     ? "tap now"
                     : "pour \(GuidedText.grams(s.bloomWater, approximate: true)), let it bloom",
                 target: bloomTarget,
                 targetLine: bloomLine,
-                announcement: "Bloom. Pour about \(spokenGrams(s.bloomWater)) and let it bloom for about \(StopwatchGuide.spoken(s.bloomTime.rounded()))."
+                announcement: "Bloom. Pour about \(spokenGrams(s.bloomWater)) and let it bloom\(s.bloomTime.map { " for about \(StopwatchGuide.spoken($0.rounded()))" } ?? "")."
             )
         case .pour(let i):
             let count = max(s.pours.count, timeline.pourCount)
             let pour = s.pours.indices.contains(i)
                 ? s.pours[i]
-                : (s.pours.last ?? PourOverSchedule.Pour(weight: s.bloomWater, endTime: s.finishTime))
+                : (s.pours.last ?? PourOverSchedule.Pour(weight: s.bloomWater))
             let isLast = i + 1 == count
             let end = isLast ? s.finishTime : pour.endTime
-            let target = window(end, isLast ? BrewDefaults.PourOver.finishTargetWindow : BrewDefaults.PourOver.pourTargetWindow)
-            let pourUntil = max(0, pour.endTime - BrewDefaults.PourOver.pourWait)
+            let target = end.map { window($0, isLast ? BrewDefaults.PourOver.finishTargetWindow : BrewDefaults.PourOver.pourTargetWindow) }
             let subtitle: String
-            if elapsed < pourUntil {
+            if pour.pourUntil == nil, isLast {
+                subtitle = "pour to \(GuidedText.grams(pour.weight, approximate: true)), let it drain"
+            } else if elapsed < pour.pourUntil ?? .infinity {
                 subtitle = "pour slowly to \(GuidedText.grams(pour.weight, approximate: true))"
-            } else if elapsed < target.lowerBound {
+            } else if elapsed < target?.lowerBound ?? .infinity {
                 subtitle = isLast ? "let it drain" : "wait"
             } else {
                 // The bed may drain a little slower than planned.
@@ -254,9 +267,11 @@ enum GuidedCues {
             return StopwatchCue(
                 title: "Pour \(i + 1)",
                 subtitle: subtitle,
-                pourUntil: pourUntil,
+                pourUntil: pour.pourUntil,
                 target: target,
-                targetLine: targetLine(isLast ? "tap when drained, about" : "tap for pour \(i + 2) at", at: end),
+                targetLine: isLast
+                    ? targetLine("tap when drained", ", about", at: end)
+                    : targetLine("tap for pour \(i + 2)", " at", at: end),
                 announcement: "Pour \(i + 1) of \(count). Pour slowly to about \(spokenGrams(pour.weight)), then \(isLast ? "let it drain and tap the timer" : "wait")."
             )
         case .preInfusion, .pulling, .done:
@@ -266,7 +281,7 @@ enum GuidedCues {
 
     static func espresso(_ t: EspressoTargets, timeline: BrewTimeline, elapsed: Double) -> StopwatchCue {
         let preInfTarget = window(t.preInfTime, BrewDefaults.Espresso.preInfTargetWindow)
-        let firstDrip = targetLine("first drip at about", at: t.preInfTime)
+        let firstDrip = targetLine("first drip", " at about", at: t.preInfTime)
         switch timeline.phase {
         case .idle:
             return StopwatchCue(
@@ -291,7 +306,7 @@ enum GuidedCues {
                 title: "Pulling",
                 subtitle: "target \(GuidedText.grams(t.yield, approximate: true))\(ratio)",
                 target: window(stop, BrewDefaults.Espresso.pullTargetWindow),
-                targetLine: targetLine("stop at about", at: stop),
+                targetLine: targetLine("stop", " at about", at: stop),
                 announcement: "Pulling. Stop at about \(spokenGrams(t.yield))."
             )
         case .bloom, .pour, .done:
@@ -303,9 +318,10 @@ enum GuidedCues {
     private static let done = StopwatchCue(title: "Done", subtitle: "tap to continue", announcement: "Done.")
 
     /// "tap for pour 2 at 1:20" and its spoken form, "tap for pour 2 at 1
-    /// minute 20 seconds".
-    private static func targetLine(_ words: String, at seconds: Double) -> (text: String, spoken: String) {
-        ("\(words) \(PSFmt.clock(seconds))", "\(words) \(StopwatchGuide.spoken(seconds.rounded()))")
+    /// minute 20 seconds"; `words` alone when there is no time.
+    private static func targetLine(_ words: String, _ joiner: String, at seconds: Double?) -> (text: String, spoken: String) {
+        guard let seconds else { return (words, words) }
+        return ("\(words)\(joiner) \(PSFmt.clock(seconds))", "\(words)\(joiner) \(StopwatchGuide.spoken(seconds.rounded()))")
     }
 
     private static func window(_ center: Double, _ halfWidth: Double) -> ClosedRange<Double> {

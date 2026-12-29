@@ -262,28 +262,13 @@ struct EntryDraft: Equatable {
         case .pourOver:
             return .pourOver(PourOverPromptValues(
                 dose: dose,
-                water: water,
                 temp: temp,
                 grind: trimmedGrind,
                 bloomWater: bloomWater,
-                bloomTime: bloomTime.map(Self.tenth),
-                pours: pours.isEmpty ? nil : pours.count,
-                brewTime: finishTime,
-                pourWeights: pours.map(\.weight),
-                pourTimes: promptPourTimes
+                bloomTime: bloomTime,
+                pours: pours.indices.map { PourStep(weight: pours[$0].weight, endTime: pourTime(at: $0)) }
             ))
         }
-    }
-
-    /// The pour end times a recipe can take. The brew doesn't know when the
-    /// last pour ended and its drain began, so that is one suggested pour
-    /// length after the pour before it, at most the brew's end.
-    private var promptPourTimes: [Double?] {
-        var times = pours.map { $0.endTime.map(Self.tenth) }
-        guard let last = times.indices.last, let finish = finishTime else { return times }
-        let before = last == 0 ? bloomTime.map(Self.tenth) : times[last - 1]
-        times[last] = before.map { min($0 + BrewDefaults.PourOver.pourLength, finish) }
-        return times
     }
 
     /// Pour over: when the last pour had drained, as saved. Also covers a

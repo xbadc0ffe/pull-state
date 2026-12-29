@@ -2,9 +2,8 @@ import Foundation
 
 /// One pour of a pour over brew after the bloom: the scale reading the user
 /// poured up to, and when they tapped the timer to end this pour's step.
-/// A brew keeps its pours as JSON on `Shot.poursData` (`Shot.pours`), and a
-/// recipe keeps the same two numbers as parallel arrays
-/// (`PourOverRecipe.pourWeights` / `pourTimes`).
+/// A brew keeps its pours as JSON on `Shot.poursData` (`Shot.pours`); a
+/// recipe holds ratios and lengths instead (`PourStages`).
 ///
 /// `weight` is cumulative, like the scale: grams on the scale at the end of
 /// this pour, bloom water included, so the last pour's weight is the brew's

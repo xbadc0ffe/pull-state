@@ -60,6 +60,8 @@ Pull State/
 │   ├── Equipment.swift            a machine, grinder or brewer (by kind) and its entries
 │   ├── AppSettings.swift          the settings row; AppearanceMode, TemperatureUnit
 │   ├── Recipe.swift               Recipe and PourOverRecipe (every field optional), BeanRatingPoint
+│   ├── PourStages.swift           a pour over's bloom, pours and drain as ratios and lengths, in recipes and plans
+│   ├── LegacyPourOverRecipe.swift  reads recipes stored as weights and clock times
 │   ├── Enums.swift                Extraction, Roast, BeanProcess, BrewMethod, EquipmentKind, TastingTag, BrewStrength, HistorySort
 │   └── PersistentModel+Detached.swift  isDetached, behind each model's display-safe photo
 ├── Resources/
@@ -112,7 +114,7 @@ Pull State/
     │   ├── PSPhotoPicker          PSPhotoSourceMenu and the camera wrapper (§6.7)
     │   ├── PSPhotoCropSheet, PSPhotoThumb, PSEditablePhotoHeader, PSPhotoRow
     │   │                          the photo crop step and photo displays
-    │   ├── EntryRatingFields, PSNotesEditor, PSOptionalStepperRow, PourEditor
+    │   ├── EntryRatingFields, PSNotesEditor, PSOptionalStepperRow, PourEditor, PourStagesEditor
     │   │                          the rating block and form rows shared by the entry forms
     │   ├── PSAttentionGlow        the pulse on something still to set up
     │   └── PSSheetEnvironment     .psSheetEnvironment, the environment every sheet re-applies
@@ -190,9 +192,9 @@ This is the one home of the code rules; CLAUDE.md repeats only the ones an agent
 **Logging**
 - New entries are built with `EntryDraft` and saved through `EntrySaver` (the guided flow and Manual Log alike), so a field can never be stored two ways.
 - Wherever an entry is rated, use `EntryRatingFields` (stars first). The entry forms also share their rows: `PSOptionalStepperRow`, `StepperValueRow`, `GrindSettingField`, `PSPhotoRow`, `PSNotesEditor`.
-- Tunable logging numbers (starter recipes, grind placeholders, input ranges and steps, the tap debounce, the stopwatch's green windows) live in `BrewDefaults`, never inline; the feel of the hold-and-slide gesture lives in `DragAdjustTuning`. Starter values are suggestions: they reach a recipe only through a user action (Suggest pours, answering a recipe prompt), never on their own.
+- Tunable logging numbers (starter recipes, grind placeholders, input ranges and steps, the tap debounce, the stopwatch's green windows) live in `BrewDefaults`, never inline; the feel of the hold-and-slide gesture lives in `DragAdjustTuning`. Starter values are suggestions: they reach a recipe only through a user action (opening an empty pour over recipe for editing and saving it, answering a recipe prompt), never on their own.
 - "~" marks numbers the brewer aims for: every pour over water weight, planned or recorded (bloom water, each pour's scale reading, the total water), the espresso target yield and the Rinse page's kettle temperature. The dose and every recorded espresso number (yield, times, temperature, pressures) never get it. Pour over weights go through `PourFormat` and the `approximate:` option of the tiles and rows (DESIGN.md §3.8).
-- Pour weights and bloom water stay in order under one rule, `PourWeights` (through `EntryDraft.setPourWeight` / `setBloomWater` and `PourEditing`); don't add a second one.
+- Pour weights, bloom water and a recipe's ratios stay in order under one rule, `PourWeights` (through `EntryDraft.setPourWeight` / `setBloomWater`, `PourEditing` and `PourStages`); don't add a second one.
 
 **Views**
 - Every `.sheet` and `.fullScreenCover` re-applies the palette and the temperature unit with `.psSheetEnvironment(palette, tempUnit)`.
@@ -251,7 +253,7 @@ The unit tests (Swift Testing, `Pull StateTests/`) cover the rules, one file per
 
 | File | Covers |
 |---|---|
-| `BrewPlanTests` | suggested values: recipe first, starter values for the gaps, dose scaling, pour weights and times; `BrewDefaults` ranges and steps |
+| `BrewPlanTests` | suggested values: recipe first, starter values for the gaps, dose scaling, unused times; `BrewDefaults` ranges and steps |
 | `GuidedBrewTests` | page order per method and pour count; the one-button timeline (taps, debounce, undo, recorded times) |
 | `GuidedFlowTests` | page navigation, back / next / undo rules, stopwatch cues and windows, the pour schedule, keeping pour weights in order, `GuidedText` wording |
 | `GuidedBrewModelTests` | the guided sheet's model: suggestions per bean, the wall clock, closing rules, full espresso and pour over runs to a saved entry; saves with `EntrySaver(spacing: .zero)`, so nothing waits on real time |
@@ -262,7 +264,8 @@ The unit tests (Swift Testing, `Pull StateTests/`) cover the rules, one file per
 | `SourceSelectionTests` | Source card pre-selection and resolving |
 | `BeanFormTests` | which recipe cards a bean shows (`RecipeCards`); the bean forms' draft (trimming, "Untitled", unset roast and process, untouched fields kept) |
 | `HardwareFormTests` | the hardware forms' draft (trimming, default name, untouched fields kept), the backfill offer's wording, filing a new item under its kind |
-| `PourEditingTests` | `PourFormat`, pour editor rules (bloom water in brew edit included), suggested pours for brews without pour data, Suggest pours |
+| `PourEditingTests` | `PourFormat`, pour editor rules (bloom water in brew edit included), suggested pours for brews without pour data |
+| `PourStagesTests` | ratios, lengths, starts and pour counts (`PourStages`); recipes stored in today's form and, from literal JSON, in the older ones (`PourOverRecipeStorageTests`) |
 | `HistoryTests` | History's filters (paper never matches a brew, strength never a shot, tags AND, rating "at least", picking a method, badge count, Clear all, dropping missing items), the rating sorts (unrated last, ties newest first), the stat cards (average over rated entries only), what VoiceOver reads for a card and the rating chart |
 | `ShotEditTests` | "unsaved changes?" (`EditSession`); Shot edit's draft: an untouched load and save leaves every field exactly as stored (out-of-range values, a brew with 12 pours, tag order, the photo), a change writes only itself, gear and bean picks; a detail page's edit draft read after the edit ended (`UnwrappedBindingTests`) |
 | `RecipePromptEvaluatorTests`, `PourOverPromptEvaluatorTests` | the Save / Adjust recipe rules and what they write |
@@ -297,7 +300,7 @@ Launch arguments (`Utilities/UITestSupport.swift`, compiled into Debug builds on
 | `GuidedEspressoUITests` | the espresso guide: the plan editor's target yield, Dial In's tiles, Prep's Paper Filter switch, the pull's start and Undo tap, Result's Yield and pressure tiles; a whole shot to History; both recipe prompts after a guided shot |
 | `ManualLogUITests` | both methods, every control, the typed value kept when saving from the keyboard, swipe down asking, both recipe prompts |
 | `HistoryUITests` | opening an entry, edit mode and a brew's pours, Cancel and the back swipe, the filter and sort sheets, Select with bulk edit and delete |
-| `BeansUITests` | adding a bean with both recipes, swipe down asking, the bean page's recipes and edit, deleting a bean keeps its entries under Unknown |
+| `BeansUITests` | adding a bean with both recipes, swipe down asking, the bean page's recipes and edit, a pour over recipe's ratio, weight and time controls and Remove recipe, deleting a bean keeps its entries under Unknown |
 | `HardwareUITests` | adding each kind (suggestion fills the brand), backfill, edit, delete |
 | `LogTabUITests` | the tabs, the Log page's Espresso and Pour Over buttons (both ways, kept across a tab change), the Source card's pickers, "+ New" and View Recipe |
 | `AboutUITests` | appearance, temperature unit, recipe suggestions, Export, Wipe Data's two asks and full reset |
@@ -380,7 +383,8 @@ What the app promises is in DESIGN.md §12; these settings and files keep the pr
 | The Log page, choosing Espresso or Pour Over | `Views/Log/LogScreen.swift` (DESIGN.md §2.2, §3.1; tests in `LogTabUITests`) |
 | Source card, which gear and bean are pre-picked | `Views/Log/SourcePickerCard.swift` (`SourceSelection`; DESIGN.md §3.1.3; tests in `SourceSelectionTests`) |
 | Pour over (anything) | DESIGN.md §3.8; `Shot.method` / `pours`, `PourStep`, `PourOverRecipe` (pour targets), `PourOverPlan`, `PourOverPromptEvaluator` (in `RecipePromptEvaluator.swift`) |
-| Editing pours (brew edit, recipe targets) | `Views/Components/PourEditor.swift`; rules and display in `Utilities/PourEditing.swift` (`PourEditing`, `PourFormat`; tests in `PourEditingTests`; DESIGN.md §3.8); the ordering rule is `PourWeights`, in the same file (DESIGN.md §3.1.4) |
+| Editing a recipe's pours | `Views/Components/PourStagesEditor.swift`; rules in `Models/PourStages.swift` (tests in `PourStagesTests`; DESIGN.md §3.8, §4.5) |
+| Editing a brew's pours | `Views/Components/PourEditor.swift`; rules and display in `Utilities/PourEditing.swift` (`PourEditing`, `PourFormat`; tests in `PourEditingTests`; DESIGN.md §3.8); the ordering rule is `PourWeights`, in the same file (DESIGN.md §3.1.4) |
 | Recipe cards and "+ … recipe" buttons | `RecipeCards` in `Utilities/BeanForm.swift`, `Views/Beans/RecipeBlock.swift`, `BeanDetailView`, `BeanAddForm`, `RecipeSheet` (DESIGN.md §3.8; tests in `BeanFormTests`) |
 | Asking before discarding edits | `Utilities/EditSession.swift`, `psConfirmsDiscard` / `psConfirmsDiscardOnSwipeBack` (§6.1, §6.4; DESIGN.md §2.3) |
 | Add a field to a shot | `Models/Shot.swift` (inline default), `Utilities/EntryDraft.swift` (`makeShot`, and `applyRating` if it is rated), the input in Manual Log and the guided page or Review, `Utilities/ShotEditDraft.swift` (Shot edit's load and write-back), `ShotCSV`, DESIGN.md §4.2 |

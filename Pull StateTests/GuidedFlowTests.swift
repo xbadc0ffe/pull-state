@@ -22,7 +22,7 @@ struct GuidedFlowTests {
         PourOverSchedule(plan: .suggested(recipe: PourOverRecipe()))
     }
 
-    private let blackGoldPourOver = PourOverRecipe(dose: 20, water: 320, bloomWater: 45, bloomTime: 45, pours: 3, brewTime: 200)
+    private let blackGoldPourOver = PourOverRecipe(dose: 20, stages: PourStages(bloom: 2.25, 45, [6.75, 11.5, 16], [35, 35, 35], drain: 50))
 
     private func targets(_ plan: EspressoPlan) -> EspressoTargets {
         EspressoTargets(preInfTime: plan.preInfTime, pullTime: plan.pullTime, yield: plan.yield, dose: plan.dose)
@@ -306,11 +306,57 @@ struct GuidedFlowTests {
     }
 
     @Test func aLateScheduleMovesTheEndOfTheBrew() {
-        // Six pours after a 2:00 bloom, 30 s each: the last ends at 5:00,
-        // brew time 5:15.
-        let plan = PourOverPlan.suggested(recipe: PourOverRecipe(bloomTime: 120), pourCount: 6)
-        #expect(plan.brewTime == 315)
-        #expect(PourOverSchedule(plan: plan).finishTime == 315)
+        // Three more pours of 30 s each: done 1:30 later.
+        let plan = PourOverPlan.suggested(recipe: PourOverRecipe(), pourCount: 6)
+        #expect(plan.brewTime == 285)
+        #expect(PourOverSchedule(plan: plan).finishTime == 285)
+    }
+
+    private func cue(_ stages: PourStages, taps: [Double]?, elapsed: Double) -> StopwatchCue {
+        let s = PourOverSchedule(plan: .suggested(recipe: PourOverRecipe(stages: stages)))
+        return GuidedCues.pourOver(s, timeline: taps.map { started(.pourOver, taps: $0) } ?? BrewTimeline(method: .pourOver), elapsed: elapsed)
+    }
+
+    /// A time that isn't used shows no arc, no window and no clock time,
+    /// and neither does anything after it.
+    @Test func unusedTimesShowNoTargets() {
+        let untimed = PourStages(bloom: 2, nil, [6.25, 10.5, 15], [nil, nil, nil], drain: nil)
+        let idle = cue(untimed, taps: nil, elapsed: 0)
+        #expect(idle.target == nil && idle.targetText == "tap for pour 1")
+        let bloom = cue(untimed, taps: [], elapsed: 300)
+        #expect(bloom.subtitle == "pour ~40 g, let it bloom")
+        #expect(bloom.targetText == "tap for pour 1" && bloom.targetSpoken == "tap for pour 1")
+        #expect(bloom.announcement == "Bloom. Pour about 40 grams and let it bloom.")
+        let first = cue(untimed, taps: [45], elapsed: 300)
+        #expect(first.subtitle == "pour slowly to ~125 g")
+        #expect(first.pourUntil == nil && first.target == nil)
+        #expect(first.targetText == "tap for pour 2")
+        let last = cue(untimed, taps: [45, 80, 115], elapsed: 300)
+        #expect(last.subtitle == "pour to ~300 g, let it drain")
+        #expect(last.pourUntil == nil && last.target == nil)
+        #expect(last.targetText == "tap when drained")
+
+        var middle = PourStages.starter
+        middle.setTime(nil, ofPour: 1)
+        #expect(cue(middle, taps: [45], elapsed: 50).targetText == "tap for pour 2 at 1:20")
+        #expect(cue(middle, taps: [45, 80], elapsed: 90).targetText == "tap for pour 3")
+        #expect(cue(middle, taps: [45, 80, 115], elapsed: 120).targetText == "tap when drained")
+
+        // Only the drain unused: the pouring still has its arc.
+        var drain = PourStages.starter
+        drain.drainTime = nil
+        #expect(cue(drain, taps: [45, 80, 115], elapsed: 120).pourUntil == 135)
+        #expect(cue(drain, taps: [45, 80, 115], elapsed: 140).subtitle == "let it drain")
+        #expect(cue(drain, taps: [45, 80, 115], elapsed: 140).targetText == "tap when drained")
+    }
+
+    /// A short pour still says "pour slowly" for half its length.
+    @Test func aShortPourKeepsTimeToPour() {
+        var short = PourStages.starter
+        short.setTime(20, ofPour: 0)
+        let pour = cue(short, taps: [45], elapsed: 46)
+        #expect(pour.pourUntil == 55)
+        #expect(pour.target == 60...70)
     }
 
     // MARK: - Espresso cues

@@ -304,11 +304,11 @@ struct TypedNumberTests {
 
     @Test func aRecipeThatCantBeEncodedKeepsTheStoredOne() {
         let bean = Bean(name: "X", bagNumber: 1, roaster: "", singleOrigin: false, process: .washed, roast: .light,
-                        recipe: Recipe(dose: 18, yield: 36), pourOverRecipe: PourOverRecipe(dose: 20, water: 300))
+                        recipe: Recipe(dose: 18, yield: 36), pourOverRecipe: PourOverRecipe(dose: 20))
         bean.recipe = Recipe(dose: .nan, yield: 36)
         #expect(bean.recipe == Recipe(dose: 18, yield: 36))
-        bean.pourOverRecipe = PourOverRecipe(dose: 20, water: .infinity)
-        #expect(bean.pourOverRecipe == PourOverRecipe(dose: 20, water: 300))
+        bean.pourOverRecipe = PourOverRecipe(dose: .infinity)
+        #expect(bean.pourOverRecipe == PourOverRecipe(dose: 20))
     }
 
     @Test func poursThatCantBeEncodedChangeNothing() {

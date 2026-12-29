@@ -5,7 +5,9 @@ import SwiftData
 /// Log, guided Setup and Review), for the entry's brew method. Read mode
 /// shows the bean's recipe rows for that method (nil values render as "—"),
 /// or "+ … recipe" while that recipe is empty (`RecipeCards`); edit mode
-/// binds rows to a draft and commits on Save. With unsaved edits, Cancel,
+/// binds rows to a draft and commits on Save. A pour over recipe without
+/// pours opens with the starter's filled in (`PourOverRecipe.openedForEditing`),
+/// which Save accepts and Cancel drops without asking. With edits, Cancel,
 /// ✕ and swipe-down ask "Discard changes?" (`psConfirmsDiscard`): Discard
 /// after Cancel returns to the recipe, after ✕ or a swipe it closes the
 /// sheet. Temperature rows convert
@@ -28,8 +30,14 @@ struct RecipeSheet: View {
     @State private var discardCloses = false
     @State private var saveFailed = false
 
+    /// Something was changed since editing began.
     private var dirty: Bool {
-        method == .espresso ? draft != bean.recipe : pourOverDraft != bean.pourOverRecipe
+        method == .espresso ? draft != bean.recipe : pourOverDraft != bean.pourOverRecipe.openedForEditing
+    }
+
+    /// Save has something to store; also a prefilled recipe as it opened.
+    private var canSave: Bool {
+        method == .espresso ? dirty : pourOverDraft != bean.pourOverRecipe
     }
 
     /// The recipe's card shows only when it has values or is being edited;
@@ -45,8 +53,14 @@ struct RecipeSheet: View {
 
     private func startEditing() {
         draft = bean.recipe
-        pourOverDraft = bean.pourOverRecipe
+        pourOverDraft = bean.pourOverRecipe.openedForEditing
         editing = true
+    }
+
+    /// "Remove recipe": stored at once, so "+ Pour Over recipe" is back.
+    private func removePourOver() {
+        pourOverDraft = PourOverRecipe()
+        save()
     }
 
     private func save() {
@@ -78,7 +92,7 @@ struct RecipeSheet: View {
                 }
                 Spacer()
                 if editing {
-                    PSNavSaveButton(enabled: dirty, action: save)
+                    PSNavSaveButton(enabled: canSave, action: save)
                 }
                 PSNavCloseButton {
                     if editing && dirty {
@@ -109,7 +123,12 @@ struct RecipeSheet: View {
                         case .espresso:
                             EspressoRecipeRows(recipe: editing ? $draft : .constant(bean.recipe), editing: editing)
                         case .pourOver:
-                            PourOverRecipeRows(recipe: editing ? $pourOverDraft : .constant(bean.pourOverRecipe), editing: editing)
+                            PourOverRecipeRows(
+                                recipe: editing ? $pourOverDraft : .constant(bean.pourOverRecipe),
+                                editing: editing,
+                                asksToRemove: !bean.pourOverRecipe.isEmpty,
+                                onRemove: removePourOver
+                            )
                         }
                     }
                     .padding(.horizontal, 18)

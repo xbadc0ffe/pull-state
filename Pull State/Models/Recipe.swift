@@ -61,113 +61,55 @@ nonisolated struct Recipe: Codable, Equatable, Sendable {
 /// A bean's pour over recipe, kept apart from the espresso `Recipe` because
 /// grind and ratio have nothing in common between the two. Stored as JSON on
 /// `Bean.pourOverRecipeData`, with the same rules as `Recipe`: every field
-/// optional, nil means "unset", never a default; `temp` is Celsius. Times are
-/// seconds from the start of the brew (bloom done, last pour drained).
-///
-/// `pourWeights` / `pourTimes` are the per-pour targets the guided flow
-/// suggests: the cumulative scale reading at the end of each pour (bloom
-/// included) and when each pour's step should end. `pours` and `water` stay
-/// as the summary (count and total). Write per-pour data through `setPours`,
-/// which keeps the summary in step. The reverse is kept too, so stale pours
-/// can never win over a value the user changed by hand: setting `water` to a
-/// total the last pour weight doesn't match drops the weights and the times
-/// together (they described a different recipe; with no weights, any change
-/// of `water` drops leftover times), and setting `pours` drops each list
-/// that no longer has one entry per pour.
+/// optional, nil means "unset", never a default; `temp` is Celsius. Nil
+/// `stages` means the starter brew applies, its times included; with stages
+/// set, a nil time in them means "not used". A recipe stored in the older
+/// form (weights and clock times) converts as it is decoded
+/// (`LegacyPourOverRecipe`).
 nonisolated struct PourOverRecipe: Codable, Equatable, Sendable {
     var grind: String?
-    var dose: Double?
-    var water: Double? {
-        didSet {
-            if let last = pourWeights?.last {
-                if let water, abs(last - water) <= Self.weightMatchTolerance { return }
-            } else if water == oldValue {
-                return
-            }
-            pourWeights = nil
-            pourTimes = nil
-        }
-    }
     var temp: Double?
-    var bloomWater: Double?
-    var bloomTime: Double?
-    var pours: Int? {
-        didSet {
-            if let n = pourWeights?.count, n != pours { pourWeights = nil }
-            if let n = pourTimes?.count, n != pours { pourTimes = nil }
-        }
-    }
-    var brewTime: Double?
-    /// Cumulative grams at the end of each pour, one per pour.
-    var pourWeights: [Double]?
-    /// Seconds from the start at which each pour's step should end, one per pour.
-    var pourTimes: [Double]?
+    var dose: Double?
+    var stages: PourStages?
 
-    /// Weights closer than this count as the same total (`water` vs the last
-    /// pour weight); only guards against floating-point noise.
-    static let weightMatchTolerance = 0.5
-
-    init(
-        grind: String? = nil,
-        dose: Double? = nil,
-        water: Double? = nil,
-        temp: Double? = nil,
-        bloomWater: Double? = nil,
-        bloomTime: Double? = nil,
-        pours: Int? = nil,
-        brewTime: Double? = nil,
-        pourWeights: [Double]? = nil,
-        pourTimes: [Double]? = nil
-    ) {
+    init(grind: String? = nil, temp: Double? = nil, dose: Double? = nil, stages: PourStages? = nil) {
         self.grind = grind
-        self.dose = dose
-        self.water = water
         self.temp = temp
-        self.bloomWater = bloomWater
-        self.bloomTime = bloomTime
-        self.pours = pours
-        self.brewTime = brewTime
-        self.pourWeights = pourWeights
-        self.pourTimes = pourTimes
+        self.dose = dose
+        self.stages = stages
     }
 
+    /// True when nothing is specified, also for a stored recipe without a
+    /// value left in it.
     var isEmpty: Bool { self == PourOverRecipe() }
 
-    /// Stores per-pour targets and keeps the summary in step: `pours` becomes
-    /// the number of weights and `water` the last weight. `times` is kept
-    /// only when it has one entry per weight, otherwise it is cleared. An
-    /// empty `weights` clears the per-pour data and leaves `pours` and
-    /// `water` as they are.
-    mutating func setPours(weights: [Double], times: [Double]?) {
-        guard let last = weights.last else {
-            pourWeights = nil
-            pourTimes = nil
-            return
-        }
-        // Weights first, so the didSet checks on `pours` and `water` see a
-        // matching set and keep it.
-        pourWeights = weights
-        pourTimes = times?.count == weights.count ? times : nil
-        pours = weights.count
-        water = last
+    /// The recipe as its editor opens: with no stages yet, the starter's, and
+    /// the starter's temperature and dose where those are unset. The grind
+    /// stays unset (its field shows a placeholder). A draft: opening the
+    /// editor is the user action that brings the starter in, and only Save
+    /// stores it.
+    var openedForEditing: PourOverRecipe {
+        guard stages == nil else { return self }
+        return PourOverRecipe(
+            grind: grind,
+            temp: temp ?? BrewDefaults.PourOver.temp,
+            dose: dose ?? BrewDefaults.PourOver.dose,
+            stages: .starter
+        )
     }
 
     enum CodingKeys: String, CodingKey {
-        case grind, dose, water, temp, bloomWater, bloomTime, pours, brewTime, pourWeights, pourTimes
+        case grind, temp, dose, stages
     }
 
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
-        self.grind = try c.decodeIfPresent(String.self, forKey: .grind)
-        self.dose = try c.decodeIfPresent(Double.self, forKey: .dose)
-        self.water = try c.decodeIfPresent(Double.self, forKey: .water)
-        self.temp = try c.decodeIfPresent(Double.self, forKey: .temp)
-        self.bloomWater = try c.decodeIfPresent(Double.self, forKey: .bloomWater)
-        self.bloomTime = try c.decodeIfPresent(Double.self, forKey: .bloomTime)
-        self.pours = try c.decodeIfPresent(Int.self, forKey: .pours)
-        self.brewTime = try c.decodeIfPresent(Double.self, forKey: .brewTime)
-        self.pourWeights = try c.decodeIfPresent([Double].self, forKey: .pourWeights)
-        self.pourTimes = try c.decodeIfPresent([Double].self, forKey: .pourTimes)
+        grind = try c.decodeIfPresent(String.self, forKey: .grind)
+        temp = try c.decodeIfPresent(Double.self, forKey: .temp)
+        dose = try c.decodeIfPresent(Double.self, forKey: .dose)
+        stages = c.contains(.stages)
+            ? try c.decodeIfPresent(PourStages.self, forKey: .stages)
+            : try LegacyPourOverRecipe(from: decoder).stages
     }
 }
 

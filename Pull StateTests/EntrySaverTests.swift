@@ -193,8 +193,7 @@ struct EntrySaverTests {
             Issue.record("expected pour over values")
             return
         }
-        #expect(values.pourWeights == [125, 210, 300])
-        #expect(values.pourTimes == [80, nil, nil])
+        #expect(values.pours == [PourStep(weight: 125, endTime: 80), PourStep(weight: 210), PourStep(weight: 300, endTime: 200)])
         #expect(prompt.title == "Save recipe?")
         #expect(prompt.message == "Save these settings as the pour over recipe for Black Gold?")
         #expect(prompt.confirmLabel == "Save Recipe")
@@ -244,7 +243,7 @@ struct EntrySaverTests {
     /// No entry of the bean rated yet: an unrated one (0 matches the best
     /// of 0) never asks to adjust the recipe, for either method.
     @Test func anUnratedEntryNeverAsksToAdjust() throws {
-        let b = context.insertBean(recipe: fullRecipe, pourOver: PourOverRecipe(dose: 15, water: 250, temp: 94))
+        let b = context.insertBean(recipe: fullRecipe, pourOver: PourOverRecipe(temp: 94, dose: 15, stages: PourStages.starter.withPourCount(4)))
         var espresso = espressoDraft(rating: 0)
         espresso.dose = 21
         let shot = try #require(EntrySaving.insert(espresso, bean: b, source: source(.espresso, bean: b), context: context))
@@ -340,8 +339,7 @@ struct EntrySaverTests {
 
         EntrySaving.answer(.apply, to: prompt, context: context, settings: s)
         #expect(b.pourOverRecipe.dose == 20)
-        #expect(b.pourOverRecipe.water == 300)
-        #expect(b.pourOverRecipe.pourWeights == [125, 210, 300])
+        #expect(b.pourOverRecipe.stages?.pours.map(\.ratio) == [6.25, 10.5, 15])
 
         EntrySaving.answer(.dontAskAgain, to: prompt, context: context, settings: s)
         #expect(!s.autoRecipePromptEnabled)

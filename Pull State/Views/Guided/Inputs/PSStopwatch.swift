@@ -154,6 +154,8 @@ private struct StopwatchFace: View {
                             .monospacedDigit()
                             .foregroundStyle(palette.inkSoft)
                     }
+                    // The face is narrower this low; stay clear of the ticks.
+                    .frame(maxWidth: d * 0.64)
                     .opacity(cue.targetText == nil ? 0 : 1)
                 }
                 .lineLimit(1)

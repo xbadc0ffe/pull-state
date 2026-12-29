@@ -4,11 +4,12 @@ Pending work and future items only. When an item is built, its details go to [DE
 
 ## Next up
 
-- Bean page: the roast and purchase dates have no labels, the recipe rows are tall, and the rating chart leaves empty space when there are few points. Comes after the pour over recipe redesign, which changes the same recipe rows.
+- Bean page: the roast and purchase dates have no labels, the recipe rows are tall, and the rating chart leaves empty space when there are few points.
 
 ## Later
 
 - iPad guided flow: the tiles and stopwatch keep their phone size, so the flow looks small in the form sheet.
+- At the largest text size on the narrowest phones (375 pt), the HARDWARE tab label breaks onto a second line.
 
 ## Waiting on the maintainer
 

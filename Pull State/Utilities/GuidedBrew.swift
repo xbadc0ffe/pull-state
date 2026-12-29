@@ -32,7 +32,8 @@ nonisolated enum GuidedStep: Hashable, Sendable {
         switch method {
         case .pourOver:
             let n = BrewDefaults.PourOver.clampedPourCount(pourCount)
-            return [.setup, .rinse, .dial, .bloom]
+            // Dial In first: it sets the temperature Rinse heats the water to.
+            return [.setup, .dial, .rinse, .bloom]
                 + (0..<n).map { GuidedStep.pour($0) }
                 + [.review, .rate]
         case .espresso:

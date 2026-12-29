@@ -235,7 +235,7 @@ struct GuidedBrewModelTests {
         try advance(m) { $0.flow.step == .dial }
         #expect(m.pourCountValue == 4)
         #expect(m.doseValue == 22)
-        m.next()
+        try toTimer(m)
         m.tapTimer(now: t0)
         #expect(m.cue(at: at(1)).subtitle == "pour ~50 g, let it bloom")
     }
@@ -517,9 +517,10 @@ struct GuidedBrewModelTests {
 
         let m = try model(.pourOver)
         m.next()
-        m.next()
         #expect(m.flow.step == .dial)
         m.draft.grind = "2.1.0"
+        m.next()
+        #expect(m.flow.step == .rinse)
         m.next()
         #expect(m.flow.step == .bloom)
 

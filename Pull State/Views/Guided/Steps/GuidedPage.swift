@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// The frame of every non-timed guided page: the content scrolls in the
-/// content column, and the footer (the round "next" arrow, or Review's and
+/// content column, and the footer (the Next button, or Review's and
 /// Rate's buttons) stays pinned under it so it is always in reach. Scrolling
 /// stops while an input tile is being slid, so the page can't move under
 /// the finger. The visible height goes to the content as
@@ -78,47 +78,29 @@ struct GuidedPageSized<Content: View>: View {
     var body: some View { content(pageHeight) }
 }
 
-/// The prominent round "next" arrow at the foot of a non-timed page, in the
-/// Log page's Start-button look (accent disc, soft halo), with the next
-/// page's name under it.
+/// The full-width Next button at the foot of a non-timed page: easy to hit
+/// with busy hands, and it names the page it leads to.
 struct GuidedNextButton: View {
     /// The next page's title, e.g. "Rinse".
     let nextTitle: String
     let action: () -> Void
 
-    @Environment(\.psPalette) private var palette
-    static let diameter: CGFloat = 62
+    static let height: CGFloat = 64
 
     var body: some View {
-        VStack(spacing: 7) {
-            Button(action: action) {
-                Image(systemName: "arrow.right")
-                    .font(.system(size: 24, weight: .semibold))
-                    .foregroundStyle(.white)
-                    .frame(width: Self.diameter, height: Self.diameter)
-                    .psAccentDisc(halo: 6)
-                    .contentShape(Circle())
-            }
-            .buttonStyle(PSPressStyle())
+        GuidedPrimaryButton(title: "Next: \(nextTitle)", systemImage: "arrow.right", minHeight: Self.height, action: action)
             .accessibilityLabel("Next: \(nextTitle)")
             .accessibilityIdentifier("guided.next")
-
-            Text("Next · \(nextTitle)".uppercased())
-                .font(PSFont.mono(10, weight: .semibold))
-                .tracking(1.2)
-                .foregroundStyle(palette.inkMuted)
-                .lineLimit(1)
-                .minimumScaleFactor(0.7)
-                .accessibilityHidden(true)
-        }
-        .frame(maxWidth: .infinity)
     }
 }
 
-/// A full-width filled button: Review's "SAVE BREW", Rate's "SAVE". Matches
-/// Manual Log's Save.
+/// A full-width filled button: Review's "SAVE BREW", Rate's "SAVE" (matching
+/// Manual Log's Save) and, taller and with an arrow, `GuidedNextButton`.
 struct GuidedPrimaryButton: View {
     let title: String
+    /// Shown after the title.
+    var systemImage: String? = nil
+    var minHeight: CGFloat? = nil
     var enabled: Bool = true
     let action: () -> Void
 
@@ -126,14 +108,22 @@ struct GuidedPrimaryButton: View {
 
     var body: some View {
         Button(action: action) {
-            Text(title.uppercased())
-                .font(PSFont.body(15, weight: .bold))
-                .tracking(0.6)
+            HStack(spacing: 10) {
+                Text(title.uppercased())
+                    .font(PSFont.body(15, weight: .bold))
+                    .tracking(0.6)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.7)
+                if let systemImage {
+                    Image(systemName: systemImage)
+                        .font(.system(size: 17, weight: .bold))
+                }
+            }
                 .foregroundStyle(.white)
-                .lineLimit(1)
-                .minimumScaleFactor(0.7)
+                .padding(.horizontal, 12)
                 .frame(maxWidth: .infinity)
                 .padding(.vertical, 17)
+                .frame(minHeight: minHeight)
                 .background(palette.accent, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
                 .psShadow(strong: true)
                 .contentShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
@@ -180,7 +170,8 @@ struct GuidedSecondaryButton: View {
     }
 }
 
-/// A short line at the top of a page saying what to do there.
+/// A short line at the top of a page, only where something would otherwise
+/// be unclear (DESIGN.md §5.4): the plan editor's "For this brew only. …".
 struct GuidedLead: View {
     let text: String
     @Environment(\.psPalette) private var palette
@@ -239,8 +230,7 @@ struct GuidedInstructions: View {
     }
 }
 
-/// A one-line closing reminder with an icon ("Add the grounds and tare the
-/// scale.").
+/// A one-line closing reminder with an icon ("Grind into the basket.").
 struct GuidedFootnote: View {
     let systemImage: String
     let text: String

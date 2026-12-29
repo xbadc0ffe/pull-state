@@ -131,10 +131,10 @@ enum GuidedText {
         switch draft.method {
         case .pourOver:
             return [
+                GuidedStat(label: "Temp", value: temperature(draft.temp, unit: unit)),
                 GuidedStat(label: "Coffee", value: grams(draft.dose)),
                 GuidedStat(label: "Water", value: grams(draft.water, approximate: true)),
                 GuidedStat(label: "Pours", value: "\(draft.pours.count)"),
-                GuidedStat(label: "Temp", value: temperature(draft.temp, unit: unit)),
             ]
         case .espresso:
             return [

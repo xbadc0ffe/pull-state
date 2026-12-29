@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// The press feel of the app's large buttons (the Log screen's Start and
-/// Manual Log, the guided flow's arrows and buttons): a slight shrink and
+/// Manual Log, the guided flow's buttons and timer arrow): a slight shrink and
 /// dim while pressed, so they feel physical. One style, so every one of
 /// them answers a press the same way; under Reduce Motion only the dim
 /// stays.
@@ -18,8 +18,7 @@ struct PSPressStyle: ButtonStyle {
     }
 }
 
-/// The raised accent disc behind the Log screen's Start button and the
-/// guided flow's next arrow: the accent gradient lit from above (a soft
+/// The raised accent disc behind the Log screen's Start button: the accent gradient lit from above (a soft
 /// highlight at the top, a shade at the bottom), a light rim, a strong
 /// shadow, and a soft accent halo `halo` points outside it. One look, kept
 /// in one place.

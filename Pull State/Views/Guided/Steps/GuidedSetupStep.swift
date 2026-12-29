@@ -16,7 +16,6 @@ struct GuidedSetupStep: View {
 
     var body: some View {
         GuidedScrollPage(isAdjusting: model.isAdjusting) {
-            GuidedLead("Check your gear and beans.")
             SourcePickerCard(method: model.method, selection: $model.pickerSelection, onBeanChange: model.beanChanged)
             PSSection("Plan") {
                 plan

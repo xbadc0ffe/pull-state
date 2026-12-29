@@ -20,9 +20,6 @@ struct GuidedReviewStep: View {
 
     var body: some View {
         GuidedScrollPage(isAdjusting: model.isAdjusting) {
-            GuidedLead(model.isEditingReview
-                       ? "Fix anything that's off, then tap Done."
-                       : "Check every value, then save.")
             if model.isEditingReview {
                 editor
             } else {

@@ -27,10 +27,10 @@ enum PullStateApp {
         XCTAssertTrue(Touch.appears(app.staticTexts[title]), "Page \"\(title)\" did not show", file: file, line: line)
     }
 
-    /// Taps the round next arrow and waits for `title`.
+    /// Taps the Next button and waits for `title`.
     static func next(to title: String, in app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line) {
         let next = app.buttons["guided.next"]
-        XCTAssertTrue(Touch.appears(next), "No next arrow", file: file, line: line)
+        XCTAssertTrue(Touch.appears(next), "No Next button", file: file, line: line)
         next.tap()
         waitForPage(title, in: app, file: file, line: line)
     }

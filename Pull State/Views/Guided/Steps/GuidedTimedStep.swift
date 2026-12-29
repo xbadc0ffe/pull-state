@@ -15,7 +15,7 @@ import SwiftUI
 /// opposite it, the time the last tap logged ("Pour 1 done 1:21").
 ///
 /// Layout: the arrow and Undo row sits at the foot of the page, where the
-/// other pages have their next arrow; the part above the stopwatch and the
+/// other pages have their Next button; the part above the stopwatch and the
 /// stopwatch sit together as one group, centred in the space above that
 /// row. Sizes come from the space the page gets: everything fits a
 /// 375 × 667 pt phone without scrolling, and on a taller phone the

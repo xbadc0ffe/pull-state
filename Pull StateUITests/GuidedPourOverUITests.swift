@@ -44,7 +44,6 @@ nonisolated final class GuidedPourOverUITests: XCTestCase {
         app.buttons["plan.done"].tap()
 
         XCTAssertTrue(Touch.wait { Touch.value(of: plan).contains("Pours 4") }, "The plan strip did not follow the editor")
-        PullStateApp.next(to: "Rinse", in: app)
         PullStateApp.next(to: "Dial In", in: app)
         XCTAssertEqual(Touch.number(of: Touch.element("Pours.value", in: app)), 4)
     }
@@ -55,7 +54,6 @@ nonisolated final class GuidedPourOverUITests: XCTestCase {
     func testDialInAndTimedPageControls() {
         let app = PullStateApp.launch(pourOver: true)
         PullStateApp.startGuided(app, pourOver: true)
-        PullStateApp.next(to: "Rinse", in: app)
         PullStateApp.next(to: "Dial In", in: app)
 
         let grind = app.textFields["Grind Setting"]
@@ -78,6 +76,8 @@ nonisolated final class GuidedPourOverUITests: XCTestCase {
         Touch.assertTapOpensEntry(temp, alertTitle: "Water temp", in: app)
         Touch.assertHoldDragChanges(temp, direction: .down)
 
+        // Rinse comes after the temperature it heats the water to.
+        PullStateApp.next(to: "Rinse", in: app)
         PullStateApp.next(to: "Bloom", in: app)
         let bloom = Touch.element("guided.timed.bloom", in: app)
         Touch.assertTapOpensEntry(bloom, alertTitle: "Bloom water", in: app)
@@ -105,8 +105,8 @@ nonisolated final class GuidedPourOverUITests: XCTestCase {
     func testWholeBrewReachesHistoryWithPourTimes() {
         let app = PullStateApp.launch(pourOver: true)
         PullStateApp.startGuided(app, pourOver: true)
-        PullStateApp.next(to: "Rinse", in: app)
         PullStateApp.next(to: "Dial In", in: app)
+        PullStateApp.next(to: "Rinse", in: app)
         PullStateApp.next(to: "Bloom", in: app)
         // Five taps for three pours: start, bloom, pours 1 and 2, and the
         // last pour, which ends once the bed has drained.

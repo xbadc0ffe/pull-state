@@ -6,7 +6,7 @@ import SwiftUI
 /// what is set here is what they show, and the stopwatch's schedule follows
 /// the pour count. The bean's recipe is never written.
 ///
-/// Pour over: Coffee and Water temp tiles, then Pours (1–6), Bloom Water and
+/// Pour over: Water temp and Coffee tiles, then Pours (1–6), Bloom Water and
 /// each pour's scale reading, with when each should be done. Espresso: Dose
 /// and Water temp tiles, then the target yield, whose ratio a later dose
 /// change keeps. Changes apply at once; Done or a swipe down closes.
@@ -15,8 +15,6 @@ struct GuidedPlanSheet: View {
     let onClose: () -> Void
 
     @Environment(\.psPalette) private var palette
-    @Environment(\.psTempUnit) private var tempUnit
-
     private var isPourOver: Bool { model.method == .pourOver }
 
     var body: some View {
@@ -30,26 +28,7 @@ struct GuidedPlanSheet: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
                     GuidedLead("For this \(model.method.entryNoun) only. The bean's recipe stays as it is.")
-                    HStack(spacing: 12) {
-                        PSWeightTile(
-                            label: isPourOver ? "Coffee" : "Dose",
-                            value: $model.doseValue,
-                            range: isPourOver ? BrewDefaults.PourOver.doseRange : BrewDefaults.Espresso.doseRange,
-                            step: isPourOver ? BrewDefaults.PourOver.doseStep : BrewDefaults.Espresso.doseStep,
-                            decimals: 1,
-                            hint: model.doseHint,
-                            onAdjusting: model.tileAdjusting
-                        )
-                        .accessibilityIdentifier("plan.dose")
-                        PSKettleTile(
-                            label: "Water temp",
-                            celsius: $model.draft.temp,
-                            rangeCelsius: BrewDefaults.tempRange,
-                            onAdjusting: model.tileAdjusting,
-                            hint: model.tempHint(unit: tempUnit)
-                        )
-                        .accessibilityIdentifier("plan.temp")
-                    }
+                    GuidedDoseAndTempTiles(model: model, idPrefix: "plan")
                     PSCard {
                         VStack(spacing: 0) {
                             if isPourOver {

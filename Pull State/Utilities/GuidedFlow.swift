@@ -10,7 +10,7 @@ import Foundation
 /// Where the guided flow is, and how it moves. The pages come from
 /// `GuidedStep.steps(for:pourCount:)`; the timer is a `BrewTimeline`.
 ///
-/// - Non-timed pages move on with `next()` (the round arrow).
+/// - Non-timed pages move on with `next()` (the Next button).
 /// - On a timed page every `tap` ends the current phase: the first starts
 ///   the clock, the middle ones move to the next timed page, the last stops
 ///   the clock and moves past the timer (review for pour over, result for
@@ -64,7 +64,7 @@ nonisolated struct GuidedFlow: Equatable, Sendable {
         return !(step.isTimed && timeline.started)
     }
 
-    /// True where the round arrow moves on: every non-timed page before
+    /// True where the Next button moves on: every non-timed page before
     /// Review, and a timed page once the clock is done.
     var canGoNext: Bool {
         switch step {

@@ -49,9 +49,9 @@ struct GuidedFlowTests {
         #expect(f.step == .setup)
         #expect(!f.canGoBack)
         f.next()
-        #expect(f.step == .rinse)
-        f.next()
         #expect(f.step == .dial)
+        f.next()
+        #expect(f.step == .rinse)
         f.next()
         #expect(f.step == .bloom)
 
@@ -392,6 +392,15 @@ struct GuidedFlowTests {
         #expect(GuidedText.temperature(TemperatureUnit.fahrenheit.toCelsius(200), unit: .fahrenheit) == "200 °F")
         #expect(GuidedText.temperature(95.96, unit: .celsius) == "96 °C")
         #expect(GuidedText.pressure(9) == "9.0 bar")
+    }
+
+    /// Pour over lists its settings temperature first, espresso dose first.
+    @Test func thePlanStripFollowsTheMethodsOrder() {
+        let brew = GuidedText.planStats(.from(plan: PourOverPlan.suggested(recipe: PourOverRecipe())), unit: .celsius)
+        #expect(brew.map(\.label) == ["Temp", "Coffee", "Water", "Pours"])
+        #expect(brew.map(\.value) == ["96 °C", "20 g", "~300 g", "3"])
+        let shot = GuidedText.planStats(.from(plan: EspressoPlan.suggested(recipe: Recipe())), unit: .celsius)
+        #expect(shot.map(\.label) == ["In", "Out", "Ratio", "Temp"])
     }
 
     @Test func hintsAndLines() {

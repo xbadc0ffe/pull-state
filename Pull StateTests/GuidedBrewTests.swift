@@ -6,10 +6,10 @@ import Testing
 struct GuidedStepTests {
     @Test func pourOverPagesFollowThePourCount() {
         #expect(GuidedStep.steps(for: .pourOver, pourCount: 3) == [
-            .setup, .rinse, .dial, .bloom, .pour(0), .pour(1), .pour(2), .review, .rate,
+            .setup, .dial, .rinse, .bloom, .pour(0), .pour(1), .pour(2), .review, .rate,
         ])
         #expect(GuidedStep.steps(for: .pourOver, pourCount: 1) == [
-            .setup, .rinse, .dial, .bloom, .pour(0), .review, .rate,
+            .setup, .dial, .rinse, .bloom, .pour(0), .review, .rate,
         ])
         let six = GuidedStep.steps(for: .pourOver, pourCount: 6)
         #expect(six.count == 12)

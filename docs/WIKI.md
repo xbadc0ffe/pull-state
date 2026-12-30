@@ -114,7 +114,7 @@ Pull State/
     │   ├── PSPhotoPicker          PSPhotoSourceMenu and the camera wrapper (§6.7)
     │   ├── PSPhotoCropSheet, PSPhotoThumb, PSEditablePhotoHeader, PSPhotoRow
     │   │                          the photo crop step and photo displays
-    │   ├── EntryRatingFields, PSNotesEditor, PSOptionalStepperRow, PourEditor, PourStagesEditor
+    │   ├── EntryRatingFields, PSNotesEditor, PSOptionalStepperRow, PourEditor, PourStagesEditor, PourTable, PSValueField
     │   │                          the rating block and form rows shared by the entry forms
     │   ├── PSAttentionGlow        the pulse on something still to set up
     │   └── PSSheetEnvironment     .psSheetEnvironment, the environment every sheet re-applies

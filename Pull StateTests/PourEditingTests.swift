@@ -30,7 +30,6 @@ struct PourFormatTests {
         #expect(PourFormat.stage(weight: 125, dose: 20, time: nil) == "1:6.25 · ~125 g")
         #expect(PourFormat.stage(weight: nil, dose: 20, time: 45) == "0:45")
         #expect(PourFormat.stage(weight: nil, dose: 20, time: nil) == "—")
-        #expect(PourFormat.stage(weight: nil, dose: 20, time: nil, empty: "Not recorded") == "Not recorded")
         #expect(PourFormat.readingNote(weight: 125, dose: 20) == "1:6.25 · scale reading")
         #expect(PourFormat.readingNote(weight: 125, dose: 0) == "Scale reading")
     }

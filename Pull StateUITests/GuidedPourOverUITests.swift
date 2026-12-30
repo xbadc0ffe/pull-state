@@ -23,19 +23,15 @@ nonisolated final class GuidedPourOverUITests: XCTestCase {
 
         plan.tap()
         XCTAssertTrue(Touch.appears(app.buttons["plan.done"]), "Tapping the plan did not open its editor")
-        let dose = Touch.element("plan.dose", in: app)
-        Touch.assertTapOpensEntry(dose, alertTitle: "Coffee", in: app)
-        Touch.assertHoldDragChanges(dose, direction: .up)
-        Touch.assertTapOpensEntry(Touch.element("plan.temp", in: app), alertTitle: "Water temp", in: app)
-        Touch.assertTypedValue(dose, alertTitle: "Coffee", text: "20", expected: "20", in: app)
+        // The recipe's own rows and boxes, typed straight into.
+        Touch.assertFieldTakes(app.textFields["Water Temp"], text: "94")
+        Touch.assertFieldTakes(app.textFields["Dose"], text: "20")
         // A typed weight is a ratio, so the dose moves it.
-        let bloom = Touch.element("Bloom weight.value", in: app)
-        Touch.scrollToUpperHalf(bloom, in: app)
-        Touch.assertTypedValue(bloom, alertTitle: "Bloom weight", text: "60", expected: "60", in: app)
-        XCTAssertEqual(Touch.value(of: Touch.element("Bloom ratio.value", in: app)), "1 to 3")
-        // 0:45 and + is 0:50.
-        Touch.element("Bloom time.plus", in: app).tap()
-        XCTAssertTrue(Touch.wait { Touch.number(of: Touch.element("Bloom time.value", in: app)) == 50 }, "+ did not make the bloom longer")
+        let ratio = Touch.element("Bloom ratio.value", in: app)
+        Touch.assertFieldTakes(Touch.element("Bloom weight.value", in: app), text: "60")
+        XCTAssertEqual(Touch.value(of: ratio), "1:3")
+        let time = Touch.element("Bloom time.value", in: app)
+        Touch.assertFieldTakes(time, text: "0:50")
         let pours = Touch.element("Pours.value", in: app)
         Touch.assertStepperChanges(
             minus: Touch.element("Pours.minus", in: app),
@@ -130,8 +126,8 @@ nonisolated final class GuidedPourOverUITests: XCTestCase {
         PullStateApp.tapTimerOnce(to: "Review", in: app)
 
         // Every pour has its time on Review.
-        let timed = NSPredicate(format: "label MATCHES %@", #"^1:[\d.]+ · ~\d+ g · \d+:\d\d$"#)
-        XCTAssertTrue(Touch.wait { app.staticTexts.matching(timed).count >= 4 }, "Review does not show a time for the bloom and every pour")
+        let timed = NSPredicate(format: "identifier ENDSWITH ' row' AND value MATCHES %@", #"^1:[\d.]+, about \d+ g, \d+:\d\d$"#)
+        XCTAssertTrue(Touch.wait { app.descendants(matching: .any).matching(timed).count >= 4 }, "Review does not show a time for the bloom and every pour")
 
         app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "EDIT")).firstMatch.tap()
         Touch.assertStepperChanges(
@@ -156,10 +152,10 @@ nonisolated final class GuidedPourOverUITests: XCTestCase {
         let newest = app.buttons.matching(NSPredicate(format: "label CONTAINS[c] %@", "Black Gold")).firstMatch
         XCTAssertTrue(Touch.appears(newest))
         newest.tap()
-        XCTAssertTrue(Touch.appears(app.staticTexts["Pour 3"]), "The brew's detail has no pour rows")
+        XCTAssertTrue(Touch.appears(app.descendants(matching: .any)["Pour 3 row"].firstMatch), "The brew's detail has no pour rows")
         // This brew's times are seconds into the brew; the seeded brew's
         // pours end after a minute, so these rows are the new brew's.
-        let quick = NSPredicate(format: "label MATCHES %@", #"^1:[\d.]+ · ~\d+ g · 0:[0-5]\d$"#)
-        XCTAssertTrue(Touch.wait { app.staticTexts.matching(quick).count >= 4 }, "History does not show a time for the bloom and every pour")
+        let quick = NSPredicate(format: "identifier ENDSWITH ' row' AND value MATCHES %@", #"^1:[\d.]+, about \d+ g, 0:[0-5]\d$"#)
+        XCTAssertTrue(Touch.wait { app.descendants(matching: .any).matching(quick).count >= 4 }, "History does not show a time for the bloom and every pour")
     }
 }

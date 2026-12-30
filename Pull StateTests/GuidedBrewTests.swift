@@ -134,19 +134,19 @@ struct BrewTimelineTests {
         var t = BrewTimeline(method: .pourOver)
         let accepted6 = t.tap(elapsed: 0)
         #expect(accepted6)
-        let accepted7 = t.tap(elapsed: 0.5)
-        #expect(!accepted7)   // within a second of the start
+        let accepted7 = t.tap(elapsed: 0.3)
+        #expect(!accepted7)   // a double tap on the start
         #expect(t.phase == .bloom)
-        let accepted8 = t.tap(elapsed: 1.0)
+        let accepted8 = t.tap(elapsed: BrewDefaults.tapDebounce)
         #expect(accepted8)    // exactly the debounce is accepted
         #expect(t.phase == .pour(0))
-        let accepted9 = t.tap(elapsed: 1.9)
+        let accepted9 = t.tap(elapsed: 0.7)
         #expect(!accepted9)
         let accepted10 = t.tap(elapsed: 0.2)
         #expect(!accepted10)   // a clock running backwards too
         let accepted11 = t.tap(elapsed: 2.0)
         #expect(accepted11)
-        #expect(t.marks == [1.0, 2.0])
+        #expect(t.marks == [0.4, 2.0])
     }
 
     @Test func tapsAfterDoneAreIgnored() {

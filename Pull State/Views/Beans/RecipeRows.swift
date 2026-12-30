@@ -8,7 +8,10 @@ import SwiftUI
 /// everywhere while `Recipe.temp` stays Celsius on disk.
 ///
 /// Read mode renders "—" for nil. Edit mode binds a text field to the optional
-/// value; clearing the field writes nil back (never a default).
+/// value in a `PSValueBox`; clearing the field writes nil back (never a
+/// default). The guided plan (`GuidedPlanSheet`) edits a brew's own values in
+/// the same rows with a `range`: such a value is always there, so an emptied
+/// field keeps it.
 
 /// A text row (the grind setting); nil while empty.
 struct RecipeStringRow: View {
@@ -25,18 +28,26 @@ struct RecipeStringRow: View {
                     get: { value ?? "" },
                     set: { value = $0.isEmpty ? nil : $0 }
                 ))
-                .font(PSFont.mono(13.5, weight: .bold))
+                .font(PSFont.mono(14, weight: .bold))
                 .foregroundStyle(palette.ink)
-                .multilineTextAlignment(.trailing)
-                .padding(.horizontal, 8)
-                .padding(.vertical, 3)
-                .frame(width: 120)
-                .background(palette.accentSoft, in: RoundedRectangle(cornerRadius: 6))
+                .multilineTextAlignment(.center)
+                .modifier(PSValueBox(signs: false))
+                .modifier(RecipeBoxWidth())
                 .accessibilityLabel(label)
             } else {
                 PSValueText(text: (value?.isEmpty == false ? value : nil) ?? "—", fontSize: 13.5)
             }
         }
+    }
+}
+
+/// One width for every recipe row's box, so they line up; narrower only next
+/// to a long label at a large text size.
+private struct RecipeBoxWidth: ViewModifier {
+    func body(content: Content) -> some View {
+        content
+            .frame(maxWidth: PSFont.scaled(120))
+            .layoutPriority(1)
     }
 }
 
@@ -46,18 +57,17 @@ struct RecipeNumberRow: View {
     let unit: String
     @Binding var value: Double?
     let editing: Bool
+    /// Small text under the label.
+    var sublabel: String? = nil
+    var range: ClosedRange<Double>? = nil
+    /// Whole grams with "~", for a weight that is aimed at.
+    var approximate = false
     var last: Bool = false
-    @Environment(\.psPalette) private var palette
 
     var body: some View {
-        PSField(label: label, suffix: editing || value == nil ? nil : unit, last: last) {
+        PSField(label: label, sublabel: sublabel, suffix: editing || value == nil ? nil : unit, last: last) {
             if editing {
-                HStack(spacing: 4) {
-                    RecipeDecimalField(label: label, value: $value)
-                    Text(unit)
-                        .font(PSFont.mono(11))
-                        .foregroundStyle(palette.inkMuted)
-                }
+                RecipeDecimalField(label: label, unit: unit, value: $value, range: range, approximate: approximate)
             } else {
                 PSValueText(text: value.map(PSFmt.number) ?? "—", fontSize: 13.5)
             }
@@ -65,16 +75,14 @@ struct RecipeNumberRow: View {
     }
 }
 
-/// A read-only row whose value is already formatted, for the pour over
-/// stages ("1:6.25 · ~125 g · 0:35" with "starts 0:45" under the label).
+/// A read-only row whose value is already formatted (the pour count).
 struct RecipeTextRow: View {
     let label: String
-    var sublabel: String? = nil
     let text: String
     var last = false
 
     var body: some View {
-        PSField(label: label, sublabel: sublabel, last: last) {
+        PSField(label: label, last: last) {
             PSValueText(text: text, fontSize: 13.5)
         }
     }
@@ -85,7 +93,9 @@ struct RecipeTempRow: View {
     let label: String
     @Binding var value: Double?
     let editing: Bool
-    @Environment(\.psPalette) private var palette
+    /// Celsius.
+    var range: ClosedRange<Double>? = nil
+    var last = false
     @Environment(\.psTempUnit) private var tempUnit
 
     private var displayString: String {
@@ -94,19 +104,16 @@ struct RecipeTempRow: View {
     }
 
     var body: some View {
-        PSField(label: label, suffix: editing ? nil : (value == nil ? nil : tempUnit.label)) {
+        PSField(label: label, suffix: editing ? nil : (value == nil ? nil : tempUnit.label), last: last) {
             if editing {
-                HStack(spacing: 4) {
-                    RecipeDecimalField(
-                        label: label,
-                        value: $value,
-                        toDisplay: { tempUnit.display(celsius: $0) },
-                        fromDisplay: { tempUnit.toCelsius($0) }
-                    )
-                    Text(tempUnit.label)
-                        .font(PSFont.mono(11))
-                        .foregroundStyle(palette.inkMuted)
-                }
+                RecipeDecimalField(
+                    label: label,
+                    unit: tempUnit.label,
+                    value: $value,
+                    range: range.map { tempUnit.display(celsiusRange: $0) },
+                    toDisplay: { tempUnit.display(celsius: $0) },
+                    fromDisplay: { tempUnit.toCelsius($0) }
+                )
             } else {
                 PSValueText(text: displayString, fontSize: 13.5)
             }
@@ -114,56 +121,43 @@ struct RecipeTempRow: View {
     }
 }
 
-/// Shared decimal input for the numeric recipe rows. Owns the raw text while
-/// the field is focused so a half-typed "18." isn't re-rendered as "18" from
-/// the bound `Double`; the text is re-derived from the value on blur. Empty
-/// writes nil; "," is accepted as a decimal separator; unparsable input
-/// leaves the value untouched. Only typing writes: filling the text from the
-/// value (on appear, on blur) never does, because the shown text is rounded
-/// to one decimal (and converted for °F), so writing it back would change a
-/// recipe the user only opened.
+/// Shared decimal input for the numeric recipe rows. Empty writes nil (with
+/// a `range`, the value it opened with); "," is accepted as a decimal
+/// separator; unparsable input leaves the value. Only typing writes: the
+/// shown text is rounded to one decimal (and converted for °F), so writing
+/// it back would change a recipe the user only opened.
 private struct RecipeDecimalField: View {
     /// The row's name, for VoiceOver.
     let label: String
+    let unit: String
     @Binding var value: Double?
+    /// In the shown unit. Typed numbers are kept inside it.
+    var range: ClosedRange<Double>? = nil
+    var approximate = false
     var toDisplay: (Double) -> Double = { $0 }
     var fromDisplay: (Double) -> Double = { $0 }
 
-    @State private var text = ""
-    @FocusState private var focused: Bool
-    @Environment(\.psPalette) private var palette
+    /// The value when the box was opened (`PSValueField`).
+    @State private var opened: Double?
 
-    var body: some View {
-        TextField("—", text: $text)
-            .keyboardType(.decimalPad)
-            .focused($focused)
-            .font(PSFont.mono(13.5, weight: .bold))
-            .foregroundStyle(palette.ink)
-            .multilineTextAlignment(.trailing)
-            .padding(.horizontal, 8)
-            .padding(.vertical, 3)
-            .frame(width: 80)
-            .background(palette.accentSoft, in: RoundedRectangle(cornerRadius: 6))
-            .accessibilityLabel(label)
-            .onAppear { syncFromValue() }
-            .onChange(of: value) { _, _ in
-                if !focused { syncFromValue() }
-            }
-            .onChange(of: focused) { _, isFocused in
-                if !isFocused { syncFromValue() }
-            }
-            .onChange(of: text) { _, raw in
-                guard focused else { return }
-                let trimmed = raw.trimmingCharacters(in: .whitespaces)
-                if trimmed.isEmpty {
-                    value = nil
-                } else if let n = TypedNumber.parse(trimmed) {
-                    value = fromDisplay(n)
-                }
-            }
+    private var text: String {
+        value.map { approximate ? "~" + PSFmt.number($0.rounded()) : PSFmt.number(toDisplay($0)) } ?? ""
     }
 
-    private func syncFromValue() {
-        text = value.map { PSFmt.number(toDisplay($0)) } ?? ""
+    var body: some View {
+        PSValueField(label: label, text: text, unit: unit, onBegin: { opened = value }) { typed in
+            let new = typed.map(read) ?? opened
+            if new != value { value = new }
+        }
+        .modifier(RecipeBoxWidth())
+    }
+
+    private func read(_ typed: String) -> Double? {
+        let t = typed.trimmingCharacters(in: .whitespaces)
+        if let range {
+            return ValueEntryParser.parse(t, range: range, decimals: approximate ? 0 : 1).map(fromDisplay) ?? opened
+        }
+        if t.isEmpty { return nil }
+        return TypedNumber.parse(t).map(fromDisplay) ?? opened
     }
 }

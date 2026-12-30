@@ -24,8 +24,9 @@ import Foundation
 
 nonisolated enum BrewDefaults {
     /// A timer tap closer than this to the previous one (or to the start) is
-    /// ignored, so a double tap can't skip a phase.
-    static let tapDebounce: Double = 1.0
+    /// ignored, so a double tap can't skip a phase. Just longer than a double
+    /// tap, so tapping quickly through the phases on purpose still works.
+    static let tapDebounce: Double = 0.4
     /// Longest typed time accepted, seconds (99:59).
     static let typedTimeLimit: Double = 5999
 

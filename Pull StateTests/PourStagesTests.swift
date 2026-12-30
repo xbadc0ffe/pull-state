@@ -127,8 +127,8 @@ struct PourStagesTests {
         #expect(PourFormat.starts(starter, stage: 0) == nil)
         #expect(PourFormat.starts(starter, stage: 1) == "starts 0:45")
         #expect(PourFormat.starts(starter, stage: 3) == "starts 1:55")
-        #expect(PourFormat.done(starter.finishTime) == "done about 3:15")
-        #expect(PourFormat.done(nil) == nil)
+        #expect(PourFormat.ends(starter.finishTime) == "ends 3:15")
+        #expect(PourFormat.ends(nil) == nil)
     }
 }
 
@@ -248,5 +248,39 @@ struct PourOverRecipeStorageTests {
         // A recipe with pours opens as stored, gaps included.
         let set = PourOverRecipe(stages: PourStages.starter.withPourCount(2))
         #expect(set.openedForEditing == set)
+    }
+
+    // MARK: - The table and the boxes
+
+    @Test func aRecipesTableLeavesBlanksWhereNothingIsSet() {
+        var stages = PourStages.starter
+        let rows = PourTableRow.recipe(stages, dose: 20)
+        #expect(rows.map(\.name) == ["Bloom", "Pour 1", "Pour 2", "Pour 3", "Drain"])
+        #expect(rows[1] == PourTableRow(name: "Pour 1", note: "starts 0:45", ratio: "1:6.25", weight: "~125 g", time: "0:35",
+                                        spoken: "1:6.25, about 125 g, 0:35, starts 0:45"))
+        #expect(rows[4] == PourTableRow(name: "Drain", note: "ends 3:15", time: "0:45", spoken: "0:45, ends 3:15", timeOnly: true))
+
+        stages.setTime(nil, ofPour: 0)
+        stages.drainTime = nil
+        let blank = PourTableRow.recipe(stages, dose: nil)
+        #expect(blank[1].time == nil)
+        #expect(blank[1].weight == nil)
+        #expect(blank[2].note == nil)
+        #expect(blank[4].spoken == "Not used")
+    }
+
+    @Test func boxesReadWhatTheyShow() {
+        #expect(PourStageInput.ratio("1:6.25") == 6.25)
+        #expect(PourStageInput.ratio("6,25") == 6.25)
+        #expect(PourStageInput.ratio("1:") == nil)
+        #expect(PourStageInput.ratio("0") == nil)
+        #expect(PourStageInput.weight("~125 g") == 125)
+        #expect(PourStageInput.weight("124.6") == 125)
+        #expect(PourStageInput.weight("") == nil)
+        #expect(PourStageInput.time("0:35") == .seconds(35))
+        #expect(PourStageInput.time("90") == .seconds(90))
+        #expect(PourStageInput.time("99:00") == .seconds(600))
+        #expect(PourStageInput.time(" ") == .notUsed)
+        #expect(PourStageInput.time("0:75") == .unreadable)
     }
 }

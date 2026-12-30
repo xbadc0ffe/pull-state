@@ -208,25 +208,15 @@ struct PSTypeableValue: View {
     }
 }
 
-/// "Pours − 3 +", the first row of both pour editors. `trailing` leaves room
-/// for a column the rows below have after their +, when there is room.
+/// "Pours − 3 +", the first row of both pour editors.
 struct PourCountRow: View {
     let count: Int
     let inset: CGFloat
-    var trailing: CGFloat = 0
     let remove: () -> Void
     let add: () -> Void
     @Environment(\.psPalette) private var palette
 
     var body: some View {
-        ViewThatFits(in: .horizontal) {
-            row.padding(.trailing, trailing)
-            row
-        }
-        .modifier(PourRowChrome(inset: inset, vertical: 8))
-    }
-
-    private var row: some View {
         HStack(spacing: PourEditor.spacing) {
             Text("Pours")
                 .font(PSFont.body(13, weight: .medium))
@@ -251,6 +241,7 @@ struct PourCountRow: View {
                          enabled: count < PourEditing.countRange.upperBound, action: add)
                 .accessibilityIdentifier("Pours.plus")
         }
+        .modifier(PourRowChrome(inset: inset, vertical: 8))
     }
 }
 

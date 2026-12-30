@@ -115,7 +115,7 @@ struct GuidedFlowTests {
         var f = try atTimer(.pourOver)
         f.tap(elapsed: 0)
         f.tap(elapsed: 45)
-        #expect(f.tap(elapsed: 45.5) == .ignored)
+        #expect(f.tap(elapsed: 45.3) == .ignored)
         #expect(f.step == .pour(0))
         #expect(f.tap(elapsed: 46.1) == .advanced)
         #expect(f.step == .pour(1))
@@ -491,10 +491,12 @@ struct GuidedFlowTests {
         #expect(sections[1].rows.map(\.label) == ["Grind", "Water Temp", "Dose"])
         #expect(sections[1].rows.map(\.value) == ["2.1.0", "96 °C", "20 g"])
         // No totals: the last pour is the total water and the brew's end.
-        #expect(sections[2].rows.map(\.label) == ["Bloom", "Pour 1", "Pour 2", "Pour 3"])
-        #expect(sections[2].rows.map(\.value) == [
-            "1:2 · ~40 g · 0:45", "1:6.25 · ~125 g · 1:21", "1:10.5 · ~210 g · 1:57", "1:15 · ~300 g · 3:24",
-        ])
+        let pours = sections[2].pours
+        #expect(pours.map(\.name) == ["Bloom", "Pour 1", "Pour 2", "Pour 3"])
+        #expect(pours.map(\.ratio) == ["1:2", "1:6.25", "1:10.5", "1:15"])
+        #expect(pours.map(\.weight) == ["~40 g", "~125 g", "~210 g", "~300 g"])
+        #expect(pours.map(\.time) == ["0:45", "1:21", "1:57", "3:24"])
+        #expect(pours[1].spoken == "1:6.25, about 125 g, 1:21")
     }
 
     @Test func espressoReviewShowsThePaperFilterOnlyWhenUsed() throws {

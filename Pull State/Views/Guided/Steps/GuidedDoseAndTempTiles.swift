@@ -1,13 +1,10 @@
 import SwiftUI
 
-/// The dose and water temperature as hold-and-slide tiles side by side, on
-/// Dial In and in the plan editor: the temperature first for pour over, the
-/// dose first for espresso, as each method lists its settings everywhere
-/// (DESIGN.md §5.4). UI tests find them as "<idPrefix>.dose" and
-/// "<idPrefix>.temp".
+/// Dial In's dose and water temperature as hold-and-slide tiles side by
+/// side: the temperature first for pour over, the dose first for espresso,
+/// as each method lists its settings everywhere (DESIGN.md §5.4).
 struct GuidedDoseAndTempTiles: View {
     @Bindable var model: GuidedBrewModel
-    let idPrefix: String
 
     @Environment(\.psTempUnit) private var tempUnit
 
@@ -35,7 +32,7 @@ struct GuidedDoseAndTempTiles: View {
             hint: model.doseHint,
             onAdjusting: model.tileAdjusting
         )
-        .accessibilityIdentifier("\(idPrefix).dose")
+        .accessibilityIdentifier("guided.dial.dose")
     }
 
     private var temp: some View {
@@ -46,6 +43,6 @@ struct GuidedDoseAndTempTiles: View {
             onAdjusting: model.tileAdjusting,
             hint: model.tempHint(unit: tempUnit)
         )
-        .accessibilityIdentifier("\(idPrefix).temp")
+        .accessibilityIdentifier("guided.dial.temp")
     }
 }

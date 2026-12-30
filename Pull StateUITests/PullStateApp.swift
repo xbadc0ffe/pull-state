@@ -58,7 +58,7 @@ enum PullStateApp {
     }
 
     /// Taps the stopwatch until the page `title` shows. The app ignores a tap
-    /// within a second of the previous one, so this keeps tapping instead of
+    /// too soon after the previous one, so this keeps tapping instead of
     /// sleeping; it stops as soon as the page has changed.
     static func tapTimer(until title: String, in app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line) {
         let watch = Touch.element("guided.stopwatch", in: app, file: file, line: line)
@@ -72,10 +72,10 @@ enum PullStateApp {
     }
 
     /// Taps the stopwatch exactly once and waits for the page `title`, for
-    /// tests that count taps. Waits out the app's one-second guard against
+    /// tests that count taps. Waits out the app's short guard against
     /// double taps first, so the tap can't be ignored.
     static func tapTimerOnce(to title: String, in app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line) {
-        Thread.sleep(forTimeInterval: 1.1)
+        Thread.sleep(forTimeInterval: 0.6)
         Touch.element("guided.stopwatch", in: app, file: file, line: line).tap()
         waitForPage(title, in: app, file: file, line: line)
     }

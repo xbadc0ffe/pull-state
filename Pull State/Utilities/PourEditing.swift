@@ -236,15 +236,15 @@ enum PourFormat {
 
     /// A bloom's or pour's values in the one order used everywhere: ratio,
     /// weight, time ("1:6.25 · ~125 g · 1:20"). What isn't recorded, and the
-    /// ratio without a dose, is left out; `empty` when nothing is left.
-    static func stage(weight: Double?, dose: Double?, time: Double?, empty: String = "—") -> String {
+    /// ratio without a dose, is left out; "—" when nothing is left.
+    static func stage(weight: Double?, dose: Double?, time: Double?) -> String {
         var parts: [String] = []
         if let weight {
             if let dose, dose > 0, weight > 0 { parts.append(ratio(weight / dose)) }
             parts.append(grams(weight))
         }
         if let time { parts.append(PSFmt.clock(time)) }
-        return parts.isEmpty ? empty : parts.joined(separator: " · ")
+        return parts.isEmpty ? "—" : parts.joined(separator: " · ")
     }
 
     /// Under the label of an editable reading: "1:6.25 · scale reading", so
@@ -267,9 +267,100 @@ enum PourFormat {
         return stages.start(ofPour: stage - 1).map { "starts \(PSFmt.clock($0))" }
     }
 
-    /// "done about 3:15"; nil when the end isn't known.
-    static func done(_ finish: Double?) -> String? {
-        finish.map { "done about \(PSFmt.clock($0))" }
+    /// "ends 3:15"; nil when the end isn't known.
+    static func ends(_ finish: Double?) -> String? {
+        finish.map { "ends \(PSFmt.clock($0))" }
+    }
+}
+
+/// One bloom, pour or drain of a `PourTable`: its three values as shown, nil
+/// where there is none.
+struct PourTableRow: Equatable {
+    let name: String
+    var note: String? = nil
+    var ratio: String? = nil
+    var weight: String? = nil
+    var time: String? = nil
+    /// The values as one text, for VoiceOver.
+    let spoken: String
+    /// The drain has no water of its own.
+    var timeOnly = false
+
+    /// A brew's bloom and pours; `pours` as `PourEditing.shownTimes` gives
+    /// them, so the last one ends with the brew.
+    static func brew(bloomWater: Double?, bloomTime: Double?, pours: [PourStep], dose: Double) -> [PourTableRow] {
+        func row(_ name: String, _ weight: Double?, _ time: Double?) -> PourTableRow {
+            PourTableRow(
+                name: name,
+                ratio: weight.flatMap { $0 > 0 && dose > 0 ? PourFormat.ratio($0 / dose) : nil },
+                weight: weight.map(PourFormat.grams),
+                time: time.map(PSFmt.clock),
+                spoken: GuidedText.spoken(PourFormat.stage(weight: weight, dose: dose, time: time))
+            )
+        }
+        return [row("Bloom", bloomWater, bloomTime)]
+            + pours.enumerated().map { i, pour in row("Pour \(i + 1)", pour.weight, pour.endTime) }
+    }
+
+    /// A recipe's stages: lengths, with when each starts, and the drain.
+    static func recipe(_ stages: PourStages, dose: Double?) -> [PourTableRow] {
+        func row(_ name: String, _ ratio: Double, _ time: Double?, stage: Int) -> PourTableRow {
+            let note = PourFormat.starts(stages, stage: stage)
+            let values = PourFormat.stage(ratio: ratio, dose: dose, time: time)
+            return PourTableRow(
+                name: name,
+                note: note,
+                ratio: PourFormat.ratio(ratio),
+                weight: dose.flatMap { $0 > 0 ? PourFormat.grams(PourStages.weight(ratio: ratio, dose: $0)) : nil },
+                time: time.map(PSFmt.clock),
+                spoken: GuidedText.spokenValue(GuidedText.spoken(values), hint: note)
+            )
+        }
+        let drain = stages.drainTime.map(PSFmt.clock)
+        let end = PourFormat.ends(stages.finishTime)
+        return [row("Bloom", stages.bloomRatio, stages.bloomTime, stage: 0)]
+            + stages.pours.enumerated().map { i, pour in row("Pour \(i + 1)", pour.ratio, pour.time, stage: i + 1) }
+            + [PourTableRow(name: "Drain", note: end, time: drain, spoken: GuidedText.spokenValue(drain ?? "Not used", hint: end), timeOnly: true)]
+    }
+}
+
+/// Reads what was typed into a `PourStagesEditor` box, which shows its value
+/// as other screens do ("1:6.25", "~125", "0:35"), so those marks may be
+/// left in.
+enum PourStageInput {
+    nonisolated enum Time: Equatable {
+        /// The box was emptied.
+        case notUsed
+        case seconds(Double)
+        case unreadable
+    }
+
+    /// The x of "1:x" or a plain number; nil when unreadable or 0.
+    static func ratio(_ text: String) -> Double? {
+        var t = text.trimmingCharacters(in: .whitespaces)
+        if t.hasPrefix("1:") { t.removeFirst(2) }
+        return positive(t).map(PourStages.rounded)
+    }
+
+    /// Whole grams, as weights are shown; nil when unreadable or 0.
+    static func weight(_ text: String) -> Double? {
+        var t = text.trimmingCharacters(in: .whitespaces)
+        if t.hasPrefix("~") { t.removeFirst() }
+        if t.lowercased().hasSuffix("g") { t.removeLast() }
+        return positive(t).map { $0.rounded() }
+    }
+
+    /// "0:35" or plain seconds, whole and within `stageTimeRange`.
+    static func time(_ text: String) -> Time {
+        let t = text.trimmingCharacters(in: .whitespaces)
+        guard !t.isEmpty else { return .notUsed }
+        guard let seconds = PSFmt.parseDuration(t) else { return .unreadable }
+        let range = BrewDefaults.PourOver.stageTimeRange
+        return .seconds(min(max(seconds.rounded(), range.lowerBound), range.upperBound))
+    }
+
+    private static func positive(_ text: String) -> Double? {
+        TypedNumber.parse(text).flatMap { $0 > 0 ? $0 : nil }
     }
 }
 

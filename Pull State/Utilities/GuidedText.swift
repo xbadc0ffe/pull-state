@@ -13,10 +13,11 @@ struct GuidedReviewRow: Equatable {
     let value: String
 }
 
-/// A titled card of Review rows.
+/// A titled card of Review rows, or the table of pours.
 struct GuidedReviewSection: Equatable {
     let title: String
-    let rows: [GuidedReviewRow]
+    var rows: [GuidedReviewRow] = []
+    var pours: [PourTableRow] = []
 }
 
 /// The names of the gear and bean an entry is saved with; nil is "Not set".
@@ -190,16 +191,8 @@ enum GuidedText {
         let grind = draft.grind.trimmingCharacters(in: .whitespacesAndNewlines)
         switch draft.method {
         case .pourOver:
-            var pours = [GuidedReviewRow(
-                label: "Bloom",
-                value: PourFormat.stage(weight: draft.bloomWater, dose: draft.dose, time: draft.bloomTime, empty: "Not recorded")
-            )]
-            for (i, pour) in draft.pours.enumerated() {
-                pours.append(GuidedReviewRow(
-                    label: "Pour \(i + 1)",
-                    value: PourFormat.stage(weight: pour.weight, dose: draft.dose, time: draft.pourTime(at: i))
-                ))
-            }
+            let timed = draft.pours.indices.map { PourStep(weight: draft.pours[$0].weight, endTime: draft.pourTime(at: $0)) }
+            let pours = PourTableRow.brew(bloomWater: draft.bloomWater, bloomTime: draft.bloomTime, pours: timed, dose: draft.dose)
             return [
                 GuidedReviewSection(title: "Source", rows: [
                     GuidedReviewRow(label: "Brewer", value: source.brewer ?? notSet),
@@ -211,7 +204,7 @@ enum GuidedText {
                     GuidedReviewRow(label: "Water Temp", value: temperature(draft.temp, unit: unit)),
                     GuidedReviewRow(label: "Dose", value: grams(draft.dose)),
                 ]),
-                GuidedReviewSection(title: "Pours", rows: pours),
+                GuidedReviewSection(title: "Pours", pours: pours),
             ]
         case .espresso:
             var pull = [

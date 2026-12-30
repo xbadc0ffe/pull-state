@@ -22,7 +22,7 @@ struct GuidedDialStep: View {
                     // The grind row draws its own divider; alone, it would sit on the card's edge.
                     .padding(.bottom, -0.5)
             }
-            GuidedDoseAndTempTiles(model: model, idPrefix: "guided.dial")
+            GuidedDoseAndTempTiles(model: model)
             if isPourOver {
                 PSCard {
                     StepperValueRow(

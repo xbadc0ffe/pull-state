@@ -35,25 +35,34 @@ struct GuidedSetupStep: View {
     private var plan: some View {
         let stats = GuidedText.planStats(model.draft, unit: tempUnit)
         return Button { editingPlan = true } label: {
-            VStack(alignment: .leading, spacing: 8) {
-                GuidedStatStrip(stats: stats)
-                HStack(spacing: 6) {
-                    Image(systemName: "list.bullet.rectangle")
-                        .font(.system(size: 11, weight: .semibold))
-                    Text(model.recipeLine)
-                        .font(PSFont.body(12, weight: .medium))
-                        .fixedSize(horizontal: false, vertical: true)
-                    Spacer(minLength: 8)
-                    HStack(spacing: 3) {
-                        Text("Edit")
-                            .font(PSFont.body(12, weight: .semibold))
-                        Image(systemName: "chevron.right")
-                            .font(.system(size: 10, weight: .bold))
+            PSCard {
+                VStack(spacing: 0) {
+                    ForEach([0, 2], id: \.self) { first in
+                        HStack(spacing: 0) {
+                            ForEach(Array(stats.dropFirst(first).prefix(2).enumerated()), id: \.offset) { i, stat in
+                                planStat(stat, divided: i > 0)
+                            }
+                        }
+                        Rectangle().fill(palette.line).frame(height: 0.5)
                     }
-                    .foregroundStyle(palette.accentDeep)
+                    HStack(spacing: 8) {
+                        Text(model.recipeLine)
+                            .font(PSFont.body(14, weight: .medium))
+                            .foregroundStyle(palette.inkSoft)
+                            .multilineTextAlignment(.leading)
+                            .fixedSize(horizontal: false, vertical: true)
+                        Spacer(minLength: 8)
+                        HStack(spacing: 4) {
+                            Text("Edit")
+                                .font(PSFont.body(16, weight: .semibold))
+                            Image(systemName: "chevron.right")
+                                .font(.system(size: 13, weight: .bold))
+                        }
+                        .foregroundStyle(palette.accentDeep)
+                    }
+                    .padding(.horizontal, 14)
+                    .padding(.vertical, 14)
                 }
-                .foregroundStyle(palette.inkSoft)
-                .padding(.horizontal, 4)
             }
             .contentShape(Rectangle())
         }
@@ -64,5 +73,29 @@ struct GuidedSetupStep: View {
         .accessibilityHint("Opens the plan to change it for this \(model.method.entryNoun).")
         .accessibilityAddTraits(.isButton)
         .accessibilityIdentifier("guided.plan")
+    }
+
+    /// One of the plan's four numbers, big enough to read at a glance.
+    private func planStat(_ stat: GuidedStat, divided: Bool) -> some View {
+        VStack(spacing: 5) {
+            Text(stat.label.uppercased())
+                .font(PSFont.mono(12, weight: .semibold))
+                .tracking(1.1)
+                .foregroundStyle(palette.inkMuted)
+            Text(stat.value)
+                .font(PSFont.mono(25, weight: .semibold))
+                .monospacedDigit()
+                .foregroundStyle(palette.ink)
+        }
+        .lineLimit(1)
+        .minimumScaleFactor(0.6)
+        .frame(maxWidth: .infinity)
+        .padding(.vertical, 16)
+        .padding(.horizontal, 8)
+        .overlay(alignment: .leading) {
+            if divided {
+                Rectangle().fill(palette.line).frame(width: 0.5).padding(.vertical, 12)
+            }
+        }
     }
 }

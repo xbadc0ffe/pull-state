@@ -42,7 +42,7 @@ nonisolated final class BeansUITests: XCTestCase {
         XCTAssertTrue(Touch.disappears(addPourOver), "\"+ Pour over recipe\" did not open its card")
         let fields = { (label: String) in PullStateApp.last(app.textFields.matching(NSPredicate(format: "label == %@", label))) }
         Touch.assertFieldTakes(fields("Dose"), text: "20")
-        XCTAssertTrue(Touch.appears(app.buttons["Pour 3 ratio.value"]), "The pour over card has no starter pours")
+        XCTAssertTrue(Touch.appears(app.textFields["Pour 3 ratio.value"]), "The pour over card has no starter pours")
 
         app.buttons["Save"].tap()
         XCTAssertTrue(Touch.disappears(app.staticTexts["Add Bean"]), "Save did not close the form")
@@ -131,37 +131,34 @@ nonisolated final class BeansUITests: XCTestCase {
         let weight = Touch.element("Pour 1 weight.value", in: app)
         let time = Touch.element("Pour 1 time.value", in: app)
         Touch.scrollToUpperHalf(ratio, in: app)
-        XCTAssertEqual(Touch.value(of: ratio), "1 to 6.25")
-        Touch.element("Pour 1 ratio.plus", in: app).tap()
-        XCTAssertTrue(Touch.wait { Touch.value(of: ratio) == "1 to 6.5" }, "+ did not raise the ratio: \(Touch.value(of: ratio))")
-        XCTAssertEqual(Touch.number(of: weight), 130)
-        Touch.element("Pour 1 ratio.minus", in: app).tap()
-        XCTAssertTrue(Touch.wait { Touch.value(of: ratio) == "1 to 6.25" }, "− did not lower the ratio")
-        Touch.assertTypedValue(ratio, alertTitle: "Pour 1 ratio", text: "6", expected: "1 to 6", in: app)
-        XCTAssertEqual(Touch.number(of: weight), 120)
-        // A typed weight sets the ratio.
-        Touch.assertTypedValue(weight, alertTitle: "Pour 1 weight", text: "140", expected: "140", in: app)
-        XCTAssertEqual(Touch.value(of: ratio), "1 to 7")
+        XCTAssertEqual(Touch.value(of: ratio), "1:6.25")
+        Touch.assertFieldTakes(ratio, text: "6")
+        XCTAssertEqual(Touch.value(of: weight), "~120")
+        // A typed weight sets the ratio. Its first digits must not pull the
+        // bloom down with them.
+        Touch.assertFieldTakes(weight, text: "140")
+        XCTAssertEqual(Touch.value(of: ratio), "1:7")
+        XCTAssertEqual(Touch.value(of: Touch.element("Bloom ratio.value", in: app)), "1:2")
 
-        // A length moves every later start.
+        // A length moves every later start; an emptied one isn't used.
         let start = Touch.element("Pour 2 note", in: app)
         XCTAssertEqual(start.label, "starts 1:20")
-        Touch.element("Pour 1 time.plus", in: app).tap()
-        XCTAssertTrue(Touch.wait { Touch.number(of: time) == 40 && start.label == "starts 1:25" }, "+ did not make pour 1 longer")
-        Touch.element("Pour 1 time.minus", in: app).tap()
-        XCTAssertTrue(Touch.wait { Touch.number(of: time) == 35 }, "− did not make pour 1 shorter")
-        Touch.assertTypedValue(time, alertTitle: "Pour 1 time", text: "0:50", expected: "50", in: app)
-        XCTAssertEqual(start.label, "starts 1:35")
-        Touch.element("Pour 1 time.clear", in: app).tap()
+        Touch.assertFieldTakes(time, text: "0:50")
+        XCTAssertTrue(Touch.wait { start.label == "starts 1:35" }, start.label)
+        // Away and back, so the tap selects the whole time again.
+        ratio.tap()
+        Touch.assertFieldTakes(time, text: "")
         XCTAssertTrue(Touch.disappears(start), "Pour 2 still has a start after pour 1's time was cleared")
-        Touch.element("Pour 1 time.plus", in: app).tap()
-        XCTAssertTrue(Touch.wait { Touch.number(of: Touch.element("Pour 1 time.value", in: app)) == 35 }, "+ did not bring a time back")
+        // Saved with the keyboard still up.
+        Touch.assertFieldTakes(time, text: "35")
 
         app.buttons["Save pour over recipe"].tap()
         let edit = app.buttons["Edit pour over recipe"]
         XCTAssertTrue(Touch.appears(edit), "Save did not keep the recipe")
-        XCTAssertTrue(app.staticTexts["1:7 · ~140 g · 0:35"].exists, "The recipe does not show pour 1's ratio, weight and time")
+        XCTAssertEqual(Touch.value(of: Touch.element("Pour 1 row", in: app)), "1:7, about 140 g, 0:35, starts 0:45", "The recipe does not show pour 1's ratio, weight and time")
 
+        // The page slides back down with the keyboard.
+        XCTAssertTrue(Touch.disappears(app.keyboards.firstMatch), "Save left the keyboard up")
         edit.tap()
         let remove = app.buttons["Remove recipe"]
         XCTAssertTrue(Touch.appears(remove), "Edit has no Remove recipe")

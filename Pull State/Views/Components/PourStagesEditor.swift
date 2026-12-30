@@ -5,12 +5,12 @@ import SwiftUI
 /// guided brew's plan (`GuidedPlanSheet`) both use it, so stages are edited
 /// the same way everywhere.
 ///
-/// The bloom and each pour take two lines: the ratio (− / + or tap to type)
-/// with the weight it gives at `dose` (tap to type one, which sets the
-/// ratio; "—" without a dose), then when the stage starts and its length.
-/// ✕ makes a length "Not used", + brings a default back. The rules (ratios
-/// in order, starts worked out from the lengths) live in `PourStages`; this
-/// view only lays them out.
+/// Under one heading, the bloom and each pour have a box each for the ratio,
+/// the weight it gives at `dose` (typing one sets the ratio; "—" without a
+/// dose) and the length, with when the stage starts under its name. An
+/// emptied time isn't used. The rules (ratios in order, starts worked out
+/// from the lengths) live in `PourStages`, reading what was typed in
+/// `PourStageInput`; this view only lays them out.
 struct PourStagesEditor: View {
     @Binding var stages: PourStages
     /// For the weights; nil or 0 shows none.
@@ -18,77 +18,62 @@ struct PourStagesEditor: View {
     /// Changes the pour count when the owner of `stages` does that itself
     /// (the guided plan, shared with Dial In); otherwise this editor does.
     var setPourCount: ((Int) -> Void)?
-    /// Horizontal padding inside each row, as in `PourEditor`.
-    var inset: CGFloat = 14
     var last = false
 
     @Environment(\.psPalette) private var palette
+    @State private var countChange = PourStages.CountChange()
+    /// The stages when the box being typed in was opened (`PSValueField`).
+    @State private var opened: PourStages?
+
+    private static let inset: CGFloat = 14
+
     /// Rows count the bloom as 0, pour 1 as 1, and the drain after the last
     /// pour.
-    @State private var countChange = PourStages.CountChange()
-    @State private var typingRatio: Int?
-    @State private var typingWeight: Int?
-    @State private var typingTime: Int?
-
     private var drainRow: Int { stages.pours.count + 1 }
     private var usableDose: Double? { dose.flatMap { $0 > 0 ? $0 : nil } }
-    private var ratioRange: ClosedRange<Double> { BrewDefaults.PourOver.ratioRange }
-    private var timeRange: ClosedRange<Double> { BrewDefaults.PourOver.stageTimeRange }
 
     var body: some View {
         VStack(spacing: 0) {
             PourCountRow(
                 count: stages.pours.count,
-                inset: inset,
-                trailing: PourEditor.valueWidth + PourEditor.spacing,
+                inset: Self.inset,
                 remove: { changeCount(to: stages.pours.count - 1) },
                 add: { changeCount(to: stages.pours.count + 1) }
             )
+            PourColumnsHeader(boxes: true)
+                .padding(.horizontal, Self.inset)
             ForEach(0..<drainRow, id: \.self) { row in
-                stageRow(row)
-            }
-            // The drain is a time alone: one line.
-            VStack(spacing: 0) {
-                ViewThatFits(in: .horizontal) {
-                    timeLine(drainRow, title: "Drain Time")
-                    timeLine(drainRow, title: "Drain Time", stacked: true)
-                }
-            }
-            .modifier(PourRowChrome(inset: inset, vertical: 6, last: last))
-        }
-        .psValueEntry(
-            isPresented: presents($typingRatio),
-            title: typingRatio.map { "\(name($0)) ratio" } ?? "Ratio",
-            unit: "grams of water per gram of coffee",
-            value: Binding(get: { typingRatio.map(ratio) ?? 0 }, set: { if let row = typingRatio { setRatio($0, row) } }),
-            range: ratioRange,
-            decimals: 2
-        )
-        .psValueEntry(
-            isPresented: presents($typingWeight),
-            title: typingWeight.map { "\(name($0)) weight" } ?? "Weight",
-            unit: "g",
-            value: Binding(
-                get: { typingWeight.flatMap(weight) ?? 0 },
-                set: { grams in
-                    if let row = typingWeight, let dose = usableDose, let ratio = PourStages.ratio(weight: grams, dose: dose) {
-                        setRatio(ratio, row)
+                PourColumns(boxes: true) {
+                    PourRowLabel(name: name(row), note: PourFormat.starts(stages, stage: row))
+                } ratio: {
+                    box(row, "ratio", text: PourFormat.ratio(ratio(row))) { typed, stages in
+                        if let ratio = PourStageInput.ratio(typed) { setRatio(ratio, row, in: &stages) }
                     }
+                } weight: {
+                    weightBox(row)
+                } time: {
+                    timeBox(row)
                 }
-            ),
-            range: PourStages.weight(ratio: ratioRange.lowerBound, dose: usableDose ?? 1)...PourStages.weight(ratio: ratioRange.upperBound, dose: usableDose ?? 1),
-            decimals: 0
-        )
-        .psTimeEntry(
-            index: $typingTime,
-            title: { "\(name($0)) time" },
-            time: time,
-            message: "How long it takes in minutes and seconds, e.g. 0:35.",
-            set: { setTime(min(max($0, timeRange.lowerBound), timeRange.upperBound), $1) }
-        )
+                .modifier(PourRowChrome(inset: Self.inset, vertical: 5))
+            }
+            // The drain is a time alone.
+            PourColumns(boxes: true) {
+                PourRowLabel(name: name(drainRow), note: PourFormat.ends(stages.finishTime))
+            } ratio: {
+                EmptyView()
+            } weight: {
+                EmptyView()
+            } time: {
+                timeBox(drainRow)
+            }
+            .modifier(PourRowChrome(inset: Self.inset, vertical: 5, last: last))
+        }
     }
 
     private func changeCount(to count: Int) {
+        // An open box would write back the stages from before the change.
+        dismissKeyboard()
+        opened = nil
         if let setPourCount {
             setPourCount(count)
         } else {
@@ -96,147 +81,54 @@ struct PourStagesEditor: View {
         }
     }
 
-    // MARK: - Rows
+    // MARK: - Boxes
 
-    @ViewBuilder
-    private func stageRow(_ row: Int) -> some View {
-        ViewThatFits(in: .horizontal) {
-            VStack(spacing: 0) {
-                HStack(spacing: PourEditor.spacing) {
-                    title(name(row))
-                    Spacer(minLength: 4)
-                    ratioStepper(row)
-                    weightButton(row)
-                }
-                timeLine(row)
+    /// `apply` changes the stages as they were when the box was opened;
+    /// typing it can't read leaves them.
+    private func box(
+        _ row: Int, _ value: String, text: String, keyboard: UIKeyboardType = .decimalPad,
+        apply: @escaping (String, inout PourStages) -> Void
+    ) -> some View {
+        PSValueField(
+            label: "\(name(row)) \(value)",
+            text: text,
+            fontSize: 13,
+            keyboard: keyboard,
+            onBegin: { opened = stages },
+            onType: { typed in
+                guard var changed = opened else { return }
+                if let typed { apply(typed, &changed) }
+                if changed != stages { stages = changed }
             }
-            // Large text: the label and the weight get a line of their own.
-            VStack(spacing: 0) {
-                HStack(spacing: PourEditor.spacing) {
-                    title(name(row))
-                    Spacer(minLength: 4)
-                    weightButton(row)
-                }
-                HStack(spacing: PourEditor.spacing) {
-                    Spacer(minLength: 0)
-                    ratioStepper(row)
-                    Color.clear.frame(width: PourEditor.valueWidth, height: 1)
-                }
-                timeLine(row, stacked: true)
-            }
-        }
-        .modifier(PourRowChrome(inset: inset, vertical: 4))
-    }
-
-    /// When the stage starts, then its length. In columns under the ratio
-    /// stepper, with ✕ under the weight; `stacked` puts the text on its own
-    /// line.
-    @ViewBuilder
-    private func timeLine(_ row: Int, title: String? = nil, stacked: Bool = false) -> some View {
-        if stacked {
-            VStack(alignment: .leading, spacing: 0) {
-                timeText(row, title: title)
-                HStack(spacing: PourEditor.spacing) {
-                    Spacer(minLength: 0)
-                    timeStepper(row)
-                }
-            }
-        } else {
-            HStack(spacing: PourEditor.spacing) {
-                timeText(row, title: title)
-                Spacer(minLength: 4)
-                timeStepper(row)
-            }
-        }
-    }
-
-    private func timeText(_ row: Int, title: String?) -> some View {
-        VStack(alignment: .leading, spacing: 1) {
-            if let title { self.title(title) }
-            if let note = row == drainRow ? stages.finishTime.map({ "ends \(PSFmt.clock($0))" }) : PourFormat.starts(stages, stage: row) {
-                Text(note)
-                    .font(PSFont.body(11))
-                    .foregroundStyle(palette.inkMuted)
-                    .lineLimit(1)
-                    .accessibilityIdentifier("\(name(row)) note")
-            }
-        }
-    }
-
-    // MARK: - Controls
-
-    private func ratioStepper(_ row: Int) -> some View {
-        let value = ratio(row)
-        return HStack(spacing: PourEditor.spacing) {
-            PSStepButton("minus", label: "Lower \(name(row)) ratio", enabled: value > ratioRange.lowerBound) { stepRatio(row, by: -1) }
-                .accessibilityIdentifier("\(name(row)) ratio.minus")
-            Button { typingRatio = row } label: { PSTypeableValue(text: PourFormat.ratio(value)) }
-                .buttonStyle(.plain)
-                .accessibilityLabel("\(name(row)) ratio")
-                .accessibilityValue("1 to \(PourFormat.ratioNumber(value))")
-                .accessibilityHint("Type an exact ratio")
-                .accessibilityIdentifier("\(name(row)) ratio.value")
-            PSStepButton("plus", label: "Raise \(name(row)) ratio", enabled: value < ratioRange.upperBound) { stepRatio(row, by: 1) }
-                .accessibilityIdentifier("\(name(row)) ratio.plus")
-        }
+        )
+        .accessibilityIdentifier("\(name(row)) \(value).value")
     }
 
     @ViewBuilder
-    private func weightButton(_ row: Int) -> some View {
-        if let grams = weight(row) {
-            Button { typingWeight = row } label: { PSTypeableValue(text: PourFormat.grams(grams)) }
-                .buttonStyle(.plain)
-                .accessibilityLabel("\(name(row)) weight")
-                .accessibilityValue("about \(PSFmt.number(grams)) grams")
-                .accessibilityHint("Type a weight to set the ratio")
-                .accessibilityIdentifier("\(name(row)) weight.value")
+    private func weightBox(_ row: Int) -> some View {
+        if let dose = usableDose {
+            box(row, "weight", text: "~" + PSFmt.number(PourStages.weight(ratio: ratio(row), dose: dose))) { typed, stages in
+                if let grams = PourStageInput.weight(typed), let ratio = PourStages.ratio(weight: grams, dose: dose) {
+                    setRatio(ratio, row, in: &stages)
+                }
+            }
         } else {
             Text("—")
-                .font(PSFont.mono(15, weight: .semibold))
+                .font(PSFont.mono(14, weight: .semibold))
                 .foregroundStyle(palette.inkMuted)
-                .frame(minWidth: PourEditor.valueWidth)
                 .accessibilityLabel("\(name(row)) weight, needs a dose")
                 .accessibilityIdentifier("\(name(row)) weight.value")
         }
     }
 
-    @ViewBuilder
-    private func timeStepper(_ row: Int) -> some View {
-        let label = "\(name(row)) time"
-        HStack(spacing: PourEditor.spacing) {
-            if let value = time(row) {
-                PSStepButton("minus", label: "Shorter \(label)", enabled: value > timeRange.lowerBound) { stepTime(row, by: -1) }
-                    .accessibilityIdentifier("\(label).minus")
-                Button { typingTime = row } label: { PSTypeableValue(text: PSFmt.clock(value)) }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel(label)
-                    .accessibilityValue(StopwatchGuide.spoken(value))
-                    .accessibilityHint("Type an exact length")
-                    .accessibilityIdentifier("\(label).value")
-                PSStepButton("plus", label: "Longer \(label)", enabled: value < timeRange.upperBound) { stepTime(row, by: 1) }
-                    .accessibilityIdentifier("\(label).plus")
-                PSStepButton("xmark", label: "Don't use \(label)") { setTime(nil, row) }
-                    .accessibilityIdentifier("\(label).clear")
-                    .frame(minWidth: PourEditor.valueWidth)
-            } else {
-                Text("Not used")
-                    .font(PSFont.body(12))
-                    .foregroundStyle(palette.inkMuted)
-                    .lineLimit(1)
-                    .fixedSize()
-                    .accessibilityIdentifier("\(label).value")
-                PSStepButton("plus", label: "Use \(label)") { setTime(defaultTime(row), row) }
-                    .accessibilityIdentifier("\(label).plus")
-                Color.clear.frame(width: PourEditor.valueWidth, height: 1)
+    private func timeBox(_ row: Int) -> some View {
+        box(row, "time", text: time(row).map(PSFmt.clock) ?? "", keyboard: .numbersAndPunctuation) { typed, stages in
+            switch PourStageInput.time(typed) {
+            case .notUsed: setTime(nil, row, in: &stages)
+            case .seconds(let seconds): setTime(seconds, row, in: &stages)
+            case .unreadable: break
             }
         }
-    }
-
-    private func title(_ text: String) -> some View {
-        Text(text)
-            .font(PSFont.body(13, weight: .medium))
-            .foregroundStyle(palette.inkSoft)
-            .lineLimit(1)
     }
 
     // MARK: - Values by row
@@ -250,16 +142,8 @@ struct PourStagesEditor: View {
         return stages.pours.indices.contains(row - 1) ? stages.pours[row - 1].ratio : 0
     }
 
-    private func setRatio(_ ratio: Double, _ row: Int) {
+    private func setRatio(_ ratio: Double, _ row: Int, in stages: inout PourStages) {
         if row == 0 { stages.setBloomRatio(ratio) } else { stages.setRatio(ratio, ofPour: row - 1) }
-    }
-
-    private func stepRatio(_ row: Int, by steps: Int) {
-        setRatio(DragAdjuster.stepped(ratio(row), by: steps, step: BrewDefaults.PourOver.ratioStep, range: ratioRange), row)
-    }
-
-    private func weight(_ row: Int) -> Double? {
-        usableDose.map { PourStages.weight(ratio: ratio(row), dose: $0) }
     }
 
     private func time(_ row: Int) -> Double? {
@@ -268,7 +152,7 @@ struct PourStagesEditor: View {
         return stages.pours.indices.contains(row - 1) ? stages.pours[row - 1].time : nil
     }
 
-    private func setTime(_ time: Double?, _ row: Int) {
+    private func setTime(_ time: Double?, _ row: Int, in stages: inout PourStages) {
         if row == 0 {
             stages.bloomTime = time
         } else if row == drainRow {
@@ -276,19 +160,5 @@ struct PourStagesEditor: View {
         } else {
             stages.setTime(time, ofPour: row - 1)
         }
-    }
-
-    private func stepTime(_ row: Int, by steps: Int) {
-        guard let value = time(row) else { return }
-        setTime(DragAdjuster.stepped(value, by: steps, step: BrewDefaults.PourOver.timeStepperStep, range: timeRange), row)
-    }
-
-    private func defaultTime(_ row: Int) -> Double {
-        if row == 0 { return BrewDefaults.PourOver.bloomTime }
-        return row == drainRow ? BrewDefaults.PourOver.drainTime : BrewDefaults.PourOver.pourLength
-    }
-
-    private func presents(_ row: Binding<Int?>) -> Binding<Bool> {
-        Binding(get: { row.wrappedValue != nil }, set: { if !$0 { row.wrappedValue = nil } })
     }
 }

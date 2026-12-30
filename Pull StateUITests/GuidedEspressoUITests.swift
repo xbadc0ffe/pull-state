@@ -16,12 +16,8 @@ nonisolated final class GuidedEspressoUITests: XCTestCase {
 
         Touch.element("guided.plan", in: app).tap()
         XCTAssertTrue(Touch.appears(app.buttons["plan.done"]), "Tapping the plan did not open its editor")
-        Touch.assertTapOpensEntry(Touch.element("plan.dose", in: app), alertTitle: "Dose", in: app)
-        Touch.assertStepperChanges(
-            minus: Touch.element("Target Yield.minus", in: app),
-            plus: Touch.element("Target Yield.plus", in: app),
-            value: Touch.element("Target Yield.value", in: app)
-        )
+        Touch.assertFieldTakes(app.textFields["Dose"], text: "18")
+        Touch.assertFieldTakes(app.textFields["Target Yield"], text: "40")
         app.buttons["plan.done"].tap()
 
         PullStateApp.next(to: "Dial In", in: app)

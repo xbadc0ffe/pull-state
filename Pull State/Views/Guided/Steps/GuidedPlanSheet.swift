@@ -6,11 +6,10 @@ import SwiftUI
 /// what is set here is what they show and what the stopwatch guides by. The
 /// bean's recipe is never written.
 ///
-/// Pour over: Water temp and Coffee tiles, then the ratio, weight and time of
-/// the bloom and each pour and the drain time, as in the recipe
-/// (`PourStagesEditor`). Espresso: Dose and Water temp tiles, then the target
-/// yield, whose ratio a later dose change keeps. Changes apply at once; Done
-/// or a swipe down closes.
+/// It looks and works like editing a recipe: the same rows and, for pour
+/// over, the same `PourStagesEditor`. Espresso has a target yield, whose
+/// ratio a later dose change keeps. Changes apply at once; Done or a swipe
+/// down closes.
 struct GuidedPlanSheet: View {
     @Bindable var model: GuidedBrewModel
     let onClose: () -> Void
@@ -28,26 +27,9 @@ struct GuidedPlanSheet: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
                     GuidedLead("For this \(model.method.entryNoun) only. The bean's recipe stays as it is.")
-                    GuidedDoseAndTempTiles(model: model, idPrefix: "plan")
                     PSCard {
                         VStack(spacing: 0) {
-                            if model.method == .pourOver {
-                                PourStagesEditor(stages: $model.planStages, dose: model.draft.dose, setPourCount: model.setPourCount, last: true)
-                            } else {
-                                StepperValueRow(
-                                    label: "Target Yield",
-                                    sublabel: PSFmt.ratio(model.draft.dose > 0 ? model.targetYield / model.draft.dose : 0),
-                                    value: $model.targetYieldValue,
-                                    step: BrewDefaults.Espresso.targetYieldStep,
-                                    range: BrewDefaults.Espresso.yieldRange,
-                                    unit: "g",
-                                    spokenUnit: "grams",
-                                    decimals: 0,
-                                    approximate: true,
-                                    last: true
-                                )
-                                .padding(.horizontal, 14)
-                            }
+                            if model.method == .pourOver { pourOverRows } else { espressoRows }
                         }
                     }
                 }
@@ -56,10 +38,56 @@ struct GuidedPlanSheet: View {
                 .padding(.bottom, 24)
                 .psContentColumn()
             }
-            .scrollDisabled(model.isAdjusting)
+            .scrollDismissesKeyboard(.interactively)
             .scrollBounceBehavior(.basedOnSize)
         }
         .background(palette.page)
-        .interactiveDismissDisabled(model.isAdjusting)
+    }
+
+    @ViewBuilder
+    private var pourOverRows: some View {
+        grindRow
+        tempRow()
+        doseRow(range: BrewDefaults.PourOver.doseRange)
+        PourStagesEditor(stages: $model.planStages, dose: model.draft.dose, setPourCount: model.setPourCount, last: true)
+    }
+
+    @ViewBuilder
+    private var espressoRows: some View {
+        grindRow
+        doseRow(range: BrewDefaults.Espresso.doseRange)
+        RecipeNumberRow(
+            label: "Target Yield",
+            unit: "g",
+            value: always($model.targetYieldValue),
+            editing: true,
+            sublabel: PSFmt.ratio(model.draft.dose > 0 ? model.targetYield / model.draft.dose : 0),
+            range: BrewDefaults.Espresso.yieldRange,
+            approximate: true
+        )
+        tempRow(last: true)
+    }
+
+    private var grindRow: some View {
+        RecipeStringRow(
+            label: "Grind",
+            placeholder: GrindSettingField.placeholder(for: model.method),
+            value: Binding(get: { model.draft.grind }, set: { model.draft.grind = $0 ?? "" }),
+            editing: true
+        )
+    }
+
+    private func doseRow(range: ClosedRange<Double>) -> some View {
+        RecipeNumberRow(label: "Dose", unit: "g", value: always($model.doseValue), editing: true, range: range)
+    }
+
+    private func tempRow(last: Bool = false) -> some View {
+        RecipeTempRow(label: "Water Temp", value: always($model.draft.temp), editing: true, range: BrewDefaults.tempRange, last: last)
+    }
+
+    /// A brew's own value in a recipe row, whose values may be unset; with a
+    /// `range` the row never writes nil.
+    private func always(_ value: Binding<Double>) -> Binding<Double?> {
+        Binding(get: { value.wrappedValue }, set: { if let new = $0 { value.wrappedValue = new } })
     }
 }

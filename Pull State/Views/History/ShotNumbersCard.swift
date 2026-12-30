@@ -4,8 +4,8 @@ import SwiftUI
 ///
 /// Espresso: Dose, Yield (the ratio, with the grams as its suffix), Grind,
 /// Water Temp, both pressures and times, and a "Paper Filter: Yes" row only
-/// when one was used. A brew: Grind, Water Temp, Dose, then the same Bloom
-/// and pour rows as Review ("1:6.25 · ~125 g · 1:20", the last pour's time
+/// when one was used. A brew: Grind, Water Temp, Dose, then the same
+/// table of the bloom and pours as Review (`PourTable`, the last pour's time
 /// being the brew's end); a brew logged before per-pour data shows Water
 /// (the ratio, "~250 g" as suffix), Bloom Water, Bloom Time, Pours and
 /// Total Brew Time instead. Optional values read "—"; water weights
@@ -55,10 +55,7 @@ struct ShotNumbersCard: View {
             row("Pours", shot.pourCount.map(String.init) ?? "—")
             row("Total Brew Time", shot.brewTime.map(PSFmt.clock) ?? "—", last: true)
         } else {
-            row("Bloom", PourFormat.stage(weight: shot.bloomWater, dose: shot.dose, time: shot.bloomTime))
-            ForEach(Array(pours.enumerated()), id: \.offset) { i, pour in
-                row("Pour \(i + 1)", PourFormat.stage(weight: pour.weight, dose: shot.dose, time: pour.endTime), last: i == pours.count - 1)
-            }
+            PourTable(rows: PourTableRow.brew(bloomWater: shot.bloomWater, bloomTime: shot.bloomTime, pours: pours, dose: shot.dose))
         }
     }
 

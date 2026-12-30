@@ -68,10 +68,10 @@ struct EspressoRecipeRows: View {
     }
 }
 
-/// The pour over recipe rows: Grind, Water Temp, Dose, Pours, Bloom, each
-/// pour and Drain Time. A stage reads ratio, weight, length ("1:6.25 ·
-/// ~125 g · 0:35") with when it starts under its label; the weight needs a
-/// dose. Edit mode edits the stages with `PourStagesEditor` and ends with
+/// The pour over recipe rows: Grind, Water Temp, Dose, Pours, then the
+/// bloom, each pour and the drain in columns (`PourTable`): ratio, weight,
+/// length, with when it starts under its name; the weight needs a dose.
+/// Edit mode edits the stages with `PourStagesEditor` and ends with
 /// "Remove recipe", since a recipe can't be emptied row by row. Nothing is
 /// written unless the user edits a row or taps a button, so a nil field
 /// stays nil.
@@ -109,20 +109,7 @@ struct PourOverRecipeRows: View {
     @ViewBuilder
     private func stageRows(_ stages: PourStages) -> some View {
         RecipeTextRow(label: "Pours", text: "\(stages.pours.count)")
-        RecipeTextRow(label: "Bloom", text: PourFormat.stage(ratio: stages.bloomRatio, dose: recipe.dose, time: stages.bloomTime))
-        ForEach(Array(stages.pours.enumerated()), id: \.offset) { i, pour in
-            RecipeTextRow(
-                label: "Pour \(i + 1)",
-                sublabel: PourFormat.starts(stages, stage: i + 1),
-                text: PourFormat.stage(ratio: pour.ratio, dose: recipe.dose, time: pour.time)
-            )
-        }
-        RecipeTextRow(
-            label: "Drain Time",
-            sublabel: PourFormat.done(stages.finishTime),
-            text: stages.drainTime.map(PSFmt.clock) ?? "Not used",
-            last: true
-        )
+        PourTable(rows: PourTableRow.recipe(stages, dose: recipe.dose))
     }
 
     /// A recipe copied from an older bag can have a dose or temperature but

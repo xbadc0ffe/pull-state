@@ -54,6 +54,7 @@ struct GuidedReviewStep: View {
                             }
                             .accessibilityElement(children: .combine)
                         }
+                        if !section.pours.isEmpty { PourTable(rows: section.pours) }
                     }
                 }
             }

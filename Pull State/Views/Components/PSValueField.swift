@@ -48,6 +48,11 @@ struct PSValueField: View {
     /// For VoiceOver.
     let label: String
     let text: String
+    /// For VoiceOver: what the number means ("In grams.").
+    let hint: String
+    /// Shown before the number ("1:"), not part of what is typed, so a
+    /// half-deleted value can't leave it behind as a number.
+    var prefix: String? = nil
     /// Shown after the number ("°C").
     var unit: String? = nil
     var fontSize: CGFloat = 14
@@ -61,8 +66,18 @@ struct PSValueField: View {
     @Environment(\.psPalette) private var palette
 
     var body: some View {
-        HStack(spacing: 4) {
-            field
+        HStack(spacing: prefix == nil ? 4 : 0) {
+            if let prefix {
+                Text(prefix)
+                    .font(PSFont.mono(fontSize, weight: .bold))
+                    .foregroundStyle(palette.ink)
+                    .fixedSize()
+                    .accessibilityHidden(true)
+                // As wide as its number, so the two sit centred together.
+                field.fixedSize()
+            } else {
+                field
+            }
             if let unit {
                 Text(unit)
                     .font(PSFont.mono(11))
@@ -85,6 +100,7 @@ struct PSValueField: View {
             .foregroundStyle(palette.ink)
             .multilineTextAlignment(unit == nil ? .center : .trailing)
             .accessibilityLabel(label)
+            .accessibilityHint(hint)
             .onAppear { draft = text }
             .onChange(of: text) { _, now in
                 if !focused { draft = now }

@@ -25,11 +25,15 @@ nonisolated final class GuidedPourOverUITests: XCTestCase {
         XCTAssertTrue(Touch.appears(app.buttons["plan.done"]), "Tapping the plan did not open its editor")
         // The recipe's own rows and boxes, typed straight into.
         Touch.assertFieldTakes(app.textFields["Water Temp"], text: "94")
+        // Half a temperature isn't one: the 9 of 94 keeps what was there.
         Touch.assertFieldTakes(app.textFields["Dose"], text: "20")
+        Touch.assertFieldTakes(app.textFields["Water Temp"], text: "9")
+        app.textFields["Dose"].tap()
+        XCTAssertTrue(Touch.wait { Touch.value(of: app.textFields["Water Temp"]) == "94" }, "A half-typed temperature was kept")
         // A typed weight is a ratio, so the dose moves it.
         let ratio = Touch.element("Bloom ratio.value", in: app)
         Touch.assertFieldTakes(Touch.element("Bloom weight.value", in: app), text: "60")
-        XCTAssertEqual(Touch.value(of: ratio), "1:3")
+        XCTAssertEqual(Touch.value(of: ratio), "3")
         let time = Touch.element("Bloom time.value", in: app)
         Touch.assertFieldTakes(time, text: "0:50")
         let pours = Touch.element("Pours.value", in: app)

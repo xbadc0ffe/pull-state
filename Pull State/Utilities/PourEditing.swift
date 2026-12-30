@@ -295,7 +295,8 @@ struct PourTableRow: Equatable {
                 ratio: weight.flatMap { $0 > 0 && dose > 0 ? PourFormat.ratio($0 / dose) : nil },
                 weight: weight.map(PourFormat.grams),
                 time: time.map(PSFmt.clock),
-                spoken: GuidedText.spoken(PourFormat.stage(weight: weight, dose: dose, time: time))
+                spoken: weight == nil && time == nil ? "Not recorded"
+                    : GuidedText.spoken(PourFormat.stage(weight: weight, dose: dose, time: time)) + (time == nil ? ", time not recorded" : "")
             )
         }
         return [row("Bloom", bloomWater, bloomTime)]
@@ -325,7 +326,7 @@ struct PourTableRow: Equatable {
 }
 
 /// Reads what was typed into a `PourStagesEditor` box, which shows its value
-/// as other screens do ("1:6.25", "~125", "0:35"), so those marks may be
+/// as other screens do ("6.25" after a fixed "1:", "~125", "0:35"), so those marks may be
 /// left in.
 enum PourStageInput {
     nonisolated enum Time: Equatable {
@@ -335,7 +336,7 @@ enum PourStageInput {
         case unreadable
     }
 
-    /// The x of "1:x" or a plain number; nil when unreadable or 0.
+    /// The x of "1:x", also when "1:" is typed with it; nil when unreadable or 0.
     static func ratio(_ text: String) -> Double? {
         var t = text.trimmingCharacters(in: .whitespaces)
         if t.hasPrefix("1:") { t.removeFirst(2) }
@@ -350,11 +351,13 @@ enum PourStageInput {
         return positive(t).map { $0.rounded() }
     }
 
-    /// "0:35" or plain seconds, whole and within `stageTimeRange`.
+    /// "0:35" or plain seconds, whole and within `stageTimeRange`. What is
+    /// left of a half-deleted "0:35" ("0:", "0") isn't a time; a length of
+    /// zero is "0:00".
     static func time(_ text: String) -> Time {
         let t = text.trimmingCharacters(in: .whitespaces)
         guard !t.isEmpty else { return .notUsed }
-        guard let seconds = PSFmt.parseDuration(t) else { return .unreadable }
+        guard !t.hasSuffix(":"), t != "0", let seconds = PSFmt.parseDuration(t) else { return .unreadable }
         let range = BrewDefaults.PourOver.stageTimeRange
         return .seconds(min(max(seconds.rounded(), range.lowerBound), range.upperBound))
     }

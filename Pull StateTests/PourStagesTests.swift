@@ -269,6 +269,13 @@ struct PourOverRecipeStorageTests {
         #expect(blank[4].spoken == "Not used")
     }
 
+    @Test func aBrewsTableSaysWhatWasNotRecorded() {
+        let rows = PourTableRow.brew(bloomWater: nil, bloomTime: nil, pours: [PourStep(weight: 125)], dose: 20)
+        #expect(rows[0].spoken == "Not recorded")
+        #expect(rows[1].spoken == "1:6.25, about 125 g, time not recorded")
+        #expect(rows[1].time == nil)
+    }
+
     @Test func boxesReadWhatTheyShow() {
         #expect(PourStageInput.ratio("1:6.25") == 6.25)
         #expect(PourStageInput.ratio("6,25") == 6.25)
@@ -282,5 +289,9 @@ struct PourOverRecipeStorageTests {
         #expect(PourStageInput.time("99:00") == .seconds(600))
         #expect(PourStageInput.time(" ") == .notUsed)
         #expect(PourStageInput.time("0:75") == .unreadable)
+        // What backspacing "0:35" passes through.
+        #expect(PourStageInput.time("0:") == .unreadable)
+        #expect(PourStageInput.time("0") == .unreadable)
+        #expect(PourStageInput.time("0:00") == .seconds(0))
     }
 }

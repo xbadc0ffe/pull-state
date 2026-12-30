@@ -46,7 +46,7 @@ struct PourStagesEditor: View {
                 PourColumns(boxes: true) {
                     PourRowLabel(name: name(row), note: PourFormat.starts(stages, stage: row))
                 } ratio: {
-                    box(row, "ratio", text: PourFormat.ratio(ratio(row))) { typed, stages in
+                    box(row, "ratio", hint: "Grams of water per gram of coffee.", text: PourFormat.ratioNumber(ratio(row)), prefix: "1:") { typed, stages in
                         if let ratio = PourStageInput.ratio(typed) { setRatio(ratio, row, in: &stages) }
                     }
                 } weight: {
@@ -86,12 +86,14 @@ struct PourStagesEditor: View {
     /// `apply` changes the stages as they were when the box was opened;
     /// typing it can't read leaves them.
     private func box(
-        _ row: Int, _ value: String, text: String, keyboard: UIKeyboardType = .decimalPad,
+        _ row: Int, _ value: String, hint: String, text: String, prefix: String? = nil, keyboard: UIKeyboardType = .decimalPad,
         apply: @escaping (String, inout PourStages) -> Void
     ) -> some View {
         PSValueField(
             label: "\(name(row)) \(value)",
             text: text,
+            hint: hint,
+            prefix: prefix,
             fontSize: 13,
             keyboard: keyboard,
             onBegin: { opened = stages },
@@ -107,7 +109,7 @@ struct PourStagesEditor: View {
     @ViewBuilder
     private func weightBox(_ row: Int) -> some View {
         if let dose = usableDose {
-            box(row, "weight", text: "~" + PSFmt.number(PourStages.weight(ratio: ratio(row), dose: dose))) { typed, stages in
+            box(row, "weight", hint: "About how many grams. Sets the ratio.", text: "~" + PSFmt.number(PourStages.weight(ratio: ratio(row), dose: dose))) { typed, stages in
                 if let grams = PourStageInput.weight(typed), let ratio = PourStages.ratio(weight: grams, dose: dose) {
                     setRatio(ratio, row, in: &stages)
                 }
@@ -122,7 +124,7 @@ struct PourStagesEditor: View {
     }
 
     private func timeBox(_ row: Int) -> some View {
-        box(row, "time", text: time(row).map(PSFmt.clock) ?? "", keyboard: .numbersAndPunctuation) { typed, stages in
+        box(row, "time", hint: "Minutes and seconds. Empty means not used.", text: time(row).map(PSFmt.clock) ?? "", keyboard: .numbersAndPunctuation) { typed, stages in
             switch PourStageInput.time(typed) {
             case .notUsed: setTime(nil, row, in: &stages)
             case .seconds(let seconds): setTime(seconds, row, in: &stages)

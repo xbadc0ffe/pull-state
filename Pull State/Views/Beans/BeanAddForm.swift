@@ -125,6 +125,7 @@ struct BeanAddForm: View {
                     .psContentColumn()
                 }
                 .scrollIndicators(.hidden)
+                .scrollDismissesKeyboard(.interactively)
             }
         }
         .onChange(of: form.value.name) { _, _ in preloadFromMatchingBeanIfNeeded() }

@@ -147,6 +147,7 @@ struct BeanDetailView: View {
             .psContentColumn()
         }
         .scrollIndicators(.hidden)
+        .scrollDismissesKeyboard(.interactively)
     }
 
     @ViewBuilder

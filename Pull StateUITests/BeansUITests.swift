@@ -131,14 +131,14 @@ nonisolated final class BeansUITests: XCTestCase {
         let weight = Touch.element("Pour 1 weight.value", in: app)
         let time = Touch.element("Pour 1 time.value", in: app)
         Touch.scrollToUpperHalf(ratio, in: app)
-        XCTAssertEqual(Touch.value(of: ratio), "1:6.25")
+        XCTAssertEqual(Touch.value(of: ratio), "6.25")
         Touch.assertFieldTakes(ratio, text: "6")
         XCTAssertEqual(Touch.value(of: weight), "~120")
         // A typed weight sets the ratio. Its first digits must not pull the
         // bloom down with them.
         Touch.assertFieldTakes(weight, text: "140")
-        XCTAssertEqual(Touch.value(of: ratio), "1:7")
-        XCTAssertEqual(Touch.value(of: Touch.element("Bloom ratio.value", in: app)), "1:2")
+        XCTAssertEqual(Touch.value(of: ratio), "7")
+        XCTAssertEqual(Touch.value(of: Touch.element("Bloom ratio.value", in: app)), "2")
 
         // A length moves every later start; an emptied one isn't used.
         let start = Touch.element("Pour 2 note", in: app)
@@ -157,9 +157,12 @@ nonisolated final class BeansUITests: XCTestCase {
         XCTAssertTrue(Touch.appears(edit), "Save did not keep the recipe")
         XCTAssertEqual(Touch.value(of: Touch.element("Pour 1 row", in: app)), "1:7, about 140 g, 0:35, starts 0:45", "The recipe does not show pour 1's ratio, weight and time")
 
-        // The page slides back down with the keyboard.
+        // The page slides back down with the keyboard: tap once it is still.
         XCTAssertTrue(Touch.disappears(app.keyboards.firstMatch), "Save left the keyboard up")
+        Touch.settles(edit)
         edit.tap()
+        // The first tap can be lost after scrolling with the keyboard up (TODO.md).
+        if !Touch.appears(app.buttons["Remove recipe"], timeout: 2) { edit.tap() }
         let remove = app.buttons["Remove recipe"]
         XCTAssertTrue(Touch.appears(remove), "Edit has no Remove recipe")
         Touch.scrollToUpperHalf(remove, in: app)

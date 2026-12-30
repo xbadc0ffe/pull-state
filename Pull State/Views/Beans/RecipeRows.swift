@@ -131,7 +131,8 @@ private struct RecipeDecimalField: View {
     let label: String
     let unit: String
     @Binding var value: Double?
-    /// In the shown unit. Typed numbers are kept inside it.
+    /// In the shown unit. A number outside it isn't taken: it is usually half
+    /// typed (the 9 of 93 °C).
     var range: ClosedRange<Double>? = nil
     var approximate = false
     var toDisplay: (Double) -> Double = { $0 }
@@ -145,7 +146,7 @@ private struct RecipeDecimalField: View {
     }
 
     var body: some View {
-        PSValueField(label: label, text: text, unit: unit, onBegin: { opened = value }) { typed in
+        PSValueField(label: label, text: text, hint: "In \(unit)", unit: unit, onBegin: { opened = value }) { typed in
             let new = typed.map(read) ?? opened
             if new != value { value = new }
         }
@@ -155,6 +156,7 @@ private struct RecipeDecimalField: View {
     private func read(_ typed: String) -> Double? {
         let t = typed.trimmingCharacters(in: .whitespaces)
         if let range {
+            guard let n = TypedNumber.parse(t.hasPrefix("~") ? String(t.dropFirst()) : t), range.contains(n) else { return opened }
             return ValueEntryParser.parse(t, range: range, decimals: approximate ? 0 : 1).map(fromDisplay) ?? opened
         }
         if t.isEmpty { return nil }

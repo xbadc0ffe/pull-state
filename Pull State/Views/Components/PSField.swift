@@ -55,7 +55,7 @@ struct PSField<Content: View>: View {
 }
 
 /// A read-only value in a form row: ink, semibold, monospaced unless
-/// `mono` is off. A long one ("1:6.25 · ~125 g · 0:35" at large text sizes)
+/// `mono` is off. A long one (a bean's name on Review)
 /// shrinks before it is cut off.
 struct PSValueText: View {
     let text: String

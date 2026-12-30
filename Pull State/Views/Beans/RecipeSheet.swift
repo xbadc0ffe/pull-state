@@ -146,6 +146,7 @@ struct RecipeSheet: View {
                 }
             }
             .scrollIndicators(.hidden)
+            .scrollDismissesKeyboard(.interactively)
         }
         .background(palette.surface)
         .psConfirmsDiscard(

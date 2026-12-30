@@ -41,6 +41,18 @@ enum Touch {
         wait { !element.exists }
     }
 
+    /// Waits until `element` has stood still for half a second: a tap on
+    /// something still sliding lands where it was.
+    static func settles(_ element: XCUIElement) {
+        var place = element.frame
+        var since = Date.now
+        wait {
+            let now = element.frame
+            if now != place { (place, since) = (now, .now) }
+            return Date.now.timeIntervalSince(since) > 0.5
+        }
+    }
+
     /// The element with `id`, whatever its type, once it exists.
     static func element(_ id: String, in app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line) -> XCUIElement {
         let e = app.descendants(matching: .any)[id].firstMatch

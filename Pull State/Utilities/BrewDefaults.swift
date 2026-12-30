@@ -95,11 +95,9 @@ nonisolated enum BrewDefaults {
         /// The timer pages' weight tiles move this much per drag step, grams.
         static let weightDragStep: Double = 1
         /// A recipe's or plan's ratios (scale reading / dose): what can be
-        /// set, and one − / + step.
+        /// set.
         static let ratioRange: ClosedRange<Double> = 0.5...40
-        static let ratioStep: Double = 0.25
-        /// The length of a bloom, pour or drain, seconds; steps by
-        /// `timeStepperStep`.
+        /// The length of a bloom, pour or drain, seconds.
         static let stageTimeRange: ClosedRange<Double> = 0...600
         /// − / + on a time row (bloom, each pour), seconds; values snap to
         /// this grid.
@@ -129,9 +127,6 @@ nonisolated enum BrewDefaults {
         static let yieldRange: ClosedRange<Double> = 0...120
         static let yieldSliderRange: ClosedRange<Double> = 7...75
         static let yieldStep: Double = 0.1
-        /// The target yield's − / + step in the guided plan: a target shows
-        /// as whole grams ("~36 g"), so it moves by whole grams.
-        static let targetYieldStep: Double = 1
         /// The pressure sliders' tracks, bar (the input is `pressureRange`).
         static let preInfPressureSliderRange: ClosedRange<Double> = 0...4
         static let pullPressureSliderRange: ClosedRange<Double> = 4...12

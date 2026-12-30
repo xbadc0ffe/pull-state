@@ -22,6 +22,7 @@ nonisolated final class GuidedEspressoUITests: XCTestCase {
 
         PullStateApp.next(to: "Dial In", in: app)
         let dose = Touch.element("guided.dial.dose", in: app)
+        Touch.settles(dose)
         Touch.assertTapOpensEntry(dose, alertTitle: "Dose", in: app)
         Touch.assertHoldDragChanges(dose, direction: .down)
         let temp = Touch.element("guided.dial.temp", in: app)

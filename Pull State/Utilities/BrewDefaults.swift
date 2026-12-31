@@ -57,9 +57,6 @@ nonisolated enum BrewDefaults {
         static let pourRatios: [Double] = [6.25, 10.5, 15]
         static let pourCount = pourRatios.count
         static let pourCountRange: ClosedRange<Int> = 1...6
-        /// `pourCountRange` as a stepper row's range (rows step Doubles).
-        static let pourCountStepperRange: ClosedRange<Double> =
-            Double(pourCountRange.lowerBound)...Double(pourCountRange.upperBound)
 
         /// `n` brought into `pourCountRange`.
         static func clampedPourCount(_ n: Int) -> Int {
@@ -89,9 +86,11 @@ nonisolated enum BrewDefaults {
         /// Bloom water and pour weights (cumulative scale readings), grams.
         static let bloomWaterRange: ClosedRange<Double> = 0...300
         static let pourWeightRange: ClosedRange<Double> = 0...1500
-        /// − / + on a bloom water or pour weight row (Review, Manual Log, brew
-        /// edit, the pour editor), grams; values snap to this grid.
-        static let weightStepperStep: Double = 5
+        /// VoiceOver's swipe on the timer pages' weight tiles, grams; values
+        /// snap to this grid.
+        static let weightVoiceOverStep: Double = 5
+        /// A pour added to a logged brew reads this much above the one before.
+        static let addedPourWeight: Double = 5
         /// The timer pages' weight tiles move this much per drag step, grams.
         static let weightDragStep: Double = 1
         /// A recipe's or plan's ratios (scale reading / dose): what can be
@@ -99,13 +98,9 @@ nonisolated enum BrewDefaults {
         static let ratioRange: ClosedRange<Double> = 0.5...40
         /// The length of a bloom, pour or drain, seconds.
         static let stageTimeRange: ClosedRange<Double> = 0...600
-        /// − / + on a time row (bloom, each pour), seconds; values snap to
-        /// this grid.
-        static let timeStepperStep: Double = 5
-        /// Time rows, seconds from the start: up to 20 minutes. The last
-        /// pour's is the end of the brew.
-        static let bloomTimeRange: ClosedRange<Double> = 5...300
-        static let pourTimeRange: ClosedRange<Double> = 0...1200
+        /// A logged brew's times, seconds from the start. The last pour's is
+        /// the end of the brew.
+        static let pourTimeRange: ClosedRange<Double> = 0...typedTimeLimit
     }
 
     /// The default espresso recipe: 18 g in, 36 g out at 93 °C, 8 s

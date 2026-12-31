@@ -174,10 +174,12 @@ struct BeanDetailView: View {
             .font(PSFont.body(13))
             .foregroundStyle(palette.inkSoft)
             .padding(.top, 4)
-        Text("\(PSFmt.longDate(bean.roastDate)) · \(PSFmt.longDate(bean.purchaseDate))")
-            .font(PSFont.body(11))
-            .foregroundStyle(palette.inkMuted)
-            .padding(.top, 2)
+        // Side by side where they fit, else one under the other.
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: 14) { dates(of: bean) }
+            VStack(alignment: .leading, spacing: 2) { dates(of: bean) }
+        }
+        .padding(.top, 4)
 
         if bean.roastIfSet == nil && bean.processIfSet == nil {
             Text("Roast and process not set yet. Tap Edit to add them.")
@@ -267,6 +269,24 @@ struct BeanDetailView: View {
             .foregroundStyle(palette.inkMuted)
             .frame(maxWidth: .infinity)
             .padding(.top, 18)
+    }
+
+    @ViewBuilder
+    private func dates(of bean: Bean) -> some View {
+        labelledDate("Roasted", bean.roastDate)
+        labelledDate("Purchased", bean.purchaseDate)
+    }
+
+    private func labelledDate(_ label: String, _ date: Date) -> some View {
+        HStack(spacing: 4) {
+            Text(label)
+                .foregroundStyle(palette.inkMuted)
+            Text(PSFmt.longDate(date))
+                .foregroundStyle(palette.inkSoft)
+        }
+        .font(PSFont.body(11))
+        .lineLimit(1)
+        .accessibilityElement(children: .combine)
     }
 
     @ViewBuilder

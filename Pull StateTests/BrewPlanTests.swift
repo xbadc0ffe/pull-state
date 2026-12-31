@@ -116,29 +116,4 @@ struct BrewDefaultsTests {
         #expect(TemperatureUnit.celsius.display(celsiusRange: BrewDefaults.tempSliderRange) == 70...105)
         #expect(TemperatureUnit.fahrenheit.display(celsiusRange: BrewDefaults.tempSliderRange) == 158...221)
     }
-
-    @Test func anUnrecordedBloomWaterStartsAtTheBloomRatioInWholeGrams() {
-        #expect(PourEditing.seedBloomWater(dose: 20) == 40)
-        #expect(PourEditing.seedBloomWater(dose: 18.2) == 36)
-        #expect(PourEditing.seedBloomWater(dose: 0) == BrewDefaults.PourOver.weightStepperStep)
-    }
-
-    /// Manual Log's + and the guided plan suggest the same bloom water.
-    @Test func everyBloomSuggestionAgrees() {
-        for dose in [15.0, 18.2, 21, 22.5] {
-            #expect(PourEditing.seedBloomWater(dose: dose) == PourOverPlan.suggested(recipe: PourOverRecipe(), dose: dose).bloomWater)
-        }
-        #expect(PourEditing.seedBloomWater(dose: 21) == 42)
-    }
-
-    /// Bloom water's − / + snaps to the 5 g grid on every row: the optional
-    /// row (Manual Log, brew edit) steps like Review's `StepperValueRow`.
-    @Test func bloomWaterStepsOnOneGridEverywhere() {
-        let step = BrewDefaults.PourOver.weightStepperStep
-        let range = BrewDefaults.PourOver.bloomWaterRange
-        #expect(DragAdjuster.stepped(37, by: 1, step: step, range: range) == 40)
-        #expect(DragAdjuster.stepped(37, by: -1, step: step, range: range) == 35)
-        #expect(DragAdjuster.stepped(40, by: 1, step: step, range: range) == 45)
-        #expect(DragAdjuster.stepped(298, by: 1, step: step, range: range) == 300)
-    }
 }

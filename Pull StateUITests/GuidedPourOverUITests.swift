@@ -107,7 +107,7 @@ nonisolated final class GuidedPourOverUITests: XCTestCase {
         XCTAssertTrue(Touch.wait { arrow.tap(); return app.staticTexts["Pour 2 of 3"].exists }, "The arrow did not move on")
     }
 
-    /// A whole brew: through the timer to Review (Edit's steppers), Rate
+    /// A whole brew: through the timer to Review (Edit's boxes), Rate
     /// (stars, extraction, strength), Save, and the brew in History with a
     /// time for every pour.
     @MainActor
@@ -134,11 +134,9 @@ nonisolated final class GuidedPourOverUITests: XCTestCase {
         XCTAssertTrue(Touch.wait { app.descendants(matching: .any).matching(timed).count >= 4 }, "Review does not show a time for the bloom and every pour")
 
         app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "EDIT")).firstMatch.tap()
-        Touch.assertStepperChanges(
-            minus: Touch.element("Pour 1.minus", in: app),
-            plus: Touch.element("Pour 1.plus", in: app),
-            value: Touch.element("Pour 1.value", in: app)
-        )
+        XCTAssertFalse(app.buttons["Pours.plus"].exists, "The pour count can't change after the timer")
+        Touch.assertFieldTakes(Touch.element("Pour 1 weight.value", in: app), text: "130")
+        Touch.assertFieldTakes(app.textFields["Dose"], text: "20")
         app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "DONE")).firstMatch.tap()
         app.buttons["SAVE BREW"].tap()
         PullStateApp.waitForPage("Rate", in: app)

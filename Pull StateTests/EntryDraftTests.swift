@@ -127,13 +127,13 @@ struct EntryDraftTests {
     /// end time of its own, whichever way it was typed.
     @Test func theLastPoursTimeIsTheBrewsEnd() {
         var d = EntryDraft.from(plan: PourOverPlan.suggested(recipe: PourOverRecipe()))
-        d.setPourTime(115, at: 1)
-        d.setPourTime(200, at: 2)
+        d.brewPours.setTime(115, row: 2)
+        d.brewPours.setTime(200, row: 3)
         #expect(d.pours.map(\.endTime) == [nil, 115, nil])
         #expect(d.brewTime == 200)
-        d.setPourTime(nil, at: 2)
+        d.brewPours.setTime(nil, row: 3)
         #expect(d.brewTime == nil)
-        d.setPourTime(50, at: 9)
+        d.brewPours.setTime(50, row: 10)
         #expect(d.pours.map(\.endTime) == [nil, 115, nil])
 
         // Pour 3 removed: pour 2's typed time is now what the last row shows,

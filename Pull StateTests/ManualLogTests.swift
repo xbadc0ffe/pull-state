@@ -249,7 +249,7 @@ struct ManualLogPourCountTests {
         let two = ManualLogSheet.changingPourCount(of: draft, to: 2, recipe: PourOverRecipe())
         #expect(two.pours.map(\.endTime) == [80, nil])
         // The last pour's time is the brew's end and stays the last pour's.
-        draft.setPourTime(195, at: 2)
+        draft.brewPours.setTime(195, row: 3)
         draft.pours[1].endTime = 115
         for count in [2, 4] {
             let changed = ManualLogSheet.changingPourCount(of: draft, to: count, recipe: PourOverRecipe())

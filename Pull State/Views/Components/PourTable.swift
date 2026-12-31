@@ -98,6 +98,8 @@ struct PourRowLabel: View {
         }
         .lineLimit(1)
         .minimumScaleFactor(0.8)
+        // Else the last row's name can shrink to a row a hair shorter.
+        .fixedSize(horizontal: false, vertical: true)
     }
 }
 
@@ -105,6 +107,8 @@ struct PourRowLabel: View {
 /// and the recipe cards. The last rows of their card.
 struct PourTable: View {
     let rows: [PourTableRow]
+    /// Shorter rows, among a recipe card's.
+    var compact = false
     @Environment(\.psPalette) private var palette
 
     var body: some View {
@@ -122,7 +126,7 @@ struct PourTable: View {
                     value(row.time)
                 }
                 .frame(minHeight: 30)
-                .modifier(PourRowChrome(inset: 14, vertical: 8, last: i == rows.count - 1))
+                .modifier(PourRowChrome(inset: 14, vertical: compact ? 3 : 8, last: i == rows.count - 1))
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel(row.name)
                 .accessibilityValue(row.spoken)

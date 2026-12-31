@@ -1,6 +1,6 @@
 // PourEditing.swift
 //
-// The rules behind `PourEditor` (brew edit),
+// The rules behind `BrewPoursEditor` (Review, Manual Log, brew edit),
 // the text every screen uses to show pours, and the one rule that keeps pour
 // weights in order (`PourWeights`), as pure functions so they are
 // unit-tested (`PourEditingTests`, `GuidedFlowTests`) and the views stay thin.
@@ -13,21 +13,18 @@ import Foundation
 
 /// How the pour editor changes a list of pours. Weights are cumulative
 /// (bloom included) and stay non-decreasing by the same rule as the guided
-/// flow and Manual Log (`PourWeights`), and a brew's bloom water stays at or
+/// flow (`PourWeights`), and a brew's bloom water stays at or
 /// below pour 1 (the `bloomWater:` variants); recorded end times stay
 /// non-decreasing too, clamped between their recorded neighbours. Every
 /// function returns a new list and leaves the input alone; an index outside
 /// the list changes nothing.
 nonisolated enum PourEditing {
     // The numbers live in `BrewDefaults`; these are short names for them.
-    /// − / + on a pour's weight, grams; values snap to this grid.
-    static let weightStep = BrewDefaults.PourOver.weightStepperStep
-    /// − / + on a pour's end time, seconds; values snap to this grid.
-    static let timeStep = BrewDefaults.PourOver.timeStepperStep
     static let weightRange = BrewDefaults.PourOver.pourWeightRange
     /// End times, seconds from the start.
     static let timeRange = BrewDefaults.PourOver.pourTimeRange
     static let countRange = BrewDefaults.PourOver.pourCountRange
+
     // MARK: - Weights
 
     /// Sets pour `index` to `weight` (kept inside `weightRange`), with the
@@ -46,26 +43,6 @@ nonisolated enum PourEditing {
     static func settingBloomWater(_ grams: Double?, in pours: [PourStep]) -> [PourStep] {
         guard let grams else { return pours }
         return PourWeights.setting(bloomWater: grams, pours: pours)
-    }
-
-    /// The first value + gives an unrecorded bloom water (Manual Log, brew
-    /// edit): dose × `BrewDefaults.PourOver.bloomRatio` in whole grams, as the
-    /// guided plan suggests (`PourOverPlan`), at least one step.
-    static func seedBloomWater(dose: Double) -> Double {
-        max(weightStep, (dose * BrewDefaults.PourOver.bloomRatio).rounded())
-    }
-
-    /// − / + on pour `index`: to the next 5 g mark below or above, the
-    /// others (and the bloom water) following as in `settingWeight`. Never
-    /// the wrong way (`DragAdjuster.stepped`): a reading outside
-    /// `weightRange` comes into it on a step toward it and stays put on a
-    /// step away.
-    static func steppingWeight(at index: Int, up: Bool, in pours: [PourStep], bloomWater: Double?) -> (bloomWater: Double?, pours: [PourStep]) {
-        guard pours.indices.contains(index) else { return (bloomWater, pours) }
-        let weight = pours[index].weight
-        let next = DragAdjuster.stepped(weight, by: up ? 1 : -1, step: weightStep, range: weightRange)
-        guard next != weight else { return (bloomWater, pours) }
-        return settingWeight(next, at: index, in: pours, bloomWater: bloomWater)
     }
 
     // MARK: - Times
@@ -97,14 +74,6 @@ nonisolated enum PourEditing {
         return (out, finish)
     }
 
-    /// − / + on a brew's pour time, the last pour's being the brew's end.
-    static func steppingTime(at index: Int, up: Bool, in pours: [PourStep], brewTime: Double?) -> (pours: [PourStep], brewTime: Double?) {
-        let shown = shownTimes(pours, brewTime: brewTime)
-        let stepped = steppingTime(at: index, up: up, in: shown)
-        guard stepped != shown else { return (pours, brewTime) }
-        return settingTime(stepped[index].endTime, at: index, in: pours, brewTime: brewTime)
-    }
-
     /// What pour `index` may end at: from the nearest recorded time before it
     /// to the nearest recorded time after it (unrecorded pours are skipped).
     static func timeBounds(at index: Int, in pours: [PourStep]) -> ClosedRange<Double> {
@@ -123,31 +92,6 @@ nonisolated enum PourEditing {
         return out
     }
 
-    /// − / + on pour `index`'s time: to the next 5 s mark, inside
-    /// `timeBounds` and never the wrong way, as for weights. A pour without a
-    /// time is left alone (+ on it goes through `seedTime`).
-    static func steppingTime(at index: Int, up: Bool, in pours: [PourStep]) -> [PourStep] {
-        guard pours.indices.contains(index), let time = pours[index].endTime else { return pours }
-        let next = DragAdjuster.stepped(time, by: up ? 1 : -1, step: timeStep, range: timeBounds(at: index, in: pours))
-        guard next != time else { return pours }
-        return settingTime(next, at: index, in: pours)
-    }
-
-    /// The first value + gives an unrecorded pour: the starter's end time for
-    /// this pour (the last one ends once it has drained), but at least one
-    /// step after the last recorded time before it, and never past the next
-    /// recorded one.
-    static func seedTime(at index: Int, in pours: [PourStep]) -> Double {
-        guard pours.indices.contains(index) else { return timeRange.lowerBound }
-        let stages = PourStages.starter.withPourCount(pours.count)
-        let isLast = index == pours.count - 1
-        var seed = (isLast ? stages.finishTime : stages.start(ofPour: index + 1)) ?? timeRange.lowerBound
-        if let before = pours[..<index].compactMap(\.endTime).last {
-            seed = max(seed, before + timeStep)
-        }
-        return clamp(seed, timeBounds(at: index, in: pours))
-    }
-
     // MARK: - Count
 
     /// One more pour, 5 g above the last (the starter's one-pour reading when
@@ -158,7 +102,7 @@ nonisolated enum PourEditing {
         guard let last = pours.last else {
             return [PourStep(weight: PourOverPlan.suggested(recipe: PourOverRecipe(), pourCount: 1).totalWater)]
         }
-        return pours + [PourStep(weight: min(last.weight + weightStep, weightRange.upperBound))]
+        return pours + [PourStep(weight: min(last.weight + BrewDefaults.PourOver.addedPourWeight, weightRange.upperBound))]
     }
 
     /// Drops the last pour; never below one pour.
@@ -247,12 +191,6 @@ enum PourFormat {
         return parts.isEmpty ? "—" : parts.joined(separator: " · ")
     }
 
-    /// Under the label of an editable reading: "1:6.25 · scale reading", so
-    /// the ratio follows the weight and it is clear that readings add up.
-    static func readingNote(weight: Double, dose: Double) -> String {
-        dose > 0 && weight > 0 ? "\(ratio(weight / dose)) · scale reading" : "Scale reading"
-    }
-
     /// A recipe stage: "1:6.25 · ~125 g · 0:35", the time being its length;
     /// no weight without a dose, no time when it isn't used.
     static func stage(ratio r: Double, dose: Double?, time: Double?) -> String {
@@ -325,8 +263,8 @@ struct PourTableRow: Equatable {
     }
 }
 
-/// Reads what was typed into a `PourStagesEditor` box, which shows its value
-/// as other screens do ("6.25" after a fixed "1:", "~125", "0:35"), so those marks may be
+/// Reads what was typed into a box of `PourStagesEditor` or
+/// `BrewPoursEditor`, which shows its value as other screens do ("6.25" after a fixed "1:", "~125", "0:35"), so those marks may be
 /// left in.
 enum PourStageInput {
     nonisolated enum Time: Equatable {
@@ -351,19 +289,83 @@ enum PourStageInput {
         return positive(t).map { $0.rounded() }
     }
 
-    /// "0:35" or plain seconds, whole and within `stageTimeRange`. What is
+    /// "0:35" or plain seconds, whole and within `range`. What is
     /// left of a half-deleted "0:35" ("0:", "0") isn't a time; a length of
     /// zero is "0:00".
-    static func time(_ text: String) -> Time {
+    static func time(_ text: String, range: ClosedRange<Double> = BrewDefaults.PourOver.stageTimeRange) -> Time {
         let t = text.trimmingCharacters(in: .whitespaces)
         guard !t.isEmpty else { return .notUsed }
         guard !t.hasSuffix(":"), t != "0", let seconds = PSFmt.parseDuration(t) else { return .unreadable }
-        let range = BrewDefaults.PourOver.stageTimeRange
         return .seconds(min(max(seconds.rounded(), range.lowerBound), range.upperBound))
     }
 
     private static func positive(_ text: String) -> Double? {
         TypedNumber.parse(text).flatMap { $0 > 0 ? $0 : nil }
+    }
+}
+
+// MARK: - A brew's pours
+
+/// What `BrewPoursEditor` edits: a brew's bloom and pours as they were
+/// brewed. Rows count the bloom as 0 and pour 1 as 1; a row that isn't there
+/// changes nothing. `EntryDraft` and `ShotEditDraft` hand theirs over as
+/// `brewPours`.
+nonisolated struct BrewPours: Equatable {
+    var bloomWater: Double?
+    /// Seconds from the start, as all times here.
+    var bloomTime: Double?
+    var pours: [PourStep]
+    /// The brew's end, which is the last pour's time.
+    var brewTime: Double?
+
+    func weight(row: Int) -> Double? {
+        row == 0 ? bloomWater : pours.indices.contains(row - 1) ? pours[row - 1].weight : nil
+    }
+
+    func time(row: Int) -> Double? {
+        if row == 0 { return bloomTime }
+        let shown = PourEditing.shownTimes(pours, brewTime: brewTime)
+        return shown.indices.contains(row - 1) ? shown[row - 1].endTime : nil
+    }
+
+    /// A corrected scale reading; the others stay in order (`PourWeights`).
+    mutating func setWeight(_ grams: Double, row: Int) {
+        if row == 0 {
+            let range = BrewDefaults.PourOver.bloomWaterRange
+            let grams = min(max(grams, range.lowerBound), range.upperBound)
+            bloomWater = grams
+            pours = PourEditing.settingBloomWater(grams, in: pours)
+        } else {
+            (bloomWater, pours) = PourEditing.settingWeight(grams, at: row - 1, in: pours, bloomWater: bloomWater)
+        }
+    }
+
+    /// The weight that gives `ratio`, finer than it is shown, so the ratio
+    /// reads back as it was typed.
+    mutating func setRatio(_ ratio: Double, row: Int, dose: Double) {
+        guard dose > 0 else { return }
+        setWeight((ratio * dose * 100).rounded() / 100, row: row)
+    }
+
+    /// Only the bloom's can be "not recorded": a pour is its weight.
+    mutating func clearWeight(row: Int) {
+        if row == 0 { bloomWater = nil }
+    }
+
+    /// Nil is "not recorded". A pour's time stays between its recorded
+    /// neighbours.
+    mutating func setTime(_ time: Double?, row: Int) {
+        if row == 0 {
+            bloomTime = time
+        } else {
+            (pours, brewTime) = PourEditing.settingTime(time, at: row - 1, in: pours, brewTime: brewTime)
+        }
+    }
+
+    /// One pour more or less, at the end.
+    mutating func setPourCount(_ count: Int) {
+        while pours.count < count, pours.count < PourEditing.countRange.upperBound { pours = PourEditing.appendingPour(to: pours) }
+        while pours.count > count, pours.count > PourEditing.countRange.lowerBound { pours = PourEditing.removingLastPour(from: pours) }
     }
 }
 
@@ -373,7 +375,7 @@ enum PourStageInput {
 /// cumulative (bloom water, then each pour on top), so each is at least the
 /// one before it. A raised reading lifts the later ones that would fall
 /// below it; a lowered one brings down the earlier ones above it. The one
-/// ordering rule for pours: the guided flow, Manual Log, the pour editor
+/// ordering rule for pours: the guided flow, the pours editor
 /// (`PourEditing.settingWeight`) and the ratios of a recipe or plan
 /// (`PourStages`) all use it.
 nonisolated enum PourWeights {

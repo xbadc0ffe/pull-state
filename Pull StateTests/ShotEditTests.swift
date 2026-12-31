@@ -221,10 +221,10 @@ struct ShotEditDraftTests {
         let shot = Shot(method: .pourOver, dose: 20, bloomWater: 40,
                         pours: [PourStep(weight: 60, endTime: nil), PourStep(weight: 300, endTime: nil)])
         var draft = ShotEditDraft(shot: shot)
-        draft.setBloomWater(80)
+        draft.brewPours.setWeight(80, row: 0)
         #expect(draft.bloomWater == 80)
         #expect(draft.pours.map(\.weight) == [80, 300])
-        draft.setBloomWater(nil)
+        draft.brewPours.clearWeight(row: 0)
         #expect(draft.pours.map(\.weight) == [80, 300])
     }
 }
@@ -246,7 +246,7 @@ struct EditSessionTests {
         let shot = Shot(method: .pourOver, dose: 20, water: 300, pourCount: 12)
         var edit = EditSession(ShotEditDraft(shot: shot))
         #expect(!edit.hasChanges)
-        edit.value.setBloomWater(40)
+        edit.value.brewPours.setWeight(40, row: 0)
         #expect(edit.hasChanges)
     }
 

@@ -14,7 +14,7 @@ import SwiftData
 /// `ShotEditDraft`, which loads the entry as stored and writes back only
 /// what changed; with changes, a swipe back (`psConfirmsDiscardOnSwipeBack`)
 /// and Cancel both ask before discarding them. Espresso settings are the rows Manual Log uses
-/// (`EspressoSettingsRows`); a brew's pours use `PourEditor`, and an old brew
+/// (`EspressoSettingsRows`); a brew's pours use `BrewPoursSection`, and an old brew
 /// opens it with pours suggested from its water and pour count, kept only if
 /// the user changes them (`PourEditing.poursToSave`).
 /// Moving a shot off an auto-created "Unknown" bean deletes that bean once it
@@ -358,9 +358,8 @@ struct ShotDetailView: View {
         }
     }
 
-    /// Brew edit: grind, temperature and dose, then the bloom and the pours
-    /// (`PourEditor`; the last pour's time is the brew's end), in the order
-    /// they happen.
+    /// Brew edit: grind, temperature and dose, then the bloom and the pours,
+    /// in the order they happen.
     @ViewBuilder
     private func pourOverEditableCard(_ draft: Binding<ShotEditDraft>) -> some View {
         PSSection("Settings") {
@@ -376,27 +375,12 @@ struct ShotDetailView: View {
                 .padding(.vertical, 4)
             }
         }
-        PSSection("Bloom and pours") {
-            PSCard {
-                VStack(spacing: 0) {
-                    PSOptionalStepperRow(
-                        label: "Bloom Water",
-                        sublabel: draft.wrappedValue.bloomWater.map { PourFormat.ratio(draft.wrappedValue.dose > 0 ? $0 / draft.wrappedValue.dose : 0) },
-                        // Raising it lifts the pours below it, as in logging.
-                        value: Binding(get: { draft.wrappedValue.bloomWater }, set: { draft.wrappedValue.setBloomWater($0) }),
-                        step: BrewDefaults.PourOver.weightStepperStep,
-                        range: BrewDefaults.PourOver.bloomWaterRange, unit: "g", approximate: true,
-                        seed: { PourEditing.seedBloomWater(dose: draft.wrappedValue.dose) }
-                    )
-                    PSOptionalStepperRow(label: "Bloom Time", value: draft.bloomTime, step: BrewDefaults.PourOver.timeStepperStep,
-                                         range: BrewDefaults.PourOver.bloomTimeRange, clock: true,
-                                         seed: { BrewDefaults.PourOver.bloomTime })
-                    PourEditor(pours: draft.pours, brewTime: draft.brewTime,
-                               dose: draft.wrappedValue.dose, bloomWater: draft.bloomWater)
-                }
-                .padding(.horizontal, 14)
-                .padding(.vertical, 4)
-            }
+        VStack(alignment: .leading, spacing: 8) {
+            BrewPoursSection(
+                values: draft.brewPours,
+                dose: draft.wrappedValue.dose,
+                setPourCount: { draft.wrappedValue.brewPours.setPourCount($0) }
+            )
             if !draft.wrappedValue.suggestedPours.isEmpty {
                 Text("This brew has no pour data. The pours shown are a suggestion, kept only if you change them.")
                     .font(PSFont.body(11))

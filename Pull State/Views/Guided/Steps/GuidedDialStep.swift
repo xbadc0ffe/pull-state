@@ -25,17 +25,15 @@ struct GuidedDialStep: View {
             GuidedDoseAndTempTiles(model: model)
             if isPourOver {
                 PSCard {
-                    StepperValueRow(
-                        label: "Pours",
-                        sublabel: GuidedText.pourList(model.draft.pours.map(\.weight)),
-                        value: $model.pourCountValue,
-                        step: 1,
-                        range: BrewDefaults.PourOver.pourCountStepperRange,
-                        spokenUnit: model.draft.pours.count == 1 ? "pour" : "pours",
-                        typeable: false,
-                        last: true
+                    let count = model.draft.pours.count
+                    PourCountRow(
+                        count: count,
+                        inset: 14,
+                        note: GuidedText.pourList(model.draft.pours.map(\.weight)),
+                        last: true,
+                        remove: { model.setPourCount(count - 1) },
+                        add: { model.setPourCount(count + 1) }
                     )
-                    .padding(.horizontal, 14)
                 }
             } else {
                 GuidedFootnote(systemImage: "arrow.down.to.line", text: "Grind into the basket.")

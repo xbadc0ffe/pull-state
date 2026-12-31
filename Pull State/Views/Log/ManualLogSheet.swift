@@ -3,10 +3,11 @@ import SwiftData
 
 /// "Manual Log" on the Log tab: the whole entry as one form in a sheet, for a
 /// shot or brew made without the guided flow. Every time the guided timer
-/// would record is a typed, optional field instead (`TimeEntryRow`).
+/// would record is a typed, optional box instead (`EntryTimeRow`; a brew's in its Pours card,
+/// `BrewPoursSection`).
 ///
-/// Sections: Source (`SourcePickerCard`), Times, Settings, the rating block
-/// (`EntryRatingFields`, stars first), Photo + Date, Notes, Save. The sheet
+/// Sections: Source (`SourcePickerCard`), Times (espresso), Settings, Pours
+/// (pour over), the rating block (`EntryRatingFields`, stars first), Photo + Date, Notes, Save. The sheet
 /// owns one `EntryDraft`; Save hands it to `EntrySaver` (bean-name alert when
 /// no bean exists, then the recipe prompt) and the sheet closes after the
 /// last alert. Save runs once: a second tap while the sheet closes does
@@ -25,7 +26,7 @@ import SwiftData
 /// defaults). Times, the
 /// rating, notes and the photo are never touched by a reload. Pour over
 /// weights are cumulative scale readings shown as "~125 g" and stay in order
-/// as in the guided flow (`EntryDraft.setPourWeight`); changing the pour
+/// as in the guided flow (`BrewPours`); changing the pour
 /// count re-suggests them, and so does changing the dose until a weight has
 /// been set by hand.
 struct ManualLogSheet: View {
@@ -67,8 +68,9 @@ struct ManualLogSheet: View {
                 if selection != nil {
                     VStack(alignment: .leading, spacing: 16) {
                         SourcePickerCard(method: method, selection: selectionBinding, onBeanChange: beanChanged)
-                        timesSection
+                        if method == .espresso { timesSection }
                         settingsSection
+                        if method == .pourOver { poursSection }
                         EntryRatingFields(
                             method: method,
                             rating: $draft.rating,
@@ -88,7 +90,7 @@ struct ManualLogSheet: View {
             }
             .scrollIndicators(.hidden)
             .scrollDismissesKeyboard(.interactively)
-            .simultaneousGesture(TapGesture().onEnded { dismissKeyboard() })
+            .simultaneousGesture(SpatialTapGesture(coordinateSpace: .global).onEnded { dismissKeyboard(tappedAt: $0.location) })
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(palette.page)
@@ -135,28 +137,16 @@ struct ManualLogSheet: View {
 
     // MARK: - Times
 
-    @ViewBuilder
+    /// Espresso; a brew's times are in its Pours card.
     private var timesSection: some View {
         PSSection("Times") {
             PSCard {
                 VStack(spacing: 0) {
-                    switch method {
-                    case .espresso:
-                        TimeEntryRow(label: "Pre-Infusion Time", seconds: $draft.preInfusion)
-                        TimeEntryRow(label: "Pull Time", seconds: $draft.pullTime, last: true)
-                    case .pourOver:
-                        TimeEntryRow(label: "Bloom Time", seconds: $draft.bloomTime, clock: true)
-                        ForEach(draft.pours.indices, id: \.self) { i in
-                            TimeEntryRow(label: "Pour \(i + 1) done", seconds: pourTimeBinding(i), clock: true,
-                                         last: i == draft.pours.count - 1)
-                        }
-                    }
+                    EntryTimeRow(label: "Pre-Infusion Time", seconds: $draft.preInfusion)
+                    EntryTimeRow(label: "Pull Time", seconds: $draft.pullTime, last: true)
                 }
-                .padding(.horizontal, 14)
             }
-            Text(method == .espresso
-                 ? "Optional. Pull time counts from the first drip."
-                 : "Optional. Time from the start, like 3:20.")
+            Text("Optional. Pull time counts from the first drip.")
                 .font(PSFont.body(11))
                 .foregroundStyle(palette.inkMuted)
                 .padding(.horizontal, 4)
@@ -198,85 +188,32 @@ struct ManualLogSheet: View {
         )
     }
 
-    /// Grind, temperature, dose, the pour count, the bloom water and one
-    /// scale weight per pour, each with its ratio to the dose.
     private var pourOverSettings: some View {
         VStack(spacing: 0) {
             GrindSettingField(text: $draft.grind, method: .pourOver)
             TemperatureSliderField(celsius: $draft.temp)
             SliderField(label: "Dose / Coffee", value: $draft.dose, range: BrewDefaults.PourOver.doseSliderRange,
-                        step: BrewDefaults.PourOver.doseStep, unit: "g", decimals: 1, entryRange: BrewDefaults.PourOver.doseRange)
-            StepperValueRow(
-                label: "Pours",
-                value: pourCountBinding,
-                step: 1,
-                range: BrewDefaults.PourOver.pourCountStepperRange,
-                spokenUnit: draft.pours.count == 1 ? "pour" : "pours",
-                typeable: false
-            )
-            PSOptionalStepperRow(
-                label: "Bloom Water",
-                sublabel: draft.bloomWater.map { PourFormat.ratio(draft.dose > 0 ? $0 / draft.dose : 0) },
-                value: Binding(
-                    get: { draft.bloomWater },
-                    set: { newValue in
-                        // Later readings below it rise to it, as in the guided flow.
-                        draft.setBloomWater(newValue)
-                        amountsEdited = true
-                    }
-                ),
-                step: BrewDefaults.PourOver.weightStepperStep,
-                range: BrewDefaults.PourOver.bloomWaterRange,
-                unit: "g",
-                approximate: true,
-                seed: { PourEditing.seedBloomWater(dose: draft.dose) }
-            )
-            ForEach(draft.pours.indices, id: \.self) { i in
-                StepperValueRow(
-                    label: "Pour \(i + 1)",
-                    sublabel: PourFormat.readingNote(weight: draft.pours[i].weight, dose: draft.dose),
-                    value: pourWeightBinding(i),
-                    step: BrewDefaults.PourOver.weightStepperStep,
-                    range: BrewDefaults.PourOver.pourWeightRange,
-                    unit: "g",
-                    spokenUnit: "grams",
-                    approximate: true,
-                    last: i == draft.pours.count - 1
-                )
-            }
+                        step: BrewDefaults.PourOver.doseStep, unit: "g", decimals: 1, last: true,
+                        entryRange: BrewDefaults.PourOver.doseRange)
         }
         .padding(.horizontal, 14)
         .padding(.vertical, 4)
     }
 
-    private var pourCountBinding: Binding<Double> {
-        Binding(
-            get: { Double(draft.pours.count) },
-            set: { newValue in
-                draft = Self.changingPourCount(
-                    of: draft,
-                    to: Int(newValue.rounded()),
-                    recipe: bean?.pourOverRecipe ?? PourOverRecipe()
-                )
-            }
-        )
-    }
-
-    /// The last pour's time is the brew's end (`EntryDraft.setPourTime`).
-    private func pourTimeBinding(_ index: Int) -> Binding<Double?> {
-        Binding(get: { draft.pourTime(at: index) }, set: { draft.setPourTime($0, at: index) })
-    }
-
-    /// Scale readings stay in order, as in the guided flow
-    /// (`EntryDraft.setPourWeight`): a raised reading lifts later ones below
-    /// it, a lowered one brings down earlier ones and the bloom water above it.
-    private func pourWeightBinding(_ index: Int) -> Binding<Double> {
-        Binding(
-            get: { draft.pours.indices.contains(index) ? draft.pours[index].weight : 0 },
-            set: { newValue in
-                guard draft.pours.indices.contains(index) else { return }
-                draft.setPourWeight(newValue, at: index)
-                amountsEdited = true
+    private var poursSection: some View {
+        BrewPoursSection(
+            values: Binding(
+                get: { draft.brewPours },
+                set: { new in
+                    if new.bloomWater != draft.bloomWater || new.pours.map(\.weight) != draft.pours.map(\.weight) {
+                        amountsEdited = true
+                    }
+                    draft.brewPours = new
+                }
+            ),
+            dose: draft.dose,
+            setPourCount: { count in
+                draft = Self.changingPourCount(of: draft, to: count, recipe: bean?.pourOverRecipe ?? PourOverRecipe())
             }
         )
     }

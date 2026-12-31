@@ -215,6 +215,10 @@ struct SpokenSummaryTests {
         let points = [3, 4, 5, 4].enumerated().map { BeanRatingPoint(date: day.addingTimeInterval(Double($0.offset)), rating: $0.element) }
         #expect(RatingChart.spokenSummary(points) == "4 ratings, average 4.0 stars, latest 4 stars")
         #expect(RatingChart.spokenSummary([]) == "No ratings")
+        // Few points use the whole width; ten or more sit one to a slot.
+        #expect(RatingChart.xPositions(count: 1, slotWidth: 30, plotWidth: 300) == [150])
+        #expect(RatingChart.xPositions(count: 3, slotWidth: 30, plotWidth: 300) == [15, 150, 285])
+        #expect(RatingChart.xPositions(count: 12, slotWidth: 30, plotWidth: 360) == (0..<12).map { CGFloat($0) * 30 + 15 })
         #expect(RatingChart.spokenSummary([BeanRatingPoint(date: day, rating: 1)]) == "1 rating, average 1.0 stars, latest 1 star")
     }
 }

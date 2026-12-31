@@ -1,11 +1,9 @@
 import SwiftUI
 
-/// The round − / + / ✕ button of the stepper rows (`StepperValueRow`,
-/// `PSOptionalStepperRow`, `PourEditor`): a 32 pt disc in a 44 pt touch
-/// area, dimmed when it can't step further. One view, so the three rows look
-/// and behave the same; they all lay out as label … − value +.
+/// The round − / + button of the pour count (`PourCountRow`): a 32 pt disc
+/// in a 44 pt touch area, dimmed when it can't step further.
 struct PSStepButton: View {
-    /// An SF Symbol: "minus", "plus" or "xmark".
+    /// An SF Symbol: "minus" or "plus".
     let symbol: String
     /// What VoiceOver says, e.g. "Increase Pours".
     let label: String

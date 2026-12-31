@@ -246,12 +246,12 @@ struct GuidedBrewModelTests {
         m[pourWeight: 0] = 250
         // Kept in order: later readings rise with it.
         #expect(m.draft.pours.map(\.weight) == [250, 250, 300])
-        m[pourTime: 1] = 95
+        m.draft.brewPours.setTime(95, row: 2)
         try #require(m.draft.pours.count == 3)
         #expect(m.draft.pours[1].endTime == 95)
-        m[pourTime: 9] = 10
+        m.draft.brewPours.setTime(10, row: 10)
         #expect(m.draft.pours.count == 3)
-        m.pourCountValue = 2
+        m.setPourCount(2)
         #expect(m.flow.pourCount == 2)
         m.doseValue = 18
         #expect(m.draft.dose == 18)
@@ -277,7 +277,7 @@ struct GuidedBrewModelTests {
     @Test func editingThePlanChangesThisBrewOnly() throws {
         let b = context.insertBean(pourOver: blackGoldPourOver)
         let m = try model(.pourOver)
-        m.pourCountValue = 4
+        m.setPourCount(4)
         m.bloomWaterValue = 50
         m[pourWeight: 3] = 340
         m.doseValue = 22
@@ -295,7 +295,7 @@ struct GuidedBrewModelTests {
 
         // What Dial In and the timed pages read.
         try advance(m) { $0.flow.step == .dial }
-        #expect(m.pourCountValue == 4)
+        #expect(m.draft.pours.count == 4)
         #expect(m.doseValue == 22)
         try toTimer(m)
         m.tapTimer(now: t0)
@@ -434,8 +434,8 @@ struct GuidedBrewModelTests {
         // Corrected on Review: the bloom, pour 2 and the last pour, which is
         // the brew's end.
         m.draft.bloomTime = 40
-        m[pourTime: 1] = 110
-        m[pourTime: 2] = 205
+        m.draft.brewPours.setTime(110, row: 2)
+        m.draft.brewPours.setTime(205, row: 3)
         #expect(m.draft.brewTime == 205)
 
         // Re-stop the clock: only the end is timed again.
@@ -446,10 +446,10 @@ struct GuidedBrewModelTests {
         #expect(m.draft.bloomTime == 40)
         #expect(m.draft.pours.map(\.endTime) == [80, 110, nil])
         #expect(m.draft.brewTime == 232)
-        #expect(m[pourTime: 2] == 232)
+        #expect(m.draft.pourTime(at: 2) == 232)
 
         // Undoing back to pour 2 times it again; pour 1 and the bloom stay.
-        m[pourTime: 0] = 78
+        m.draft.brewPours.setTime(78, row: 1)
         m.back()
         m.undoTap(now: at(240))
         m.undoTap(now: at(241))

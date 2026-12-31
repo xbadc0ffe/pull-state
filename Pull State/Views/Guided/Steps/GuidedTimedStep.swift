@@ -94,7 +94,7 @@ struct GuidedTimedStep: View {
                     decimals: 0,
                     approximate: true,
                     hint: GuidedText.bloomHint(bloomWater: model.draft.bloomWater ?? 0, dose: model.draft.dose),
-                    voiceOverStep: BrewDefaults.PourOver.weightStepperStep,
+                    voiceOverStep: BrewDefaults.PourOver.weightVoiceOverStep,
                     onAdjusting: model.tileAdjusting
                 )
                 .accessibilityIdentifier("guided.timed.bloom")
@@ -108,7 +108,7 @@ struct GuidedTimedStep: View {
                     decimals: 0,
                     approximate: true,
                     hint: GuidedText.pourHint(index: i, bloomWater: model.draft.bloomWater, weights: model.draft.pours.map(\.weight)),
-                    voiceOverStep: BrewDefaults.PourOver.weightStepperStep,
+                    voiceOverStep: BrewDefaults.PourOver.weightVoiceOverStep,
                     onAdjusting: model.tileAdjusting
                 )
                 .accessibilityIdentifier("guided.timed.pour")

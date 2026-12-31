@@ -5,8 +5,8 @@ import SwiftUI
 /// window. Hold and slide up or down to change it (`psDragAdjust`), or tap
 /// to type it (`psValueEntry`). `approximate` shows "~" in front, because
 /// pour weights and the espresso target are aimed at, not measured.
-/// `voiceOverStep` is how far one VoiceOver swipe moves the value (the
-/// matching stepper's step), when the drag step would be too fine.
+/// `voiceOverStep` is how far one VoiceOver swipe moves the value (5 g
+/// for water), when the drag step would be too fine.
 struct PSWeightTile: View {
     let label: String
     @Binding var value: Double

@@ -4,8 +4,8 @@ Pending work and future items only. When an item is built, its details go to [DE
 
 ## Next up
 
-- Bean page: the roast and purchase dates have no labels, the recipe rows are tall, and the rating chart leaves empty space when there are few points.
 - Bean page: after scrolling a long way with the keyboard open and then saving a recipe, the first tap on Edit is ignored (the second works). Seen on the iOS 26.2 simulator, also in 26.3.18; closing the keyboard before saving doesn't help.
+- Shot page: about 1 in 20 runs of `testCancelAndBackSwipe`, a back swipe right after tapping Edit does nothing. 26.3.20 does it too; find out whether a real finger can hit it or only the test's fast swipe.
 
 ## Later
 

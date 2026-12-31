@@ -295,7 +295,7 @@ final class GuidedBrewModel: Identifiable {
         set { setDose(newValue) }
     }
 
-    /// The bloom water as an always-there number, for the tiles and rows.
+    /// The bloom water as an always-there number, for the tiles.
     var bloomWaterValue: Double {
         get { draft.bloomWater ?? 0 }
         set { setBloomWater(newValue) }
@@ -306,19 +306,6 @@ final class GuidedBrewModel: Identifiable {
     subscript(pourWeight index: Int) -> Double {
         get { draft.pours.indices.contains(index) ? draft.pours[index].weight : 0 }
         set { setPourWeight(newValue, at: index) }
-    }
-
-    /// Pour `index`'s recorded end time, typed on Review; the last pour's
-    /// is the brew's end.
-    subscript(pourTime index: Int) -> Double? {
-        get { draft.pourTime(at: index) }
-        set { draft.setPourTime(newValue, at: index) }
-    }
-
-    /// The pour count as a stepper value (Dial In, the plan editor).
-    var pourCountValue: Double {
-        get { Double(flow.pourCount) }
-        set { setPourCount(Int(newValue.rounded())) }
     }
 
     /// The plan's weights at its dose, as the draft's.

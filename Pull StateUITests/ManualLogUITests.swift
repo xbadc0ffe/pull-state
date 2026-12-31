@@ -64,41 +64,44 @@ nonisolated final class ManualLogUITests: XCTestCase {
         XCTAssertTrue(Touch.appears(PullStateApp.card("18 grams in, 44 grams out", in: app)), "The typed yield was not saved")
     }
 
-    /// Pour over: time fields, grind, both sliders, the optional Bloom
-    /// Water row (clear and add back), the Pours stepper (a pour row comes
-    /// and goes), a pour's stepper and typed weight; Save shows the brew.
+    /// Pour over: grind, both sliders, the bloom's boxes (cleared, then set
+    /// by its ratio), the Pours stepper (a pour row comes and goes), a pour's
+    /// typed weight and the times; Save shows the brew.
     @MainActor
     func testPourOverEveryControlThenSave() {
         let app = PullStateApp.launch(pourOver: true)
         PullStateApp.openManualLog(app)
 
-        Touch.assertFieldTakes(app.textFields["Bloom Time"], text: "0:40")
-        Touch.assertFieldTakes(app.textFields["Pour 1 done"], text: "1:20")
-        Touch.assertFieldTakes(app.textFields["Pour 3 done"], text: "3:30")
-        XCTAssertFalse(app.textFields["Total Brew Time"].exists, "The last pour's time is the brew's end")
         Touch.assertFieldTakes(app.textFields["Grind Setting"], text: "2.1.0")
         Touch.assertSliderDrags("Water Temp", in: app)
         Touch.assertSliderDrags("Dose / Coffee", in: app)
         Touch.assertSliderTyped("Dose / Coffee", text: "21", expected: "21.0 g", in: app)
         PullStateApp.closeKeyboard(byTapping: app.staticTexts["Grind Setting"], in: app)
 
-        let bloom = Touch.element("Bloom Water.value", in: app)
-        app.buttons["Bloom Water.clear"].tap()
-        XCTAssertTrue(Touch.wait { Touch.value(of: bloom) == "Not recorded" }, "✕ did not clear Bloom Water")
-        app.buttons["Bloom Water.plus"].tap()
-        XCTAssertTrue(Touch.wait { Touch.value(of: bloom) != "Not recorded" }, "+ did not add Bloom Water back")
-        Touch.assertStepperChanges(minus: app.buttons["Bloom Water.minus"], plus: app.buttons["Bloom Water.plus"], value: bloom)
+        let bloom = Touch.element("Bloom weight.value", in: app)
+        Touch.scrollToUpperHalf(bloom, in: app)
+        Touch.assertFieldTakes(bloom, text: "")
+        Touch.assertFieldTakes(Touch.element("Bloom ratio.value", in: app), text: "2")
+        XCTAssertTrue(Touch.wait { Touch.value(of: bloom) == "~42" }, "The ratio did not set the bloom weight: \(Touch.value(of: bloom))")
+        Touch.assertFieldTakes(Touch.element("Bloom time.value", in: app), text: "0:40")
 
         let pours = Touch.element("Pours.value", in: app)
         app.buttons["Pours.plus"].tap()
-        XCTAssertTrue(Touch.appears(app.buttons["Pour 4.value"]), "+ did not add a pour row")
+        XCTAssertTrue(Touch.appears(app.textFields["Pour 4 weight.value"]), "+ did not add a pour row")
         Touch.assertStepperChanges(minus: app.buttons["Pours.minus"], plus: app.buttons["Pours.plus"], value: pours)
         app.buttons["Pours.minus"].tap()
-        XCTAssertTrue(Touch.disappears(app.buttons["Pour 4.value"]), "− did not remove the pour row")
+        XCTAssertTrue(Touch.disappears(app.textFields["Pour 4 weight.value"]), "− did not remove the pour row")
 
-        let pour1 = Touch.element("Pour 1.value", in: app)
-        Touch.assertStepperChanges(minus: app.buttons["Pour 1.minus"], plus: app.buttons["Pour 1.plus"], value: pour1)
-        Touch.assertTypedValue(pour1, alertTitle: "Pour 1", text: "130", expected: "130", in: app)
+        // The whole box opens for typing, its − sign too, although a tap
+        // elsewhere on this form closes the keyboard.
+        let weight = Touch.element("Pour 1 weight.value", in: app)
+        weight.coordinate(withNormalizedOffset: CGVector(dx: 0, dy: 0.5)).withOffset(CGVector(dx: 4, dy: 0)).tap()
+        XCTAssertTrue(Touch.wait { Touch.hasFocus(weight) }, "A tap on the box's edge did not open it")
+        Touch.assertFieldTakes(weight, text: "130")
+        Touch.assertFieldTakes(Touch.element("Pour 1 time.value", in: app), text: "1:20")
+        Touch.assertFieldTakes(Touch.element("Pour 3 time.value", in: app), text: "3:30")
+        XCTAssertEqual(Touch.value(of: weight), "~130")
+        PullStateApp.closeKeyboard(byTapping: app.staticTexts["Pour 1"], in: app)
 
         // Under the 4-star best brew, so no recipe prompt holds the sheet.
         Touch.assertStarsRate(3, in: app)
@@ -108,6 +111,28 @@ nonisolated final class ManualLogUITests: XCTestCase {
         PullStateApp.openHistory(app)
         let card = PullStateApp.card("pour over, 3 stars, brew time 3:30, 21 grams of coffee", in: app)
         XCTAssertTrue(Touch.appears(card), "History has no card with the entered brew")
+    }
+
+    /// The dose slider suggests new weights while a pour's box is open:
+    /// typing on in the box keeps them.
+    @MainActor
+    func testDoseChangedWithAPourBoxOpen() {
+        let app = PullStateApp.launch(pourOver: true)
+        PullStateApp.openManualLog(app)
+        let time = Touch.element("Bloom time.value", in: app)
+        let weight = Touch.element("Pour 1 weight.value", in: app)
+        Touch.scrollToUpperHalf(time, in: app)
+        XCTAssertEqual(Touch.value(of: weight), "~125")
+        time.tap()
+        XCTAssertTrue(Touch.wait { Touch.hasFocus(time) })
+        let track = Touch.sliderTrack("Dose / Coffee", in: app)
+        let start = track.coordinate(withNormalizedOffset: CGVector(dx: 0.33, dy: 0.5))
+        start.press(forDuration: 0.05, thenDragTo: track.coordinate(withNormalizedOffset: CGVector(dx: 0.7, dy: 0.5)), withVelocity: .slow, thenHoldForDuration: 0.05)
+        let suggested = Touch.waitForValueChange(of: weight, from: "~125")
+        XCTAssertTrue(Touch.hasFocus(time), "The box closed, so this checks nothing")
+        time.typeText("40")
+        XCTAssertTrue(Touch.wait { Touch.value(of: time) == "40" }, Touch.value(of: time))
+        XCTAssertEqual(Touch.value(of: weight), suggested, "Typing a time brought the old weights back")
     }
 
     /// A swipe down closes an untouched Manual Log; once something is

@@ -114,7 +114,7 @@ Pull State/
     │   ├── PSPhotoPicker          PSPhotoSourceMenu and the camera wrapper (§6.7)
     │   ├── PSPhotoCropSheet, PSPhotoThumb, PSEditablePhotoHeader, PSPhotoRow
     │   │                          the photo crop step and photo displays
-    │   ├── EntryRatingFields, PSNotesEditor, PSOptionalStepperRow, PourEditor, PourStagesEditor, PourTable, PSValueField
+    │   ├── EntryRatingFields, PSNotesEditor, BrewPoursEditor, PourStagesEditor, PourTable, PSValueField
     │   │                          the rating block and form rows shared by the entry forms
     │   ├── PSAttentionGlow        the pulse on something still to set up
     │   └── PSSheetEnvironment     .psSheetEnvironment, the environment every sheet re-applies
@@ -124,7 +124,6 @@ Pull State/
     │   ├── EntrySaver             the two-stage save and its alerts
     │   ├── SourcePickerCard       the Source card; SourceSelection (pre-selection)
     │   ├── PickerRow              the inline-expanding picker
-    │   ├── EntryValueRows         StepperValueRow, TimeEntryRow
     │   ├── GrindSettingField      the grind row
     │   ├── SliderField            the slider of Manual Log and Shot edit (§6.7)
     │   └── SettingsRows           EspressoSettingsRows, TemperatureSliderField (Manual Log and Shot edit)
@@ -191,7 +190,7 @@ This is the one home of the code rules; CLAUDE.md repeats only the ones an agent
 
 **Logging**
 - New entries are built with `EntryDraft` and saved through `EntrySaver` (the guided flow and Manual Log alike), so a field can never be stored two ways.
-- Wherever an entry is rated, use `EntryRatingFields` (stars first). The entry forms also share their rows: `PSOptionalStepperRow`, `StepperValueRow`, `GrindSettingField`, `PSPhotoRow`, `PSNotesEditor`.
+- Wherever an entry is rated, use `EntryRatingFields` (stars first). The entry forms also share their rows: `BrewPoursSection`, `EntryTimeRow`, `GrindSettingField`, `PSPhotoRow`, `PSNotesEditor`.
 - Tunable logging numbers (starter recipes, grind placeholders, input ranges and steps, the tap debounce, the stopwatch's green windows) live in `BrewDefaults`, never inline; the feel of the hold-and-slide gesture lives in `DragAdjustTuning`. Starter values are suggestions: they reach a recipe only through a user action (opening an empty pour over recipe for editing and saving it, answering a recipe prompt), never on their own.
 - "~" marks numbers the brewer aims for: every pour over water weight, planned or recorded (bloom water, each pour's scale reading, the total water), the espresso target yield and the Rinse page's kettle temperature. The dose and every recorded espresso number (yield, times, temperature, pressures) never get it. Pour over weights go through `PourFormat` and the `approximate:` option of the tiles and rows (DESIGN.md §3.8).
 - Pour weights, bloom water and a recipe's ratios stay in order under one rule, `PourWeights` (through `EntryDraft.setPourWeight` / `setBloomWater`, `PourEditing` and `PourStages`); don't add a second one.
@@ -208,7 +207,7 @@ This is the one home of the code rules; CLAUDE.md repeats only the ones an agent
 - Strings are English only and written in the code.
 
 **Naming and files**
-- Shared design-system views in `Views/Components/` carry the `PS` prefix (`PSCard`, `PSLabeledField`, `PSFlowLayout`); shared pieces of one feature are named after it (`EntryRatingFields`, `PourEditor`). Exceptions: `IconChip` and `StatCard`.
+- Shared design-system views in `Views/Components/` carry the `PS` prefix (`PSCard`, `PSLabeledField`, `PSFlowLayout`); shared pieces of one feature are named after it (`EntryRatingFields`, `BrewPoursEditor`). Exceptions: `IconChip` and `StatCard`.
 - A file is named after its main type; small companions (`PSNavMetrics`, `PSSection`) may share it. A view used by more than one screen folder lives in `Views/Components/`.
 - Every type has a short doc comment saying why it exists; keep it current when behaviour changes.
 
@@ -306,7 +305,7 @@ Launch arguments (`Utilities/UITestSupport.swift`, compiled into Debug builds on
 | `AboutUITests` | appearance, temperature unit, recipe suggestions, Export, Wipe Data's two asks and full reset |
 | `OnboardingUITests` | fresh install through every step to the Log tab; Skip setup |
 
-To cover a new screen: give each control an `accessibilityIdentifier`, reach the screen through `PullStateApp`, and call the matching `Touch.assert…` for each control. A control with a new kind of touch gets one new `Touch` check, used everywhere that kind appears. Stepper identifiers are `<label>.minus`, `.value`, `.plus` (and `.clear` for optional rows), including the pour editor's `Pours`, `Pour N` and `Pour N time`. A new test in the smoke set goes in the `smoke` list in `scripts/uitest`.
+To cover a new screen: give each control an `accessibilityIdentifier`, reach the screen through `PullStateApp`, and call the matching `Touch.assert…` for each control. A control with a new kind of touch gets one new `Touch` check, used everywhere that kind appears. The pour count's identifiers are `Pours.minus`, `.value`, `.plus`; a pour's boxes are `Pour N ratio.value`, `Pour N weight.value` and `Pour N time.value` (`Bloom …` for the bloom) in every pours editor. A new test in the smoke set goes in the `smoke` list in `scripts/uitest`.
 
 ### 5.4 Testing the tip jar locally
 
@@ -339,7 +338,7 @@ The same callback holds the swipe on a page with unsaved edits (DESIGN.md §2.3)
 
 ### 6.5 Keyboard dismissal (`Utilities/DismissKeyboard.swift`)
 
-`dismissKeyboard()` sends `resignFirstResponder` up the responder chain, closing the keyboard whichever field has it. A logging form has many text fields spread over child views (grind, typed times, slider readouts), and SwiftUI can only unfocus a field through a `FocusState` they would all have to share. Manual Log calls it on a tap anywhere on the form and on Save; the guided sheet calls it when moving to the next page, on Save, on Review's Edit / Done, and when closing.
+`dismissKeyboard()` sends `resignFirstResponder` up the responder chain, closing the keyboard whichever field has it. A logging form has many text fields spread over child views (grind, typed times, slider readouts), and SwiftUI can only unfocus a field through a `FocusState` they would all have to share. Manual Log calls it on Save and, through `dismissKeyboard(tappedAt:)`, on a tap anywhere on the form but in a text field (found by a hit test); the guided sheet calls it when moving to the next page, on Save, on Review's Edit / Done, and when closing.
 
 ### 6.6 Hold-and-slide recogniser (`Utilities/HoldSlideGesture.swift`)
 
@@ -379,12 +378,12 @@ What the app promises is in DESIGN.md §12; these settings and files keep the pr
 | Timer / stopwatch guidance (taps, windows, cue texts, arcs) | `BrewTimeline` in `Utilities/GuidedBrew.swift`, `GuidedCues` and `PourOverSchedule` in `Utilities/GuidedFlow.swift`, the face in `Views/Guided/Inputs/PSStopwatch.swift`, windows in `BrewDefaults` (DESIGN.md §6) |
 | Hold-and-slide tiles, typed values | `Views/Guided/Inputs/DragAdjust.swift` (`DragAdjustTuning` for the feel), the touch itself in `Utilities/HoldSlideGesture.swift` (§6.6), `PSInputTileChrome` and the weight / kettle / gauge tiles, `ValueEntryPrompt.swift` (DESIGN.md §5.3; tests in `GuidedInputTests` and the UI tests) |
 | Starter values and suggested numbers | `Utilities/BrewDefaults.swift` (every tunable number), `Utilities/BrewPlan.swift` (how recipe and starter values combine; DESIGN.md §3.1.4; tests in `BrewPlanTests`) |
-| Manual Log | `Views/Log/ManualLogSheet.swift`, rows in `EntryValueRows.swift` and `SettingsRows.swift` (DESIGN.md §3.1.2) |
+| Manual Log | `Views/Log/ManualLogSheet.swift`, rows in `SettingsRows.swift`, pours in `BrewPoursEditor.swift` (DESIGN.md §3.1.2) |
 | The Log page, choosing Espresso or Pour Over | `Views/Log/LogScreen.swift` (DESIGN.md §2.2, §3.1; tests in `LogTabUITests`) |
 | Source card, which gear and bean are pre-picked | `Views/Log/SourcePickerCard.swift` (`SourceSelection`; DESIGN.md §3.1.3; tests in `SourceSelectionTests`) |
 | Pour over (anything) | DESIGN.md §3.8; `Shot.method` / `pours`, `PourStep`, `PourOverRecipe` (`PourStages`), `PourOverPlan`, `PourOverPromptEvaluator` (in `RecipePromptEvaluator.swift`) |
 | Editing a recipe's pours | `Views/Components/PourStagesEditor.swift`; rules in `Models/PourStages.swift` (tests in `PourStagesTests`; DESIGN.md §3.8, §4.5) |
-| Editing a brew's pours | `Views/Components/PourEditor.swift`; rules and display in `Utilities/PourEditing.swift` (`PourEditing`, `PourFormat`; tests in `PourEditingTests`; DESIGN.md §3.8); the ordering rule is `PourWeights`, in the same file (DESIGN.md §3.1.4) |
+| Editing a brew's pours | `Views/Components/BrewPoursEditor.swift`; rules and display in `Utilities/PourEditing.swift` (`BrewPours`, `PourEditing`, `PourFormat`; tests in `PourEditingTests`; DESIGN.md §3.8); the ordering rule is `PourWeights`, in the same file (DESIGN.md §3.1.4) |
 | Recipe cards and "+ … recipe" buttons | `RecipeCards` in `Utilities/BeanForm.swift`, `Views/Beans/RecipeBlock.swift`, `BeanDetailView`, `BeanAddForm`, `RecipeSheet` (DESIGN.md §3.8; tests in `BeanFormTests`) |
 | Asking before discarding edits | `Utilities/EditSession.swift`, `psConfirmsDiscard` / `psConfirmsDiscardOnSwipeBack` (§6.1, §6.4; DESIGN.md §2.3) |
 | Add a field to a shot | `Models/Shot.swift` (inline default), `Utilities/EntryDraft.swift` (`makeShot`, and `applyRating` if it is rated), the input in Manual Log and the guided page or Review, `Utilities/ShotEditDraft.swift` (Shot edit's load and write-back), `ShotCSV`, DESIGN.md §4.2 |

@@ -30,35 +30,11 @@ struct PourFormatTests {
         #expect(PourFormat.stage(weight: 125, dose: 20, time: nil) == "1:6.25 · ~125 g")
         #expect(PourFormat.stage(weight: nil, dose: 20, time: 45) == "0:45")
         #expect(PourFormat.stage(weight: nil, dose: 20, time: nil) == "—")
-        #expect(PourFormat.readingNote(weight: 125, dose: 20) == "1:6.25 · scale reading")
-        #expect(PourFormat.readingNote(weight: 125, dose: 0) == "Scale reading")
     }
 
 }
 
 struct PourEditingWeightTests {
-    @Test func stepsSnapToTheFiveGramGrid() {
-        func step(_ w: Double, up: Bool) -> Double? {
-            PourEditing.steppingWeight(at: 0, up: up, in: steps([w]), bloomWater: nil).pours.first?.weight
-        }
-        #expect(step(125, up: true) == 130)
-        #expect(step(125, up: false) == 120)
-        #expect(step(127, up: true) == 130)
-        #expect(step(127, up: false) == 125)
-    }
-
-    /// A reading outside the range (0–1500 g) comes in on a step toward it
-    /// and stays on a step away; it never jumps to the far edge.
-    @Test func aStepNeverMovesAReadingTheWrongWay() {
-        let over = steps([1600])
-        #expect(PourEditing.steppingWeight(at: 0, up: true, in: over, bloomWater: nil).pours == over)
-        #expect(PourEditing.steppingWeight(at: 0, up: false, in: over, bloomWater: nil).pours.map(\.weight) == [1500])
-        // A time past its recorded neighbour (out of order in the store).
-        let late = steps([125, 210], [100, 90])
-        #expect(PourEditing.steppingTime(at: 0, up: true, in: late) == late)
-        #expect(PourEditing.steppingTime(at: 0, up: false, in: late).map(\.endTime) == [90, 90])
-    }
-
     @Test func aChangedWeightKeepsTheReadingsInOrder() {
         let pours = steps([125, 210, 300])
         #expect(PourEditing.settingWeight(400, at: 1, in: pours, bloomWater: nil).pours.map(\.weight) == [125, 400, 400])
@@ -75,13 +51,6 @@ struct PourEditingWeightTests {
             let guided = PourWeights.setting(pour: index, to: value, bloomWater: nil, pours: pours).pours
             #expect(editor == guided)
         }
-    }
-
-    @Test func stepButtonsPushTheNeighbours() {
-        #expect(PourEditing.steppingWeight(at: 1, up: true, in: steps([125, 210, 300]), bloomWater: nil).pours.map(\.weight) == [125, 215, 300])
-        #expect(PourEditing.steppingWeight(at: 0, up: false, in: steps([125, 210, 300]), bloomWater: nil).pours.map(\.weight) == [120, 210, 300])
-        #expect(PourEditing.steppingWeight(at: 0, up: true, in: steps([125, 127, 300]), bloomWater: nil).pours.map(\.weight) == [130, 130, 300])
-        #expect(PourEditing.steppingWeight(at: 2, up: false, in: steps([125, 300, 300]), bloomWater: nil).pours.map(\.weight) == [125, 295, 295])
     }
 
     @Test func anEditPutsOutOfOrderDataBackInOrder() {
@@ -110,11 +79,6 @@ struct PourEditingWeightTests {
         #expect(kept.bloomWater == 40)
         #expect(PourEditing.settingWeight(100, at: 0, in: pours, bloomWater: nil).bloomWater == nil)
 
-        // − on pour 1 to the 5 g mark under the bloom water takes it along.
-        let stepped = PourEditing.steppingWeight(at: 0, up: false, in: steps([40, 210, 300]), bloomWater: 40)
-        #expect(stepped.pours.map(\.weight) == [35, 210, 300])
-        #expect(stepped.bloomWater == 35)
-
         for (index, value) in [(0, 20.0), (1, 10), (2, 45), (1, 215)] {
             let editor = PourEditing.settingWeight(value, at: index, in: pours, bloomWater: 40)
             let guided = PourWeights.setting(pour: index, to: value, bloomWater: 40, pours: pours)
@@ -132,6 +96,77 @@ struct PourEditingWeightTests {
     }
 }
 
+/// What the boxes of `BrewPoursEditor` do.
+struct BrewPoursTests {
+    private let brew = BrewPours(bloomWater: 40, bloomTime: 45, pours: steps([125, 210, 300], [80, 115, nil]), brewTime: 200)
+
+    @Test func rowsAreTheBloomThenThePours() {
+        #expect((0...4).map { brew.weight(row: $0) } == [40, 125, 210, 300, nil])
+        #expect((0...4).map { brew.time(row: $0) } == [45, 80, 115, 200, nil])
+    }
+
+    @Test func aTypedWeightKeepsTheReadingsInOrder() {
+        var b = brew
+        b.setWeight(30, row: 1)
+        #expect(b.bloomWater == 30 && b.pours.map(\.weight) == [30, 210, 300])
+        b = brew
+        b.setWeight(150, row: 0)
+        #expect(b.bloomWater == 150 && b.pours.map(\.weight) == [150, 210, 300])
+        b.setWeight(5000, row: 0)
+        #expect(b.bloomWater == BrewDefaults.PourOver.bloomWaterRange.upperBound)
+        b = brew
+        b.setWeight(50, row: 9)
+        #expect(b == brew)
+    }
+
+    /// The ratio reads back as typed, although weights show whole grams.
+    @Test func aTypedRatioSetsTheWeight() {
+        for (ratio, dose) in [(6.25, 20.0), (6.3, 18), (2.5, 17.3), (16.67, 15), (6.25, 5)] {
+            var b = brew
+            b.setRatio(ratio, row: 1, dose: dose)
+            #expect(PourFormat.ratioNumber((b.weight(row: 1) ?? 0) / dose) == PourFormat.ratioNumber(ratio))
+        }
+        var b = brew
+        b.setRatio(6, row: 1, dose: 0)
+        #expect(b == brew)
+    }
+
+    @Test func onlyTheBloomWeightCanBeCleared() {
+        var b = brew
+        b.clearWeight(row: 1)
+        #expect(b == brew)
+        b.clearWeight(row: 0)
+        #expect(b.bloomWater == nil && b.pours == brew.pours)
+    }
+
+    @Test func theLastPoursTimeIsTheBrewsEnd() {
+        var b = brew
+        b.setTime(210, row: 3)
+        #expect(b.brewTime == 210 && b.pours == brew.pours)
+        b.setTime(nil, row: 3)
+        #expect(b.brewTime == nil)
+        b.setTime(nil, row: 0)
+        #expect(b.bloomTime == nil)
+        b.setTime(30, row: 2)
+        #expect(b.time(row: 2) == 80, "Not before pour 1 ended")
+    }
+
+    @Test func thePourCountStaysInItsRange() {
+        var b = brew
+        b.setPourCount(4)
+        #expect(b.pours.map(\.weight) == [125, 210, 300, 305])
+        b.setPourCount(99)
+        #expect(b.pours.count == 6)
+        b.setPourCount(0)
+        #expect(b.pours.count == 1)
+    }
+
+    @Test func timesCanBeLongerThanARecipesStage() {
+        #expect(PourStageInput.time("20:00", range: PourEditing.timeRange) == .seconds(1200))
+        #expect(PourStageInput.time("20:00") == .seconds(BrewDefaults.PourOver.stageTimeRange.upperBound))
+    }
+}
+
 struct PourEditingTimeTests {
     @Test func aTimeIsClampedBetweenTheRecordedNeighbours() {
         let pours = steps([125, 210, 300], [80, nil, 150])
@@ -139,29 +174,12 @@ struct PourEditingTimeTests {
         #expect(PourEditing.settingTime(10, at: 1, in: pours).map(\.endTime) == [80, 80, 150])
         #expect(PourEditing.settingTime(100, at: 1, in: pours).map(\.endTime) == [80, 100, 150])
         // Unrecorded pours in between are skipped.
-        #expect(PourEditing.timeBounds(at: 2, in: steps([1, 2, 3], [80, nil, nil])) == 80...1200)
+        #expect(PourEditing.timeBounds(at: 2, in: steps([1, 2, 3], [80, nil, nil])) == 80...BrewDefaults.typedTimeLimit)
     }
 
     @Test func clearingATimeMakesItUnrecorded() {
         let pours = steps([125, 210], [80, 115])
         #expect(PourEditing.settingTime(nil, at: 1, in: pours).map(\.endTime) == [80, nil])
-    }
-
-    @Test func timeStepsSnapAndLeaveUnrecordedPoursAlone() {
-        let pours = steps([125, 210, 300], [80.3, nil, 150])
-        #expect(PourEditing.steppingTime(at: 0, up: true, in: pours).map(\.endTime) == [85, nil, 150])
-        #expect(PourEditing.steppingTime(at: 0, up: false, in: pours).map(\.endTime) == [80, nil, 150])
-        #expect(PourEditing.steppingTime(at: 1, up: true, in: pours) == pours)
-    }
-
-    @Test func seedTimeFollowsTheDefaultPlanAfterTheLastRecordedTime() {
-        let none = steps([125, 210, 300])
-        #expect(PourEditing.seedTime(at: 0, in: none) == 80)
-        #expect(PourEditing.seedTime(at: 1, in: none) == 115)
-        // The last pour ends once it has drained.
-        #expect(PourEditing.seedTime(at: 2, in: none) == 195)
-        #expect(PourEditing.seedTime(at: 1, in: steps([125, 210, 300], [120, nil, nil])) == 125)
-        #expect(PourEditing.seedTime(at: 1, in: steps([125, 210, 300], [nil, nil, 100])) == 100)
     }
 
     /// The last pour ends when the bed has drained: its row shows and edits
@@ -176,9 +194,6 @@ struct PourEditingTimeTests {
         let moved = PourEditing.settingTime(210, at: 2, in: old, brewTime: 200)
         #expect(moved.pours == old)
         #expect(moved.brewTime == 210)
-        let stepped = PourEditing.steppingTime(at: 2, up: false, in: old, brewTime: 203)
-        #expect(stepped.pours == old)
-        #expect(stepped.brewTime == 200)
 
         // The brew's end is pour 2's bound; an overtaken stored end goes.
         let late = PourEditing.settingTime(400, at: 1, in: old, brewTime: 200)

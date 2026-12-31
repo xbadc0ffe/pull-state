@@ -1,7 +1,7 @@
 import SwiftUI
 
-/// Per-bean rating trend chart shown on the Bean detail. Sized for ten visible
-/// shots; once the bean has more than ten, the plot becomes horizontally
+/// Per-bean rating trend chart shown on the Bean detail. Up to ten shots
+/// spread over the whole width; once the bean has more than ten, the plot becomes horizontally
 /// scrollable and starts scrolled to the trailing edge so the newest pulls
 /// are visible. The line is a Catmull-Rom curve (factor 1/6) that passes
 /// exactly through every point — see DESIGN.md §3.3. VoiceOver reads one
@@ -50,6 +50,14 @@ struct RatingChart: View {
         .accessibilityValue(Self.spokenSummary(points))
     }
 
+    /// The points evenly spaced over the plot, the outer two half a slot from
+    /// its ends (room for their date); a single one in the middle.
+    static func xPositions(count: Int, slotWidth: CGFloat, plotWidth: CGFloat) -> [CGFloat] {
+        guard count > 1 else { return count == 1 ? [plotWidth / 2] : [] }
+        let gap = (plotWidth - slotWidth) / CGFloat(count - 1)
+        return (0..<count).map { slotWidth / 2 + CGFloat($0) * gap }
+    }
+
     /// "5 ratings, average 3.8 stars, latest 4 stars"; points run oldest first.
     static func spokenSummary(_ points: [BeanRatingPoint]) -> String {
         guard let latest = points.last else { return "No ratings" }
@@ -74,9 +82,7 @@ struct RatingChart: View {
 
     @ViewBuilder
     private func plotContent(plotH: CGFloat, slotW: CGFloat, contentPlotW: CGFloat, h: CGFloat) -> some View {
-        let xs: [CGFloat] = points.indices.map { idx in
-            (CGFloat(idx) + 0.5) * slotW
-        }
+        let xs = Self.xPositions(count: points.count, slotWidth: slotW, plotWidth: contentPlotW)
         let ys: [CGFloat] = points.map { p in
             topPad + plotH - (CGFloat(p.rating - 1) / 4.0) * plotH
         }

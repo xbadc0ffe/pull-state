@@ -11,3 +11,15 @@ import UIKit
 func dismissKeyboard() {
     UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
 }
+
+/// Closes the keyboard for a tap at `point` (in the window), unless the tap
+/// was in a text field: there it places the cursor or opens that field.
+func dismissKeyboard(tappedAt point: CGPoint) {
+    let windows = UIApplication.shared.connectedScenes.compactMap { ($0 as? UIWindowScene)?.keyWindow }
+    var view = windows.first?.hitTest(point, with: nil)
+    while let current = view {
+        if current is UITextField || current is UITextView { return }
+        view = current.superview
+    }
+    dismissKeyboard()
+}

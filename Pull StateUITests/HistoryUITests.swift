@@ -40,7 +40,7 @@ nonisolated final class HistoryUITests: XCTestCase {
         XCTAssertTrue(Touch.appears(card), "History does not show the edited shot")
     }
 
-    /// A brew's edit mode: the pour editor's steppers and a typed pour.
+    /// A brew's edit mode: the pour count, the dose and a pour typed in its boxes.
     @MainActor
     func testEditABrewsPours() {
         let app = PullStateApp.launch()
@@ -49,13 +49,16 @@ nonisolated final class HistoryUITests: XCTestCase {
         app.buttons["Edit"].tap()
         XCTAssertTrue(Touch.appears(app.staticTexts["Edit brew"]), "Edit did not open edit mode")
         Touch.assertStepperChanges(minus: app.buttons["Pours.minus"], plus: app.buttons["Pours.plus"], value: Touch.element("Pours.value", in: app))
-        let bloom = Touch.element("Bloom Water.value", in: app)
-        Touch.assertStepperChanges(minus: app.buttons["Bloom Water.minus"], plus: app.buttons["Bloom Water.plus"], value: bloom)
-        let pour2 = Touch.element("Pour 2.value", in: app)
-        Touch.assertTypedValue(pour2, alertTitle: "Pour 2", text: "200", expected: "200", in: app)
+        // Typed before the pours, so the keyboard is down for the slider.
         Touch.assertSliderTyped("Dose / Coffee", text: "22", expected: "22.0 g", in: app)
+        let weight = Touch.element("Pour 2 weight.value", in: app)
+        Touch.assertFieldTakes(weight, text: "220")
+        XCTAssertEqual(Touch.value(of: Touch.element("Pour 2 ratio.value", in: app)), "10")
+        Touch.assertFieldTakes(Touch.element("Pour 2 time.value", in: app), text: "2:05")
+        // Saved with the keyboard still up.
         app.buttons["Save"].tap()
         XCTAssertTrue(Touch.appears(app.staticTexts["Brew detail"]), "Save did not leave edit mode")
+        XCTAssertEqual(Touch.value(of: Touch.element("Pour 2 row", in: app)), "1:10, about 220 g, 2:05")
         app.buttons["Back"].firstMatch.tap()
         XCTAssertTrue(Touch.appears(PullStateApp.card("22 grams of coffee", in: app)), "History does not show the edited brew")
     }

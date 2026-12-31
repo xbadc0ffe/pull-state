@@ -109,7 +109,7 @@ struct PourOverRecipeRows: View {
     @ViewBuilder
     private func stageRows(_ stages: PourStages) -> some View {
         RecipeTextRow(label: "Pours", text: "\(stages.pours.count)")
-        PourTable(rows: PourTableRow.recipe(stages, dose: recipe.dose))
+        PourTable(rows: PourTableRow.recipe(stages, dose: recipe.dose), compact: true)
     }
 
     /// A recipe copied from an older bag can have a dose or temperature but

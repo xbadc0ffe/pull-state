@@ -8,6 +8,8 @@ struct PSField<Content: View>: View {
     /// Small text under the label ("starts 0:45").
     var sublabel: String? = nil
     var suffix: String? = nil
+    /// The recipe cards' shorter rows.
+    var compact = false
     var last: Bool = false
     @ViewBuilder var content: () -> Content
     @Environment(\.psPalette) private var palette
@@ -42,8 +44,8 @@ struct PSField<Content: View>: View {
                 }
             }
             .padding(.horizontal, 14)
-            .padding(.vertical, 12)
-            .frame(minHeight: 50)
+            .padding(.vertical, compact ? 5 : 12)
+            .frame(minHeight: compact ? 36 : 50)
 
             if !last {
                 Rectangle()

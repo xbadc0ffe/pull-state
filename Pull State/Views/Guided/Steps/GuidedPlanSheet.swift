@@ -59,7 +59,7 @@ struct GuidedPlanSheet: View {
         RecipeNumberRow(
             label: "Target Yield",
             unit: "g",
-            value: always($model.targetYieldValue),
+            value: $model.targetYieldValue.recipeValue,
             editing: true,
             sublabel: PSFmt.ratio(model.draft.dose > 0 ? model.targetYield / model.draft.dose : 0),
             range: BrewDefaults.Espresso.yieldRange,
@@ -78,16 +78,10 @@ struct GuidedPlanSheet: View {
     }
 
     private func doseRow(range: ClosedRange<Double>) -> some View {
-        RecipeNumberRow(label: "Dose", unit: "g", value: always($model.doseValue), editing: true, range: range)
+        RecipeNumberRow(label: "Dose", unit: "g", value: $model.doseValue.recipeValue, editing: true, range: range)
     }
 
     private func tempRow(last: Bool = false) -> some View {
-        RecipeTempRow(label: "Water Temp", value: always($model.draft.temp), editing: true, range: BrewDefaults.tempRange, last: last)
-    }
-
-    /// A brew's own value in a recipe row, whose values may be unset; with a
-    /// `range` the row never writes nil.
-    private func always(_ value: Binding<Double>) -> Binding<Double?> {
-        Binding(get: { value.wrappedValue }, set: { if let new = $0 { value.wrappedValue = new } })
+        RecipeTempRow(label: "Water Temp", value: $model.draft.temp.recipeValue, editing: true, range: BrewDefaults.tempRange, last: last)
     }
 }

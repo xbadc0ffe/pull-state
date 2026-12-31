@@ -3,9 +3,8 @@ import SwiftData
 
 /// Every value of the shot or brew in cards (`GuidedText.reviewSections`),
 /// then a smaller Edit button and a larger Save. Edit turns the cards into
-/// editable rows in place (the Source pickers, the grind, steppers for
-/// weights, temperature and pressures, typed times) and reads "Done" to come
-/// back; pour weights stay in order (`GuidedBrewModel.setPourWeight`). Save
+/// editable rows in place (the Source pickers, a recipe's boxed rows, the
+/// pours in `BrewPoursSection`) and reads "Done" to come back. Save
 /// writes the entry to History (`GuidedBrewModel.save`) and moves on to Rate;
 /// if the bean-name alert is cancelled the page stays.
 struct GuidedReviewStep: View {
@@ -13,7 +12,6 @@ struct GuidedReviewStep: View {
     let onSave: () -> Void
 
     @Environment(\.modelContext) private var context
-    @Environment(\.psPalette) private var palette
     @Environment(\.psTempUnit) private var tempUnit
 
     private var isPourOver: Bool { model.method == .pourOver }
@@ -70,125 +68,65 @@ struct GuidedReviewStep: View {
             PSSection("Brew") {
                 PSCard {
                     VStack(spacing: 0) {
-                        GrindSettingField(text: $model.draft.grind, method: .pourOver)
-                        temperatureRow
-                        doseRow(step: BrewDefaults.PourOver.doseStep, range: BrewDefaults.PourOver.doseRange)
+                        grindRow
+                        temperatureRow()
+                        doseRow(range: BrewDefaults.PourOver.doseRange, last: true)
                     }
-                    .padding(.horizontal, 14)
                 }
             }
-            PSSection("Pours") {
-                PSCard {
-                    VStack(spacing: 0) {
-                        StepperValueRow(
-                            label: "Bloom Water",
-                            sublabel: PourFormat.ratio(model.draft.dose > 0 ? model.bloomWaterValue / model.draft.dose : 0),
-                            value: $model.bloomWaterValue,
-                            step: BrewDefaults.PourOver.weightStepperStep,
-                            range: BrewDefaults.PourOver.bloomWaterRange,
-                            unit: "g",
-                            spokenUnit: "grams",
-                            approximate: true
-                        )
-                        TimeEntryRow(label: "Bloom Time", seconds: $model.draft.bloomTime, clock: true)
-                        ForEach(model.draft.pours.indices, id: \.self) { i in
-                            StepperValueRow(
-                                label: "Pour \(i + 1)",
-                                sublabel: PourFormat.readingNote(weight: model[pourWeight: i], dose: model.draft.dose),
-                                value: $model[pourWeight: i],
-                                step: BrewDefaults.PourOver.weightStepperStep,
-                                range: BrewDefaults.PourOver.pourWeightRange,
-                                unit: "g",
-                                spokenUnit: "grams",
-                                approximate: true
-                            )
-                            TimeEntryRow(label: "Pour \(i + 1) done", seconds: $model[pourTime: i], clock: true)
-                        }
-                    }
-                    .padding(.horizontal, 14)
-                }
-            }
+            BrewPoursSection(values: $model.draft.brewPours, dose: model.draft.dose)
         } else {
             PSSection("Shot") {
                 PSCard {
                     VStack(spacing: 0) {
-                        GrindSettingField(text: $model.draft.grind, method: .espresso)
-                        doseRow(step: BrewDefaults.Espresso.doseStep, range: BrewDefaults.Espresso.doseRange)
-                        StepperValueRow(
+                        grindRow
+                        doseRow(range: BrewDefaults.Espresso.doseRange)
+                        RecipeNumberRow(
                             label: "Yield",
-                            sublabel: PSFmt.ratio(model.draft.ratio),
-                            value: $model.draft.yield,
-                            step: BrewDefaults.Espresso.yieldStep,
-                            range: BrewDefaults.Espresso.yieldRange,
                             unit: "g",
-                            spokenUnit: "grams",
-                            decimals: 1
+                            value: $model.draft.yield.recipeValue,
+                            editing: true,
+                            sublabel: PSFmt.ratio(model.draft.ratio),
+                            range: BrewDefaults.Espresso.yieldRange
                         )
-                        temperatureRow
+                        temperatureRow(last: true)
                     }
-                    .padding(.horizontal, 14)
                 }
             }
             PSSection("Pull") {
                 PSCard {
                     VStack(spacing: 0) {
-                        TimeEntryRow(label: "Pre-Infusion Time", seconds: $model.draft.preInfusion)
+                        EntryTimeRow(label: "Pre-Infusion Time", seconds: $model.draft.preInfusion)
                         pressureRow("Pre-Infusion Pressure", value: $model.draft.preInfPressure)
-                        TimeEntryRow(label: "Pull Time", seconds: $model.draft.pullTime)
+                        EntryTimeRow(label: "Pull Time", seconds: $model.draft.pullTime)
                         pressureRow("Pull Pressure", value: $model.draft.pressure)
-                        HStack {
-                            Text("Paper Filter")
-                                .font(PSFont.body(13, weight: .medium))
-                                .foregroundStyle(palette.inkSoft)
-                            Spacer()
+                        PSField(label: "Paper Filter", last: true) {
                             PSToggle(isOn: $model.draft.usedPaperFilter, label: "Paper Filter")
                         }
-                        .padding(.vertical, 12)
                     }
-                    .padding(.horizontal, 14)
                 }
             }
         }
     }
 
-    private func doseRow(step: Double, range: ClosedRange<Double>) -> some View {
-        StepperValueRow(
-            label: "Dose",
-            value: $model.doseValue,
-            step: step,
-            range: range,
-            unit: "g",
-            spokenUnit: "grams",
-            decimals: 1
+    private var grindRow: some View {
+        RecipeStringRow(
+            label: "Grind",
+            placeholder: GrindSettingField.placeholder(for: model.method),
+            value: Binding(get: { model.draft.grind }, set: { model.draft.grind = $0 ?? "" }),
+            editing: true
         )
     }
 
-    /// In the user's unit; stored as Celsius.
-    private var temperatureRow: some View {
-        StepperValueRow(
-            label: "Water Temp",
-            value: Binding(
-                get: { tempUnit.display(celsius: model.draft.temp) },
-                set: { model.draft.temp = tempUnit.toCelsius($0) }
-            ),
-            step: tempUnit.inputStep,
-            range: tempUnit.display(celsiusRange: BrewDefaults.tempRange),
-            unit: tempUnit.label,
-            spokenUnit: "degrees \(tempUnit.pickerLabel)",
-            decimals: tempUnit == .celsius ? 1 : 0
-        )
+    private func doseRow(range: ClosedRange<Double>, last: Bool = false) -> some View {
+        RecipeNumberRow(label: "Dose", unit: "g", value: $model.doseValue.recipeValue, editing: true, range: range, last: last)
+    }
+
+    private func temperatureRow(last: Bool = false) -> some View {
+        RecipeTempRow(label: "Water Temp", value: $model.draft.temp.recipeValue, editing: true, range: BrewDefaults.tempRange, last: last)
     }
 
     private func pressureRow(_ label: String, value: Binding<Double>) -> some View {
-        StepperValueRow(
-            label: label,
-            value: value,
-            step: BrewDefaults.pressureStep,
-            range: BrewDefaults.pressureRange,
-            unit: "bar",
-            spokenUnit: "bar",
-            decimals: 1
-        )
+        RecipeNumberRow(label: label, unit: "bar", value: value.recipeValue, editing: true, range: BrewDefaults.pressureRange)
     }
-
 }

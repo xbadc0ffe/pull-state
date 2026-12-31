@@ -89,11 +89,15 @@ struct ShotEditDraft: Equatable, HardwarePicks {
         }
     }
 
-    /// Brew edit's bloom water: raising it lifts the pours below it, as in
-    /// the guided flow and Manual Log (`PourEditing.settingBloomWater`).
-    mutating func setBloomWater(_ grams: Double?) {
-        bloomWater = grams
-        pours = PourEditing.settingBloomWater(grams, in: pours)
+    /// The bloom and pours, for `BrewPoursEditor`.
+    var brewPours: BrewPours {
+        get { BrewPours(bloomWater: bloomWater, bloomTime: bloomTime, pours: pours, brewTime: brewTime) }
+        set {
+            bloomWater = newValue.bloomWater
+            bloomTime = newValue.bloomTime
+            pours = newValue.pours
+            brewTime = newValue.brewTime
+        }
     }
 
     /// Writes the edit into `shot`; `beans` and `equipment` are where picked

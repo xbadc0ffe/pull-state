@@ -103,7 +103,7 @@ struct EntryDraft: Equatable {
     /// Pour over: a corrected scale reading for pour `index`. The readings
     /// stay in order (`PourWeights`): later pours below it rise to it,
     /// earlier pours and the bloom water above it come down to it. The
-    /// guided flow and Manual Log both set weights through here.
+    /// guided tiles set weights through here.
     mutating func setPourWeight(_ grams: Double, at index: Int) {
         let result = PourWeights.setting(pour: index, to: grams, bloomWater: bloomWater, pours: pours)
         bloomWater = result.bloomWater
@@ -124,15 +124,14 @@ struct EntryDraft: Equatable {
         return shown.indices.contains(index) ? shown[index].endTime : nil
     }
 
-    /// Pour over: a typed end time for pour `index`; the last pour's is the
-    /// brew's end.
-    mutating func setPourTime(_ time: Double?, at index: Int) {
-        guard pours.indices.contains(index) else { return }
-        if index == pours.count - 1 {
-            brewTime = time
-            pours[index].endTime = nil
-        } else {
-            pours[index].endTime = time
+    /// Pour over: the bloom and pours, for `BrewPoursEditor`.
+    var brewPours: BrewPours {
+        get { BrewPours(bloomWater: bloomWater, bloomTime: bloomTime, pours: pours, brewTime: brewTime) }
+        set {
+            bloomWater = newValue.bloomWater
+            bloomTime = newValue.bloomTime
+            pours = newValue.pours
+            brewTime = newValue.brewTime
         }
     }
 

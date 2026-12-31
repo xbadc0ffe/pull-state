@@ -9,9 +9,38 @@ import SwiftUI
 ///
 /// Read mode renders "—" for nil. Edit mode binds a text field to the optional
 /// value in a `PSValueBox`; clearing the field writes nil back (never a
-/// default). The guided plan (`GuidedPlanSheet`) edits a brew's own values in
-/// the same rows with a `range`: such a value is always there, so an emptied
-/// field keeps it.
+/// default). The guided plan (`GuidedPlanSheet`) and Review's Edit change an
+/// entry's own values in the same rows with a `range`: such a value is always
+/// there (`recipeValue`), so an emptied field keeps it.
+
+extension Binding where Value == Double {
+    /// An entry's own value for a recipe row, whose values may be unset; with
+    /// a `range` the row never writes nil.
+    var recipeValue: Binding<Double?> {
+        Binding<Double?>(get: { wrappedValue }, set: { if let new = $0 { wrappedValue = new } })
+    }
+}
+
+/// A time an entry may not have recorded, in seconds ("—" when empty): the
+/// espresso times of Manual Log and Review.
+struct EntryTimeRow: View {
+    let label: String
+    @Binding var seconds: Double?
+    var last = false
+
+    var body: some View {
+        RecipeNumberRow(
+            label: label,
+            unit: "s",
+            value: Binding(
+                get: { seconds },
+                set: { seconds = $0.map { min(max($0, 0), BrewDefaults.typedTimeLimit) } }
+            ),
+            editing: true,
+            last: last
+        )
+    }
+}
 
 /// A text row (the grind setting); nil while empty.
 struct RecipeStringRow: View {
@@ -22,7 +51,7 @@ struct RecipeStringRow: View {
     @Environment(\.psPalette) private var palette
 
     var body: some View {
-        PSField(label: label) {
+        PSField(label: label, compact: true) {
             if editing {
                 TextField(placeholder, text: Binding(
                     get: { value ?? "" },
@@ -65,7 +94,7 @@ struct RecipeNumberRow: View {
     var last: Bool = false
 
     var body: some View {
-        PSField(label: label, sublabel: sublabel, suffix: editing || value == nil ? nil : unit, last: last) {
+        PSField(label: label, sublabel: sublabel, suffix: editing || value == nil ? nil : unit, compact: true, last: last) {
             if editing {
                 RecipeDecimalField(label: label, unit: unit, value: $value, range: range, approximate: approximate)
             } else {
@@ -82,7 +111,7 @@ struct RecipeTextRow: View {
     var last = false
 
     var body: some View {
-        PSField(label: label, last: last) {
+        PSField(label: label, compact: true, last: last) {
             PSValueText(text: text, fontSize: 13.5)
         }
     }
@@ -104,7 +133,7 @@ struct RecipeTempRow: View {
     }
 
     var body: some View {
-        PSField(label: label, suffix: editing ? nil : (value == nil ? nil : tempUnit.label), last: last) {
+        PSField(label: label, suffix: editing ? nil : (value == nil ? nil : tempUnit.label), compact: true, last: last) {
             if editing {
                 RecipeDecimalField(
                     label: label,

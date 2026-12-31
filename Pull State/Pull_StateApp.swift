@@ -24,6 +24,7 @@ struct Pull_StateApp: App {
             storeNotice = opened.notice
         }
         SelectAllOnFocus.install()
+        ScrollRestFix.install()
     }
 
     var body: some Scene {

@@ -49,7 +49,7 @@ The one map of the source files. A file is named after its main type; small comp
 
 ```
 Pull State/
-├── Pull_StateApp.swift            @main: opens the store (LogbookStore), creates the app-wide StoreManager, installs SelectAllOnFocus
+├── Pull_StateApp.swift            @main: opens the store (LogbookStore), creates the app-wide StoreManager, installs SelectAllOnFocus and ScrollRestFix
 ├── Pull State.entitlements        the data-protection class (§7)
 ├── PrivacyInfo.xcprivacy          the privacy manifest: no tracking, no collected data, no required-reason APIs (§7)
 ├── Assets.xcassets/               AppIcon, AccentColor and badc0ffe-logo (§2.2)
@@ -95,6 +95,7 @@ Pull State/
 │   ├── UITestSupport.swift        Debug builds only: the UI tests' launch options and demo store (§5.3)
 │   ├── SwipeBackFix.swift         UIKit: swipe-back under a hidden navigation bar, and its unsaved-edit guard (§6.1)
 │   ├── SelectAllOnFocus.swift     UIKit: a text field selects its content on focus (§6.2)
+│   ├── ScrollRestFix.swift        UIKit: a tap after scrolling with the keyboard up reaches its button (§6.7)
 │   ├── ShareSheet.swift           UIKit: the share sheet for the CSV file (§6.3)
 │   ├── SheetDismissGuard.swift    UIKit: swipe-down attempts on a sheet; keeping the screen awake (§6.4)
 │   ├── DismissKeyboard.swift      UIKit: closing the keyboard from anywhere (§6.5)
@@ -111,7 +112,7 @@ Pull State/
     │   ├── PSTabBar               the tab bar, PSTab, BeanIcon
     │   ├── PSRoundButton, PSIconBtn, PSStepButton, PSPressStyle (+ the accent disc), PSHitArea (psHitArea)
     │   │                          buttons and their touch areas
-    │   ├── PSPhotoPicker          PSPhotoSourceMenu and the camera wrapper (§6.7)
+    │   ├── PSPhotoPicker          PSPhotoSourceMenu and the camera wrapper (§6.8)
     │   ├── PSPhotoCropSheet, PSPhotoThumb, PSEditablePhotoHeader, PSPhotoRow
     │   │                          the photo crop step and photo displays
     │   ├── EntryRatingFields, PSNotesEditor, BrewPoursEditor, PourStagesEditor, PourTable, PSValueField
@@ -125,7 +126,7 @@ Pull State/
     │   ├── SourcePickerCard       the Source card; SourceSelection (pre-selection)
     │   ├── PickerRow              the inline-expanding picker
     │   ├── GrindSettingField      the grind row
-    │   ├── SliderField            the slider of Manual Log and Shot edit (§6.7)
+    │   ├── SliderField            the slider of Manual Log and Shot edit (§6.8)
     │   └── SettingsRows           EspressoSettingsRows, TemperatureSliderField (Manual Log and Shot edit)
     ├── Guided/
     │   ├── GuidedBrewSheet        the guided sheet: header, progress dots, page transitions, closing
@@ -344,7 +345,11 @@ The same callback holds the swipe on a page with unsaved edits (DESIGN.md §2.3)
 
 `HoldSlideGesture` is a `UIGestureRecognizerRepresentable` around one small `UIGestureRecognizer` subclass that decides a tile's touch by itself: lifted before `DragAdjustTuning.holdDuration` without moving → a tap; held that long within `holdSlop` → sliding starts and the finger is tracked anywhere on screen until it lifts; moved more than `holdSlop` first → the recogniser fails and the page's scroll view takes the touch. `psDragAdjust` (DESIGN.md §5.3) turns its events into steps. SwiftUI's composed gestures (a long press sequenced before a drag, exclusive with a tap) swallow quick taps, so a tile couldn't open its typed prompt. A second finger on the same tile is ignored. Event times come from the ordinary clock (`Date.now`), which needs no privacy-manifest reason; a clock change mid-slide only upsets the speed of one step.
 
-### 6.7 In the views
+### 6.7 Scroll views at rest (`Utilities/ScrollRestFix.swift`)
+
+Works around an iOS fault (seen on 26.2 and 27.0): after a flick with the keyboard up, a scroll view can go on believing it is moving once it has stopped, and then takes the next touch as catching the page, so the button under it gets no tap. `install()`, called once from `Pull_StateApp.init()`, observes `UIResponder.keyboardDidHideNotification` and calls `stopScrollingAndZooming()` on every scroll view at rest; one still being dragged or slowing down is left alone. `BeansUITests.testPourOverRecipeControls` fails without it.
+
+### 6.8 In the views
 
 - **`SliderField`** (`Views/Log/SliderField.swift`) — a UIKit `HorizontalDragRecognizer` in a transparent `UIViewRepresentable` overlay, so the slider can refuse taps away from its thumb and let vertical drags scroll the page (DESIGN.md §5.3).
 - **`CameraImagePicker`** (`Views/Components/PSPhotoPicker.swift`) — wraps `UIImagePickerController(.camera)`, since SwiftUI has no camera capture view (DESIGN.md §11).

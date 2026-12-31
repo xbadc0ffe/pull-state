@@ -160,9 +160,9 @@ nonisolated final class BeansUITests: XCTestCase {
         // The page slides back down with the keyboard: tap once it is still.
         XCTAssertTrue(Touch.disappears(app.keyboards.firstMatch), "Save left the keyboard up")
         Touch.settles(edit)
+        // One tap: scrolling with the keyboard up used to cost the first
+        // (`ScrollRestFix`).
         edit.tap()
-        // The first tap can be lost after scrolling with the keyboard up (TODO.md).
-        if !Touch.appears(app.buttons["Remove recipe"], timeout: 2) { edit.tap() }
         let remove = app.buttons["Remove recipe"]
         XCTAssertTrue(Touch.appears(remove), "Edit has no Remove recipe")
         Touch.scrollToUpperHalf(remove, in: app)

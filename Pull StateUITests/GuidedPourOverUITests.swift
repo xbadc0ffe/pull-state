@@ -66,10 +66,7 @@ nonisolated final class GuidedPourOverUITests: XCTestCase {
         PullStateApp.next(to: "Dial In", in: app)
 
         let grind = app.textFields["Grind Setting"]
-        XCTAssertTrue(Touch.appears(grind))
-        grind.tap()
-        grind.clearAndType("2.1.0")
-        XCTAssertEqual(grind.value as? String, "2.1.0")
+        Touch.assertFieldTakes(grind, text: "2.1.0")
 
         Touch.assertStepperChanges(
             minus: Touch.element("Pours.minus", in: app),

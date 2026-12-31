@@ -357,10 +357,12 @@ enum Touch {
         XCTAssertEqual(app.alerts.count, 0, "A swipe down without changes asked anyway", file: file, line: line)
     }
 
-    /// Swipes in from the screen's left edge, the system back gesture.
+    /// Swipes in from the screen's left edge, the system back gesture, at a
+    /// flick's speed: iOS itself cancels about 1 in 15 of XCTest's `.fast`
+    /// swipes (500 pt/s), on a bare `NavigationStack` too.
     static func swipeBack(in app: XCUIApplication) {
         let edge = app.coordinate(withNormalizedOffset: CGVector(dx: 0, dy: 0.5)).withOffset(CGVector(dx: 2, dy: 0))
-        edge.press(forDuration: 0.05, thenDragTo: edge.withOffset(CGVector(dx: 300, dy: 0)), withVelocity: .fast, thenHoldForDuration: 0)
+        edge.press(forDuration: 0.05, thenDragTo: edge.withOffset(CGVector(dx: 300, dy: 0)), withVelocity: XCUIGestureVelocity(1200), thenHoldForDuration: 0)
     }
 
     /// A page with unsaved edits asks before the back swipe throws them
